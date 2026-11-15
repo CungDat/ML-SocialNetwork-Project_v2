@@ -118,6 +118,8 @@ def test_threshold_validation_rejects_bad_values():
         lambda t: t["default"].update(high=1.5),
         lambda t: t["per_label"].update(CLEAN={"low": 0.1, "high": 0.2}),
         lambda t: t["per_label"].update(NHAN_LA={"low": 0.1, "high": 0.2}),
+        lambda t: t["tightened_for_new_accounts"].update(delta_high=0.05),   # tài khoản mới không được nới
+        lambda t: t["tightened_for_new_accounts"].update(delta_high=-0.45),  # default.high 0,9-0,45 <= low 0,5
         lambda t: t["per_label"].update(HATE={"low": 0.9, "high": 0.92}) or t["tightened_for_new_accounts"].update(delta_high=-0.1),
     ):
         t = copy.deepcopy(base)

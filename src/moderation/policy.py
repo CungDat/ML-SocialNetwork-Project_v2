@@ -92,6 +92,11 @@ def validate_thresholds(th: dict, policy: dict) -> None:
     if "default" not in th:
         raise ValueError("thresholds thiếu mục default")
     check("default", th["default"])
+    delta = th.get("tightened_for_new_accounts", {}).get("delta_high", 0.0)
+    if delta > 0:
+        raise ValueError("tightened_for_new_accounts.delta_high phải <= 0 (tài khoản mới chỉ được siết, không nới)")
+    if th["default"]["high"] + delta <= th["default"]["low"]:
+        raise ValueError("default: delta_high của tài khoản mới làm high <= low")
     for lab, v in th.get("per_label", {}).items():
         if lab not in policy["labels"] or lab == neutral:
             raise ValueError(f"per_label.{lab}: không phải nhãn cần ngưỡng trong policy")
