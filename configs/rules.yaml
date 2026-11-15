@@ -1,0 +1,26 @@
+# Tầng rule (Slice 2.1). TỪ ĐIỂN VÀ WHITELIST DO NGƯỜI DÙNG DUYỆT: file này cố ý để trống.
+# Schema và cách khớp: docs/specs/sprint2_decision_engine.md mục 3; mã: src/moderation/rules.py.
+
+normalization:                  # áp dụng cho văn bản và cho pattern (cùng một cách chuẩn hóa)
+  collapse_repeats_max_run: 1   # "ngooooo" -> "ngo": kéo dài ký tự không né được rule
+  join_separators: [".", "-", "_", "*", "+", ",", "/", "|"]   # "n.g.u", "n g u", "n-g-u" -> "ngu"
+  leet_map:                     # chỉ áp cho token có cả chữ và ký tự này (số thuần không đổi)
+    "0": o
+    "1": i
+    "3": e
+    "4": a
+    "5": s
+    "7": t
+    "@": a
+    "$": s
+
+# Mỗi rule: id (duy nhất), label (nhãn trong policy.yaml, không phải nhãn trung tính), pattern (từ/cụm,
+# khớp theo ranh giới từ), accent_insensitive (mặc định false: giữ dấu để ma/má/mà không lẫn), note.
+# Ví dụ (đang tắt):
+#   - {id: hate_example_01, label: HATE, pattern: "cụm từ ví dụ", accent_insensitive: false, note: "ghi lý do"}
+rules: []
+
+# Whitelist: chặn rule khi cụm này chồng lên chỗ khớp. blocks rỗng/không có = chặn mọi rule.
+# Ví dụ (đang tắt):
+#   - {id: wl_example_01, pattern: "tên riêng hoặc trích dẫn tin tức", reason: "vì sao hợp lệ", blocks: [hate_example_01]}
+whitelist: []

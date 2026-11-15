@@ -34,7 +34,7 @@ Kế hoạch tổng: `docs/PLAN_6_TUAN.md` (bản sao của project Claude `clau
 
 ## Cấu trúc
 ```
-configs/   base.yaml, policy.yaml (nhãn + thang hành động), thresholds.yaml, data.yaml
+configs/   base.yaml, policy.yaml (nhãn + thang hành động), thresholds.yaml, data.yaml, rules.yaml (từ điển rule: người dùng duyệt, không tự điền)
 data/      raw/ processed/ (git-ignore), sample/ (smoke), _synthetic_do_not_report/
 src/       common/ data/ moderation/   (newsfeed/ sẽ thêm ở Sprint 5)
 services/  FastAPI (Sprint 3+)
