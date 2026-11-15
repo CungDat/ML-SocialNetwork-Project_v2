@@ -33,7 +33,7 @@ def test_write_report_routes_synthetic_to_smoke():
     p = write_report("pytest_tmp", {"x": 1}, {"dataset": "d", "split": "test", "synthetic": True})
     try:
         assert p.parent == ROOT / "results" / "smoke"
-        assert json.loads(p.read_text())["meta"]["reportable"] is False
+        assert json.loads(p.read_text(encoding="utf-8"))["meta"]["reportable"] is False
     finally:
         p.unlink()
 

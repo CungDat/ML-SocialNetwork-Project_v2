@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 
-from src.common.config import load_config
+from src.common.config import ROOT, load_config
 from src.moderation.train_tfidf import TfidfLR
 
 
@@ -32,7 +32,11 @@ def test_deterministic_with_seed():
     assert np.allclose(a, b)
 
 
-def test_config_has_no_dataset_leak_into_voz():
-    # Quy định dự án: VOZ không dùng làm train/test cho baseline.
-    cfg = load_config("tfidf")
-    assert cfg["dataset"] == "vihos"
+def test_no_training_module_reads_voz_config():
+    # Quy định dự án: nhãn VOZ chỉ để phân tích. Chỉ scripts/analyze_voz.py được đọc mục `voz`.
+    offenders = []
+    for p in (ROOT / "src").rglob("*.py"):
+        text = p.read_text(encoding="utf-8")
+        if '["voz"]' in text or "raw/voz" in text or "load_voz" in text:
+            offenders.append(str(p.relative_to(ROOT)))
+    assert not offenders, offenders
