@@ -4,14 +4,17 @@ Chạy:
   python -m src.moderation.train_phobert --smoke   # 50 bước trên data/sample, CPU, không dùng số liệu
   python -m src.moderation.train_phobert           # đầy đủ, ViHOS, nên chạy trên Colab T4
 
-Tách từ tiếng Việt (underthesea) áp dụng cho cả train, eval và inference qua segment_texts.
-Số liệu chỉ ghi qua write_report: smoke -> results/smoke/ (synthetic=True), đầy đủ -> results/.
+- Tách từ tiếng Việt áp dụng cho cả train, eval và inference qua segment_texts (segmenter lấy từ config).
+- Mỗi epoch: đánh giá trên tập val, lưu checkpoint `<checkpoint_dir>/epoch_<n>`; mô hình cuối là epoch
+  có macro-F1 val cao nhất. Tập test chỉ được chạm đúng một lần, ở cuối.
+- Số liệu chỉ ghi qua write_report: smoke -> results/smoke/ (synthetic=True), đầy đủ -> results/.
 """
 from __future__ import annotations
 
 import argparse
 import random
 from pathlib import Path
+from typing import Callable
 
 import numpy as np
 import pandas as pd
@@ -30,10 +33,13 @@ from src.moderation.evaluate import classification_metrics, write_report
 
 LABELS = [0, 1]
 NAMES = ["clean", "toxic"]
+SUPPORTED_SEGMENTERS = ("underthesea",)
 
 
-def segment_texts(texts: list[str]) -> list[str]:
+def segment_texts(texts: list[str], segmenter: str = "underthesea") -> list[str]:
     """Tách từ tiếng Việt: "sinh viên" -> "sinh_viên". PhoBERT yêu cầu đầu vào đã tách từ."""
+    if segmenter not in SUPPORTED_SEGMENTERS:
+        raise ValueError(f"segmenter {segmenter!r} chưa được hỗ trợ; dùng một trong {SUPPORTED_SEGMENTERS}")
     from underthesea import word_tokenize
 
     return [word_tokenize(t, format="text") if t.strip() else "" for t in texts]
@@ -76,37 +82,51 @@ def predict_toxic_proba(model, loader: DataLoader, device) -> np.ndarray:
         for batch in loader:
             batch = {k: v.to(device) for k, v in batch.items() if k != "labels"}
             logits = model(**batch).logits
-            out.append(torch.softmax(logits, dim=-1)[:, 1].cpu().numpy())
+            out.append(torch.softmax(logits.float(), dim=-1)[:, 1].cpu().numpy())
     return np.concatenate(out) if out else np.zeros(0)
 
 
-def train(model, loader: DataLoader, cfg: dict, device, max_steps: int | None, seed: int) -> int:
+def train(
+    model,
+    loader: DataLoader,
+    cfg: dict,
+    device,
+    max_steps: int | None,
+    seed: int,
+    on_epoch_end: Callable[[int, int], None] | None = None,
+) -> int:
+    """Trả số bước đã chạy. on_epoch_end(epoch, step) gọi sau mỗi epoch (và khi dừng vì max_steps)."""
     t = cfg["train"]
+    use_amp = device.type == "cuda" and bool(t.get("fp16", False))
+    scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     opt = torch.optim.AdamW(model.parameters(), lr=t["lr"], weight_decay=t["weight_decay"])
     total = max_steps or (len(loader) * t["epochs"])
     sched = get_linear_schedule_with_warmup(opt, int(t["warmup_ratio"] * total), total)
     set_seed(seed)
     model.train()
     step = 0
-    done = False
     # Có max_steps (smoke) thì lặp epoch cho đủ số bước; không có thì chạy đúng số epoch.
     n_epochs = 10**6 if max_steps else t["epochs"]
-    for _ in range(n_epochs):
+    for epoch in range(1, n_epochs + 1):
+        done = False
         for batch in loader:
             batch = {k: v.to(device) for k, v in batch.items()}
-            loss = model(**batch).loss
-            loss.backward()
+            with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=use_amp):
+                loss = model(**batch).loss
+            scaler.scale(loss).backward()
+            scaler.unscale_(opt)
             torch.nn.utils.clip_grad_norm_(model.parameters(), t["grad_clip"])
-            opt.step()
+            scaler.step(opt)
+            scaler.update()
             sched.step()
             opt.zero_grad()
             step += 1
-            if max_steps and step >= max_steps:
-                done = True
-                break
             if step >= total:
                 done = True
                 break
+        if on_epoch_end is not None:
+            on_epoch_end(epoch, step)
+            model.train()
         if done:
             break
     return step
@@ -118,6 +138,15 @@ def resolve_device(choice: str) -> torch.device:
     return torch.device(choice)
 
 
+def _loader(tokenizer, df: pd.DataFrame, cfg: dict, batch_size: int, with_labels: bool,
+            shuffle: bool, seed: int) -> DataLoader:
+    seg = segment_texts(df["text"].astype(str).tolist(), cfg["segmenter"])
+    ds = TextDataset(encode(tokenizer, seg, cfg["train"]["max_len"]),
+                     df["label"].to_numpy() if with_labels else None)
+    gen = torch.Generator().manual_seed(seed) if shuffle else None
+    return DataLoader(ds, batch_size=batch_size, shuffle=shuffle, generator=gen)
+
+
 def run(smoke: bool) -> Path:
     cfg = load_config("phobert")
     seed = int(load_config("base")["seed"])
@@ -126,53 +155,61 @@ def run(smoke: bool) -> Path:
 
     if smoke:
         s = cfg["smoke"]
-        df = pd.read_csv(ROOT / s["dataset_path"], encoding="utf-8")
-        train_df = df.reset_index(drop=True)
-        eval_df = df.reset_index(drop=True)
-        max_steps = s["max_steps"]
-        batch_size = s["batch_size"]
-        split_label = "smoke_sample"
+        df = pd.read_csv(ROOT / s["dataset_path"], encoding="utf-8").reset_index(drop=True)
+        train_df, val_df, test_df = df, df, df
+        max_steps, batch_size, split_label = s["max_steps"], s["batch_size"], "smoke_sample"
     else:
         splits, _ = build_vihos_splits()
-        train_df, eval_df = splits["train"], splits["test"]
-        max_steps = t["max_steps"]
-        batch_size = t["batch_size"]
-        split_label = "test"
+        train_df, val_df, test_df = splits["train"], splits["val"], splits["test"]
+        max_steps, batch_size, split_label = t["max_steps"], t["batch_size"], "test"
 
     tokenizer = AutoTokenizer.from_pretrained(cfg["model_name"])
     model = AutoModelForSequenceClassification.from_pretrained(cfg["model_name"], num_labels=2)
     model.to(device)
 
-    train_seg = segment_texts(train_df["text"].astype(str).tolist())
-    eval_seg = segment_texts(eval_df["text"].astype(str).tolist())
-    train_ds = TextDataset(encode(tokenizer, train_seg, t["max_len"]),
-                           train_df["label"].to_numpy())
-    eval_ds = TextDataset(encode(tokenizer, eval_seg, t["max_len"]), None)
-    g = torch.Generator().manual_seed(seed)
-    train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, generator=g)
-    eval_loader = DataLoader(eval_ds, batch_size=batch_size, shuffle=False)
+    train_loader = _loader(tokenizer, train_df, cfg, batch_size, True, True, seed)
+    val_loader = _loader(tokenizer, val_df, cfg, batch_size, False, False, seed)
+    test_loader = _loader(tokenizer, test_df, cfg, batch_size, False, False, seed)
 
-    steps = train(model, train_loader, cfg, device, max_steps, seed)
-    probs = predict_toxic_proba(model, eval_loader, device)
-    preds = (probs >= 0.5).astype(int)
+    ckpt_dir = ROOT / cfg["output"]["checkpoint_dir"]
+    best = {"f1": -1.0, "epoch": 0, "state": None}
+    val_history: list[dict] = []
+
+    def on_epoch_end(epoch: int, step: int) -> None:
+        probs = predict_toxic_proba(model, val_loader, device)
+        m = classification_metrics(val_df["label"].to_numpy(), (probs >= 0.5).astype(int),
+                                   LABELS, NAMES, probs=probs)
+        val_history.append({"epoch": epoch, "step": step, "macro_f1": m["macro_f1"], "ece": m["ece"]})
+        print(f"epoch {epoch} step {step} val macro_f1={m['macro_f1']:.4f} ece={m['ece']:.4f}")
+        if m["macro_f1"] > best["f1"]:
+            best.update(f1=m["macro_f1"], epoch=epoch,
+                        state={k: v.detach().cpu().clone() for k, v in model.state_dict().items()})
+        if not smoke:  # checkpoint theo epoch: Colab ngắt kết nối vẫn còn bản gần nhất
+            d = ckpt_dir / f"epoch_{epoch}"
+            d.mkdir(parents=True, exist_ok=True)
+            model.save_pretrained(d)
+
+    steps = train(model, train_loader, cfg, device, max_steps, seed, on_epoch_end)
+    if best["state"] is not None:
+        model.load_state_dict(best["state"])
+    probs = predict_toxic_proba(model, test_loader, device)  # test chạm đúng một lần
     metrics = classification_metrics(
-        eval_df["label"].to_numpy(), preds, LABELS, NAMES, probs=probs
+        test_df["label"].to_numpy(), (probs >= 0.5).astype(int), LABELS, NAMES, probs=probs
     )
-    metrics["train_steps"] = int(steps)
+    metrics.update(train_steps=int(steps), best_epoch=int(best["epoch"]), val_history=val_history)
 
     if smoke:
         report = cfg["output"]["smoke_report_name"]
         meta = {"dataset": "sample", "split": split_label, "synthetic": True,
                 "model": cfg["model_name"], "purpose": "pipeline_smoke_only"}
     else:
-        ckpt = ROOT / cfg["output"]["checkpoint_dir"]
-        ckpt.mkdir(parents=True, exist_ok=True)
-        model.save_pretrained(ckpt)
-        tokenizer.save_pretrained(ckpt)
+        ckpt_dir.mkdir(parents=True, exist_ok=True)
+        model.save_pretrained(ckpt_dir)
+        tokenizer.save_pretrained(ckpt_dir)
         report = cfg["output"]["report_name"]
         meta = {"dataset": cfg["dataset"], "split": split_label, "synthetic": False,
-                "model": cfg["model_name"], "threshold": 0.5,
-                "checkpoint_dir": cfg["output"]["checkpoint_dir"]}
+                "model": cfg["model_name"], "threshold": 0.5, "fp16": bool(t.get("fp16", False)),
+                "device": str(device), "checkpoint_dir": cfg["output"]["checkpoint_dir"]}
     return write_report(report, metrics, meta)
 
 

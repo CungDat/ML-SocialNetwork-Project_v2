@@ -11,6 +11,7 @@ train:
   grad_clip: 1.0
   max_steps: null              # đặt số bước để chạy smoke; null = chạy hết epochs
   device: auto                 # auto -> cuda nếu có, không thì cpu
+  fp16: true                   # chỉ có tác dụng trên cuda (T4); CPU bỏ qua
 dataset: vihos                 # train/val/test lấy từ make_splits (ViHOS); VOZ không dùng để train
 smoke:
   dataset_path: data/sample/smoke_sample.csv
