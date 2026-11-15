@@ -50,6 +50,18 @@ def make_splits(
     return splits
 
 
+def loose_key_overlap(splits: dict[str, pd.DataFrame]) -> dict[str, int]:
+    """Số khóa RỘNG (bỏ dấu) trùng giữa từng cặp split: gần-trùng do gõ không dấu. Chỉ để báo cáo."""
+    if any("_loose_key" not in d.columns for d in splits.values()):
+        return {}
+    names = list(splits)
+    return {
+        f"{a}&{b}": len(set(splits[a]["_loose_key"]) & set(splits[b]["_loose_key"]))
+        for i, a in enumerate(names)
+        for b in names[i + 1:]
+    }
+
+
 def assert_no_leakage(splits: dict[str, pd.DataFrame]) -> None:
     """Không được có cùng dedup_key ở hai split khác nhau."""
     names = list(splits)

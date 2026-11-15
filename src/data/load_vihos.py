@@ -15,7 +15,7 @@ import pandas as pd
 
 from src.common.config import ROOT, load_config
 from src.data.preprocess import clean_dataframe
-from src.data.split import make_splits
+from src.data.split import loose_key_overlap, make_splits
 
 
 def parse_spans(raw: object) -> list[int]:
@@ -73,6 +73,7 @@ def build_vihos_splits(cfg: dict | None = None, root: Path | None = None) -> tup
         seed=cfg_seed(),
     )
     stats["split_sizes"] = {k: int(len(v)) for k, v in splits.items()}
+    stats["loose_key_overlap"] = loose_key_overlap(splits)
     return splits, stats
 
 

@@ -55,14 +55,31 @@ def strip_accents(text: str) -> str:
     return s.replace("đ", "d").replace("Đ", "D")
 
 
-def dedup_key(text: str, cfg: dict | None = None) -> str:
+def _key(text: str, cfg: dict | None, accents: bool) -> str:
     s = normalize_text(text, {**(cfg or {}), "lowercase": True})
-    key = re.sub(r"[\W_]+", "", strip_accents(s))
+    key = re.sub(r"[\W_]+", "", s if accents else strip_accents(s))
+    run = (cfg or {}).get("collapse_repeats_max_run", 2)
+    if run:  # bỏ dấu câu có thể tạo chuỗi lặp mới ("a:aa" -> "aaa"): gộp lại để khóa idempotent
+        key = _collapse_repeats(key, run)
     if key:
         return key
     # Văn bản chỉ gồm emoji/dấu câu: khóa là chính chuỗi (tiền tố "~" không thể trùng khóa chữ-số),
     # để không bị loại âm thầm (vd "🖕🖕🖕" là tín hiệu độc hại).
     return "~" + WS_RE.sub("", s) if s else ""
+
+
+def dedup_key(text: str, cfg: dict | None = None) -> str:
+    """Khóa khử trùng CHÍNH XÁC: lowercase + NFC + bỏ dấu câu/khoảng trắng, GIỮ dấu tiếng Việt.
+
+    Dùng để khử trùng và phát hiện nhãn mâu thuẫn. Không gộp ma/má/mà/mả/mã/mạ.
+    """
+    return _key(text, cfg, accents=True)
+
+
+def loose_key(text: str, cfg: dict | None = None) -> str:
+    """Khóa RỘNG (bỏ cả dấu tiếng Việt): bắt người dùng gõ không dấu. Chỉ để đo chồng lấn gần-trùng
+    giữa các split (xem split.loose_key_overlap), không dùng để loại dòng."""
+    return _key(text, cfg, accents=False)
 
 
 def clean_dataframe(df: pd.DataFrame, cfg: dict, text_col: str = "text", label_col: str = "label"):
@@ -80,6 +97,7 @@ def clean_dataframe(df: pd.DataFrame, cfg: dict, text_col: str = "text", label_c
     stats["n_dropped_length"] = int((~mask).sum())
     out = out[mask].copy()
     out["_key"] = out[text_col].map(lambda t: dedup_key(t, pcfg))
+    out["_loose_key"] = out[text_col].map(lambda t: loose_key(t, pcfg))
     nonempty = out["_key"].str.len() > 0
     stats["n_dropped_empty_key"] = int((~nonempty).sum())
     out = out[nonempty].copy()
