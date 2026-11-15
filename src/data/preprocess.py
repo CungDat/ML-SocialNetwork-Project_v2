@@ -15,6 +15,12 @@ import pandas as pd
 URL_RE = re.compile(r"(https?://\S+|www\.\S+)", re.IGNORECASE)
 MENTION_RE = re.compile(r"@\w+")
 WS_RE = re.compile(r"\s+")
+# Ký tự không hiển thị dùng để né bộ lọc ("đồ​ngu"). Không gồm ZWJ (‍) vì emoji ghép cần nó.
+ZERO_WIDTH_RE = re.compile("[​‌⁠﻿]")
+
+
+def _is_missing(value: object) -> bool:
+    return value is None or value is pd.NA or (isinstance(value, float) and value != value)
 
 
 def _collapse_repeats(text: str, max_run: int) -> str:
@@ -24,11 +30,13 @@ def _collapse_repeats(text: str, max_run: int) -> str:
 
 def normalize_text(text: str, cfg: dict | None = None) -> str:
     cfg = cfg or {}
-    if text is None:
+    if _is_missing(text):  # NaN/None/pd.NA -> rỗng, không phải chuỗi "nan"
         return ""
     s = str(text)
     if cfg.get("nfc", True):
         s = unicodedata.normalize("NFC", s)
+    if cfg.get("strip_zero_width", True):
+        s = ZERO_WIDTH_RE.sub("", s)
     if cfg.get("strip_urls", True):
         s = URL_RE.sub(" ", s)
     if cfg.get("strip_mentions", True):
@@ -49,8 +57,12 @@ def strip_accents(text: str) -> str:
 
 def dedup_key(text: str, cfg: dict | None = None) -> str:
     s = normalize_text(text, {**(cfg or {}), "lowercase": True})
-    s = strip_accents(s)
-    return re.sub(r"[\W_]+", "", s)
+    key = re.sub(r"[\W_]+", "", strip_accents(s))
+    if key:
+        return key
+    # Văn bản chỉ gồm emoji/dấu câu: khóa là chính chuỗi (tiền tố "~" không thể trùng khóa chữ-số),
+    # để không bị loại âm thầm (vd "🖕🖕🖕" là tín hiệu độc hại).
+    return "~" + WS_RE.sub("", s) if s else ""
 
 
 def clean_dataframe(df: pd.DataFrame, cfg: dict, text_col: str = "text", label_col: str = "label"):
@@ -68,14 +80,22 @@ def clean_dataframe(df: pd.DataFrame, cfg: dict, text_col: str = "text", label_c
     stats["n_dropped_length"] = int((~mask).sum())
     out = out[mask].copy()
     out["_key"] = out[text_col].map(lambda t: dedup_key(t, pcfg))
-    out = out[out["_key"].str.len() > 0].copy()
+    nonempty = out["_key"].str.len() > 0
+    stats["n_dropped_empty_key"] = int((~nonempty).sum())
+    out = out[nonempty].copy()
 
     nun = out.groupby("_key")[label_col].nunique()
     conflict_keys = set(nun[nun > 1].index)
     stats["n_conflict_groups"] = len(conflict_keys)
-    out = out[~out["_key"].isin(conflict_keys)]
+    in_conflict = out["_key"].isin(conflict_keys)
+    stats["n_dropped_conflict_rows"] = int(in_conflict.sum())
+    out = out[~in_conflict]
     before = len(out)
     out = out.drop_duplicates("_key", keep="first")
     stats["n_dropped_duplicates"] = int(before - len(out))
     stats["n_output"] = int(len(out))
+    # Mọi dòng bị loại đều phải được tính: n_input = n_output + tổng các n_dropped_*
+    dropped = sum(v for k, v in stats.items() if k.startswith("n_dropped"))
+    if stats["n_input"] != stats["n_output"] + dropped:
+        raise AssertionError(f"Thống kê làm sạch không cộng khớp: {stats}")
     return out.reset_index(drop=True), stats

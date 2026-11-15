@@ -38,7 +38,7 @@ def to_binary_frame(csv_path: Path, text_col: str, spans_col: str, source: str) 
         raise ValueError(f"{csv_path} thiếu cột {sorted(missing)}")
     out = pd.DataFrame(
         {
-            "text": raw[text_col].astype(str),
+            "text": raw[text_col].fillna("").astype(str),  # ô rỗng -> "" (bị lọc), không thành "nan"
             "label": raw[spans_col].map(lambda v: int(len(parse_spans(v)) > 0)),
             "source": source,
         }

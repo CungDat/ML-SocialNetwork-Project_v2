@@ -7,6 +7,7 @@ preprocess:
   strip_mentions: true
   collapse_repeats_max_run: 2   # "ngooooo" -> "ngoo"
   lowercase: false              # giữ hoa/thường cho model; chỉ rule/key dùng lowercase
+  strip_zero_width: true        # bỏ ​, ‌, ⁠, ﻿ (né bộ lọc); giữ ZWJ của emoji
   min_chars: 2
   max_chars: 2000
 split:
