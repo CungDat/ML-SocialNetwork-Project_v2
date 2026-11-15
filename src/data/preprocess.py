@@ -102,6 +102,14 @@ def clean_dataframe(df: pd.DataFrame, cfg: dict, text_col: str = "text", label_c
     stats["n_dropped_empty_key"] = int((~nonempty).sum())
     out = out[nonempty].copy()
 
+    # Khi khử trùng giữ bản đầu tiên: ưu tiên dòng thuộc nguồn holdout (vd gold) để test vàng không bị rút
+    # âm thầm chỉ vì một bản trùng của nguồn train đứng trước.
+    prio = cfg.get("split", {}).get("holdout_sources") or []
+    src_col = cfg.get("source_col")
+    if prio and src_col and src_col in out.columns:
+        out = out.assign(_not_prio=~out[src_col].isin(prio)).sort_values(
+            "_not_prio", kind="mergesort").drop(columns="_not_prio")
+
     nun = out.groupby("_key")[label_col].nunique()
     conflict_keys = set(nun[nun > 1].index)
     stats["n_conflict_groups"] = len(conflict_keys)

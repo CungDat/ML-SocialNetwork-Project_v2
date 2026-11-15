@@ -23,6 +23,13 @@ def make_splits(
     if abs(sum(ratios) - 1.0) > 1e-6:
         raise ValueError("Tổng tỉ lệ phải bằng 1.")
     tr, va, te = ratios
+    if holdout_sources and not source_col:
+        # Trước đây bị bỏ qua âm thầm: gold lọt vào train mà assert_no_leakage vẫn xanh.
+        raise ValueError("holdout_sources cần source_col (cột nguồn), nhưng source_col=None.")
+    if source_col and source_col not in df.columns:
+        raise ValueError(f"Không có cột nguồn {source_col!r} trong dữ liệu.")
+    # Kết quả chỉ phụ thuộc nội dung + seed, không phụ thuộc thứ tự dòng đầu vào.
+    df = df.sort_values("_key", kind="mergesort").reset_index(drop=True)
 
     held = None
     pool = df
@@ -30,15 +37,22 @@ def make_splits(
         is_held = df[source_col].isin(holdout_sources)
         held, pool = df[is_held], df[~is_held]
 
-    train_val, test = train_test_split(
-        pool, test_size=te, stratify=pool[label_col], random_state=seed
-    )
-    train, val = train_test_split(
-        train_val,
-        test_size=va / (tr + va),
-        stratify=train_val[label_col],
-        random_state=seed,
-    )
+    try:
+        train_val, test = train_test_split(
+            pool, test_size=te, stratify=pool[label_col], random_state=seed
+        )
+        train, val = train_test_split(
+            train_val,
+            test_size=va / (tr + va),
+            stratify=train_val[label_col],
+            random_state=seed,
+        )
+    except ValueError as e:
+        counts = pool[label_col].value_counts().to_dict()
+        raise ValueError(
+            f"Không chia phân tầng được: mỗi lớp cần đủ mẫu để có mặt ở cả train/val/test "
+            f"(thường >=5 mẫu mỗi lớp với tỉ lệ {ratios}). Số mẫu mỗi lớp: {counts}. Lỗi gốc: {e}"
+        ) from e
     if held is not None and len(held):
         test = pd.concat([test, held])  # chỉ nối khi có dữ liệu, tránh đổi dtype nhãn
     splits = {
