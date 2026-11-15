@@ -5,6 +5,7 @@ Ghi: models/tfidf_vihos.joblib (git-ignored) và results/tfidf_vihos_test.json q
 """
 from __future__ import annotations
 
+import importlib
 from pathlib import Path
 
 import joblib
@@ -73,6 +74,12 @@ class TfidfLR:
         return self.clf.predict_proba(self._x(texts, fit=False))[:, 1]
 
 
+def _model_class() -> type:
+    """Luôn trả lớp theo tên module đầy đủ. Chạy bằng `python -m` thì TfidfLR ở đây thuộc `__main__`,
+    pickle sẽ ghi `__main__.TfidfLR` và mô hình không nạp lại được từ nơi khác."""
+    return importlib.import_module("src.moderation.train_tfidf").TfidfLR
+
+
 def main() -> None:
     setup_utf8()
     cfg = load_config("tfidf")
@@ -80,7 +87,7 @@ def main() -> None:
     splits, _ = build_vihos_splits()
     train, test = splits["train"], splits["test"]
 
-    model = TfidfLR(cfg, seed).fit(train["text"], train["label"])
+    model = _model_class()(cfg, seed).fit(train["text"], train["label"])
     probs = model.predict_proba_toxic(test["text"])
     preds = (probs >= 0.5).astype(int)  # ngưỡng cuối do người chọn, không phải số liệu tối ưu
     metrics = classification_metrics(

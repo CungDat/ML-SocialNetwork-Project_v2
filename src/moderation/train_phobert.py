@@ -86,6 +86,18 @@ def predict_toxic_proba(model, loader: DataLoader, device) -> np.ndarray:
     return np.concatenate(out) if out else np.zeros(0)
 
 
+def predict_toxic_logit(model, loader: DataLoader, device) -> np.ndarray:
+    """Log-odds của lớp độc hại: logit[toxic] - logit[clean]. Đầu vào của temperature scaling."""
+    model.eval()
+    out = []
+    with torch.no_grad():
+        for batch in loader:
+            batch = {k: v.to(device) for k, v in batch.items() if k != "labels"}
+            lg = model(**batch).logits.float()
+            out.append((lg[:, 1] - lg[:, 0]).cpu().numpy())
+    return np.concatenate(out) if out else np.zeros(0)
+
+
 def train(
     model,
     loader: DataLoader,
@@ -206,6 +218,12 @@ def run(smoke: bool) -> Path:
         ckpt_dir.mkdir(parents=True, exist_ok=True)
         model.save_pretrained(ckpt_dir)
         tokenizer.save_pretrained(ckpt_dir)
+        # Logit val/test của mô hình tốt nhất cho scripts/calibrate.py (fit T trên val, đánh giá trên test)
+        np.savez(ckpt_dir / load_config("calibration")["models"]["phobert"]["logits_file"],
+                 val_logits=predict_toxic_logit(model, val_loader, device),
+                 val_labels=val_df["label"].to_numpy(),
+                 test_logits=predict_toxic_logit(model, test_loader, device),
+                 test_labels=test_df["label"].to_numpy())
         report = cfg["output"]["report_name"]
         meta = {"dataset": cfg["dataset"], "split": split_label, "synthetic": False,
                 "model": cfg["model_name"], "threshold": 0.5, "fp16": bool(t.get("fp16", False)),

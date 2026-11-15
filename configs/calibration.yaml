@@ -1,0 +1,13 @@
+# Hiệu chỉnh xác suất (Slice 2.2). Temperature scaling một tham số T trên logit nhị phân, fit trên VAL.
+temperature:
+  bounds: [0.05, 20.0]       # khoảng tìm T; nếu ra sát biên, báo cáo ghi at_bound=true
+logit_eps: 1.0e-6            # cắt xác suất vào [eps, 1-eps] trước khi đổi sang logit (mô hình trả xác suất)
+reliability:
+  n_bins: 10
+models:
+  tfidf:
+    report_name: calibration_tfidf_vihos
+  phobert:
+    report_name: calibration_phobert_vihos
+    logits_file: logits.npz  # trong output.checkpoint_dir của configs/phobert.yaml (train_phobert tạo)
+dataset: vihos
