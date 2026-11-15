@@ -1,0 +1,22 @@
+# Fine-tune PhoBERT (Slice 1.3). Chạy chính trên Colab T4; smoke test chạy được trên CPU.
+model_name: vinai/phobert-base
+segmenter: underthesea        # tách từ tiếng Việt; áp dụng cho cả train, eval và inference
+train:
+  lr: 2.0e-5
+  epochs: 3
+  max_len: 128
+  batch_size: 32
+  warmup_ratio: 0.06
+  weight_decay: 0.01
+  grad_clip: 1.0
+  max_steps: null              # đặt số bước để chạy smoke; null = chạy hết epochs
+  device: auto                 # auto -> cuda nếu có, không thì cpu
+dataset: vihos                 # train/val/test lấy từ make_splits (ViHOS); VOZ không dùng để train
+smoke:
+  dataset_path: data/sample/smoke_sample.csv
+  max_steps: 50
+  batch_size: 8               # nhỏ để chạy nhanh trên CPU
+output:
+  checkpoint_dir: models/phobert_vihos    # git-ignored; trên Colab trỏ về Drive
+  report_name: phobert_vihos_test
+  smoke_report_name: phobert_smoke

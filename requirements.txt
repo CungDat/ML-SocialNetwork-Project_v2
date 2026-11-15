@@ -4,6 +4,8 @@ scikit-learn
 pyyaml
 pytest
 pyarrow
-# Sprint 1 (Colab/GPU): torch, transformers, datasets, accelerate
+# Sprint 1 (Colab/GPU): torch, transformers, datasets, accelerate, underthesea (tách từ tiếng Việt)
+underthesea
+transformers
 # Sprint 3: fastapi, uvicorn, onnxruntime, optimum
 # Sprint 5: lightgbm

@@ -1,0 +1,21 @@
+# Baseline TF-IDF + LogisticRegression (Slice 1.2). Mọi tham số đi qua đây.
+features:
+  char:
+    analyzer: char_wb
+    ngram_range: [2, 5]
+    min_df: 2
+    max_features: 300000
+  word:
+    analyzer: word
+    ngram_range: [1, 2]
+    min_df: 2
+    max_features: 100000
+model:
+  C: 1.0
+  class_weight: balanced
+  max_iter: 2000
+  solver: liblinear
+dataset: vihos          # nguồn train/test duy nhất; VOZ không dùng làm nhãn train/test
+output:
+  model_path: models/tfidf_vihos.joblib
+  report_name: tfidf_vihos_test
