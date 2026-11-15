@@ -1,18 +1,19 @@
-PY ?= python3
+# Vỏ mỏng gọi tasks.py (Windows không có make: dùng `python tasks.py <lệnh>` trực tiếp).
+PY ?= python
 
 .PHONY: install test smoke lint clean
 
 install:
-	$(PY) -m pip install --break-system-packages -r requirements.txt
+	$(PY) tasks.py install
 
 test:
-	$(PY) -m pytest -q
+	$(PY) tasks.py test
 
 smoke:
-	$(PY) scripts/smoke.py
+	$(PY) tasks.py smoke
 
 lint:
-	$(PY) -m compileall -q src scripts tests
+	$(PY) tasks.py lint
 
 clean:
-	rm -rf results/smoke/*.json .pytest_cache
+	$(PY) tasks.py clean

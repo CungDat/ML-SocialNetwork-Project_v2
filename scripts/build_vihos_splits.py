@@ -10,11 +10,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from src.common.console import setup_utf8  # noqa: E402
 from src.data.load_vihos import build_vihos_splits  # noqa: E402
 from src.moderation.evaluate import write_report  # noqa: E402
 
 
 def main() -> None:
+    setup_utf8()
     splits, stats = build_vihos_splits()
     per_split = {}
     for name, df in splits.items():

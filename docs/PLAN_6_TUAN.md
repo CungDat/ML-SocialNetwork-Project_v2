@@ -36,16 +36,18 @@ Trước khi code: liệt kê kế hoạch và giả định, chờ tôi duyệt
 ## 3. Lộ trình
 
 ### Tuần 1 (16-22/11): Nền móng + dữ liệu thật + baseline
-- Ngày 1 - XONG: khung repo (CLAUDE.md, Makefile, configs, preprocess, split chống rò rỉ, evaluate, policy, 18 test).
-- Ngày 1-2 (tay): duyệt `configs/policy.yaml`, viết `docs/community_standards.md`; chốt nguồn dữ liệu + giấy phép: VOZ-HSD, UIT-ViHSD (3 nhãn), ViHOS.
-- Ngày 2-4 (vibecode): loader VOZ-HSD theo chunk, lấy mẫu phân tầng (~200k), clean + split, data card; baseline TF-IDF + LR; `train_phobert.py` + notebook Colab T4 (tách từ tiếng Việt).
-- Ngày 3-7 (tay, song song): gán nhãn test vàng 300 câu (2 người nếu có, tính kappa); AI viết tool gán nhãn.
-- Xong khi: `results/` có TF-IDF và PhoBERT trên test VOZ; test vàng v1.
+- Ngày 1 - XONG: khung repo (CLAUDE.md, Makefile, configs, preprocess, split chống rò rỉ, evaluate, policy; 18 test lúc đó, nay 31+).
+- Ngày 1-2 (tay): duyệt `configs/policy.yaml`, viết `docs/community_standards.md`. **Nguồn dữ liệu đã chốt (2026-11-15):** ViHOS (MIT) là nguồn train/test chính; VOZ-HSD **chỉ để phân tích** (nhãn AI, card cấm dùng để fine-tune); UIT-ViHSD chưa dùng (giấy phép mâu thuẫn). Xem `docs/specs/sprint1_data_baseline.md`.
+- Ngày 2-4 (vibecode): loader ViHOS (nhãn câu suy từ span), clean + split, data card; baseline TF-IDF + LR; `train_phobert.py` + notebook Colab T4 (tách từ tiếng Việt). VOZ-HSD: chỉ script phân tích.
+- Ngày 3-7 (tay, song song): gán nhãn test vàng (**chờ chốt 300 hay 600 câu**: spec lấy mẫu 600, xem `docs/REVIEW_2026-11-15.md` F-04; 2 người nếu có, tính kappa); AI viết tool gán nhãn.
+- Xong khi: `results/` có TF-IDF và PhoBERT trên test ViHOS; test vàng v1.
 
 ### Tuần 2 (23-29/11): Rule + calibration + decision engine
 - Vibecode: chuẩn hóa cho rule (kéo dài ký tự, bỏ dấu giả, leetspeak), rule + whitelist trong YAML/DB, đo precision/recall tầng rule; temperature scaling + ECE + reliability diagram; decision engine (ngưỡng theo nhãn, trace đầy đủ); tập adversarial bán tự động.
 - Tay: duyệt từ điển/whitelist; chọn ngưỡng từ PR curve trên test vàng; đọc phân tích lỗi.
-- Xong khi: bảng so sánh rule / TF-IDF / PhoBERT / pipeline trên test VOZ + gold + adversarial.
+- Xong khi: bảng so sánh rule / TF-IDF / PhoBERT / pipeline trên test ViHOS + gold + adversarial.
+- **Cổng cắt phạm vi bổ sung (cuối tuần 2):** pipeline offline (rule + model + calibration + decision engine) phải có bảng so sánh trên gold; nếu trượt, cắt hàng đợi/Postgres tuần 3 thành bảng đơn giản.
+- Báo cáo đánh giá phải kèm precision/recall tại nhiều prevalence (1%, 5%, 10%), không chỉ accuracy ở prevalence của tập test (F-03).
 
 ### Tuần 3 (30/11-6/12): Moderation Service end-to-end - MỐC CẮT PHẠM VI
 - Vibecode: FastAPI `/moderate`, `/health`, `/metrics`; Postgres schema (`moderation_cases`, `decisions`, `rules`, `model_versions`); API hàng đợi moderator (ưu tiên theo mức nghiêm trọng x tin cậy x tuổi case); consumer queue idempotency + retry + dead-letter; circuit breaker -> fallback rule-only; Dockerfile + docker-compose; đo p50/p95 độ trễ CPU (ONNX chỉ khi độ trễ quá cao).
@@ -71,13 +73,13 @@ Trước khi code: liệt kê kế hoạch và giả định, chờ tôi duyệt
 - GPU: train PhoBERT trên Colab T4, ~200k mẫu, max_len 128, checkpoint lưu Drive.
 - Rò rỉ dữ liệu / AI bịa nguồn: test tự động; bắt AI nêu nguồn tải thật, bạn kiểm tra tay lần đầu.
 - Domain shift VOZ -> mạng xã hội: luôn báo cáo kèm test vàng + adversarial.
-- Gán nhãn tốn thời gian: giới hạn 300 câu, chia 2 người.
+- Gán nhãn tốn thời gian: giới hạn 300 câu (chờ chốt, xem trên), chia 2 người.
 - Trễ tiến độ: dùng cổng cắt phạm vi ở mục 1.
 
 ## 5. Mốc kiểm tra
 | Cuối tuần | Tiêu chí |
 |---|---|
-| 1 | số liệu PhoBERT + TF-IDF trên test VOZ; test vàng v1 |
+| 1 | số liệu PhoBERT + TF-IDF trên test ViHOS; test vàng v1 |
 | 2 | pipeline đầy đủ có bảng so sánh, ngưỡng đã chọn |
 | 3 | moderation end-to-end qua API + hàng đợi |
 | 4 | vòng phản hồi + retrain; dataset newsfeed mô phỏng |

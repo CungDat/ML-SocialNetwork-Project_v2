@@ -16,12 +16,14 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.common.config import ROOT, load_config  # noqa: E402
+from src.common.console import setup_utf8  # noqa: E402
 from src.moderation.evaluate import write_report  # noqa: E402
 
 PROB_BINS = np.linspace(0.0, 1.0, 11)
 
 
 def main() -> None:
+    setup_utf8()
     cfg = load_config("data")["voz"]
     path = ROOT / cfg["path"]
     cols = cfg["columns"]

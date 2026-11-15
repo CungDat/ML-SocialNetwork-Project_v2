@@ -1,11 +1,12 @@
-numpy
-pandas
-scikit-learn
-pyyaml
-pytest
-pyarrow
-# Sprint 1 (Colab/GPU): torch, transformers, datasets, accelerate, underthesea (tách từ tiếng Việt)
-underthesea
-transformers
+# Lõi (Windows/Linux/Colab). Phiên bản đã kiểm chứng ngày 2026-11-15 trên Python 3.12.10.
+# Huấn luyện PhoBERT: requirements-train.txt. Phát triển/đo coverage: requirements-dev.txt.
+numpy==2.2.6
+pandas==2.2.3
+scikit-learn==1.6.1
+scipy==1.14.1
+joblib==1.5.0
+pyyaml==6.0.2
+pyarrow==24.0.0
+pytest==9.2.0
 # Sprint 3: fastapi, uvicorn, onnxruntime, optimum
 # Sprint 5: lightgbm

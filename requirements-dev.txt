@@ -1,0 +1,3 @@
+-r requirements.txt
+hypothesis==6.170.15
+pytest-cov==7.1.0

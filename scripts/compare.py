@@ -12,6 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.common.config import ROOT, load_config  # noqa: E402
+from src.common.console import setup_utf8  # noqa: E402
 
 COLUMNS = [
     ("model", "Mô hình"),
@@ -61,6 +62,7 @@ def build_table(rows: list[dict]) -> str:
 
 
 def main() -> None:
+    setup_utf8()
     results = ROOT / load_config("base")["paths"]["results"]
     rows = []
     for p in sorted(results.glob("*.json")):

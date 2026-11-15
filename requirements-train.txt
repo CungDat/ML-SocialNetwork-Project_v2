@@ -1,0 +1,5 @@
+-r requirements.txt
+# Fine-tune PhoBERT. Trên Colab torch đã có sẵn: cài phần còn lại và kiểm tra phiên bản transformers.
+torch==2.6.0
+transformers==5.23.0
+underthesea==9.5.0

@@ -24,6 +24,7 @@ from transformers import (
 )
 
 from src.common.config import ROOT, load_config
+from src.common.console import setup_utf8
 from src.data.load_vihos import build_vihos_splits
 from src.moderation.evaluate import classification_metrics, write_report
 
@@ -176,6 +177,7 @@ def run(smoke: bool) -> Path:
 
 
 def main() -> None:
+    setup_utf8()
     parser = argparse.ArgumentParser()
     parser.add_argument("--smoke", action="store_true", help="50 bước trên data/sample")
     args = parser.parse_args()

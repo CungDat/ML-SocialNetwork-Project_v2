@@ -15,6 +15,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 
 from src.common.config import ROOT, load_config
+from src.common.console import setup_utf8
 from src.data.load_vihos import build_vihos_splits
 from src.moderation.evaluate import classification_metrics, write_report
 
@@ -73,6 +74,7 @@ class TfidfLR:
 
 
 def main() -> None:
+    setup_utf8()
     cfg = load_config("tfidf")
     seed = int(load_config("base")["seed"])
     splits, _ = build_vihos_splits()

@@ -13,6 +13,20 @@ Kế hoạch tổng: `docs/PLAN_6_TUAN.md` (bản sao của project Claude `clau
 6. Không bịa dataset/đường dẫn tải. Nếu chưa chắc nguồn thật, hỏi người dùng và ghi vào `docs/data_cards/`.
 7. Phần phải làm tay (không tự quyết): gán nhãn test vàng, giấy phép dataset, chọn ngưỡng cuối, nhận định trong báo cáo.
 
+## Nguồn dữ liệu được phép (đã chốt 2026-11-15)
+- **ViHOS** (MIT): nguồn train/test chính. Nhãn câu suy từ `index_spans` (có span = độc hại).
+- **VOZ-HSD**: CHỈ PHÂN TÍCH. Nhãn do AI gán; dataset card cấm dùng để fine-tune. Không train, không dùng làm test.
+- **UIT-ViHSD**: chưa dùng (giấy phép mâu thuẫn: HF ghi MIT, GitHub ghi chỉ nghiên cứu).
+- **Test vàng**: tự gán, nguồn mạng xã hội thật, không lấy từ ViHOS/VOZ.
+- `docs/PLAN_6_TUAN.md` là kế hoạch; nếu mâu thuẫn với mục này thì mục này thắng, rồi báo cho người dùng.
+
+## Quy ước vận hành (Windows là môi trường chính)
+- Dùng `python tasks.py <lệnh>` thay cho `make` (Windows không có `make`). Đặt `PYTHONUTF8=1` (tasks.py đã làm).
+- Không `print` ký tự ngoài cp1252 nếu chưa gọi `src.common.console.setup_utf8()`; mọi `read_text`/`open` phải có `encoding="utf-8"`.
+- Mọi số liệu, kể cả thống kê dữ liệu, ghi qua `write_report`; không sửa tay `results/*.json`.
+- Không đọc `.env`/file bí mật. Hỏi trước khi tải file lớn. Chạy `git rev-parse --show-toplevel` trước khi commit và chỉ `git add` theo đường dẫn cụ thể (không `-A`).
+- Khi sửa lỗi: viết test đỏ trước, rồi sửa, rồi chạy toàn bộ test. Commit nhỏ, nêu ID trong `docs/REVIEW_2026-11-15.md` nếu có.
+
 ## Cấu trúc
 ```
 configs/   base.yaml, policy.yaml (nhãn + thang hành động), thresholds.yaml, data.yaml
@@ -25,8 +39,8 @@ results/   *.json do script ghi; smoke/ cho kết quả không dùng báo cáo
 ```
 
 ## Lệnh
-- `make install` cài thư viện; `make test` chạy pytest; `make smoke` chạy pipeline trên dữ liệu mẫu nhỏ.
-- `make data` / `make train` / `make eval` sẽ được nối vào ở Sprint 1.
+- `python tasks.py install` / `test` / `smoke` / `lint` / `clean` (Makefile tương đương chỉ dùng được ngoài Windows).
+- Huấn luyện: `python -m src.moderation.train_tfidf`; `python -m src.moderation.train_phobert [--smoke]` (đầy đủ chạy trên Colab T4).
 
 ## Quy trình mỗi slice
 Đọc spec trong `docs/specs/` -> đề xuất kế hoạch và giả định -> chờ duyệt -> code + test -> `make test` xanh -> commit nhỏ.

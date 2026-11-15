@@ -14,6 +14,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 
 from src.common.config import ROOT, load_config
+from src.common.console import setup_utf8
 from src.data.preprocess import clean_dataframe
 from src.data.split import make_splits
 from src.moderation.evaluate import classification_metrics, write_report
@@ -21,6 +22,7 @@ from src.moderation.policy import load_policy
 
 
 def main() -> None:
+    setup_utf8()
     base, dcfg = load_config("base"), load_config("data")
     load_policy()  # validate
 
