@@ -6,11 +6,11 @@
     "model": "tfidf_char_word_lr",
     "perturbation": "automatic, seeded, applied to real ViHOS test texts",
     "seed": 42,
-    "created_at": "2026-11-15T06:01:21.249802+00:00",
+    "created_at": "2026-11-15T06:57:56.810265+00:00",
     "reportable": true,
-    "git_commit": "291ccd066f49ab0d33f03f376d4c30d035c6c550",
+    "git_commit": "7bfb40d6762cf7cc2a6f6b537431196bf4b476ca",
     "git_dirty": true,
-    "config_sha256": "9c51c1f0266ce0514c6515425d7823a1dccf8a12d252f571022e78d302513739"
+    "config_sha256": "f4e1814b5efe9d8b2ee9ab9d92110dccb1c42b760a559fc0f7c3d6d6ce6fcf6f"
   },
   "metrics": {
     "p_word": 0.6,

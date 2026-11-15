@@ -88,13 +88,13 @@ def test_missing_cells_are_listed_with_reasons_and_available_cells_are_shown(tmp
     rep = CMP.build_report(tmp_path, CFG)
     assert "| TF-IDF + LR | ViHOS test | 321 | 0.8123 |" in rep
     assert "**PhoBERT** trên **ViHOS test**: chưa train đầy đủ" in rep
-    assert "**Rule** trên **ViHOS test**: từ điển rule chưa được duyệt" in rep
+    assert "**Rule** trên **ViHOS test**: chưa có file kết quả" in rep
     assert "**TF-IDF + LR** trên **Gold test**: test vàng chưa gán" in rep
     assert "| PhoBERT | ViHOS test |" not in rep  # ô thiếu không xuất hiện trong bảng số
     # Thứ tự ưu tiên lý do: riêng của hệ thống cho tập > lý do của tập > mặc định của hệ thống
     assert "**PhoBERT** trên **Gold test**: test vàng chưa gán" in rep  # lý do của tập thắng mặc định hệ thống
     assert "**Rule** trên **Gold dev**: test vàng chưa gán" in rep
-    assert "**Rule** trên **ViHOS test**: từ điển rule" in rep  # không có lý do tập cho vihos_test -> mặc định hệ thống
+    assert "**Rule** trên **ViHOS test**: chưa có file kết quả" in rep  # không có lý do tập cho vihos_test -> mặc định hệ thống
 
 
 def test_reason_disappears_when_the_result_file_appears(tmp_path):

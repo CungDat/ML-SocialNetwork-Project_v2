@@ -23,7 +23,8 @@ Kế hoạch tổng: `docs/PLAN_6_TUAN.md` (bản sao của project Claude `clau
 ## Thiết kế moderation (đã chốt 2026-11-15)
 - Mô hình ML **nhị phân** (P độc hại, đã hiệu chỉnh). Không cố huấn luyện OFFENSIVE vs HATE từ ViHOS.
 - Nhãn HATE do **rule + gán tay**; vùng tin cậy tính trên P(độc hại), không trên nhãn argmax. Xem `docs/specs/sprint2_decision_engine.md` và mục `decision` trong `configs/policy.yaml`.
-- Từ điển rule, whitelist, ngưỡng cuối do người dùng duyệt; không tự điền.
+- Từ điển rule, whitelist, ngưỡng cuối do người dùng duyệt. **Trạng thái 2026-11-15:** theo yêu cầu "tự điền" của người dùng, AI đã soạn BẢN NHÁP `configs/rules.yaml` (3 rule HATE chọn bằng bằng chứng ViHOS train/val), `docs/community_standards.md` và công cụ test vàng; tất cả còn **chưa được con người duyệt** (có dòng cảnh báo trong file). `thresholds.yaml` vẫn `status: placeholder`.
+- **Test vàng không bao giờ do AI gán nhãn** (vô hiệu hóa phép đánh giá). Công cụ: `scripts/make_gold_template.py`, `scripts/kappa.py`, `scripts/split_gold.py`; dữ liệu ở `data/gold/` (git-ignore).
 
 ## Quy ước vận hành (Windows là môi trường chính)
 - Dùng `python tasks.py <lệnh>` thay cho `make` (Windows không có `make`). Đặt `PYTHONUTF8=1` (tasks.py đã làm).

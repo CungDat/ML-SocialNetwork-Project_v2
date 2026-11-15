@@ -5,19 +5,19 @@
     "synthetic": false,
     "model": "tfidf+calibration+decision",
     "thresholds_status": "placeholder",
-    "n_rules": 0,
+    "n_rules": 3,
     "temperature": 0.5467788832118725,
     "seed": 42,
-    "created_at": "2026-11-15T06:14:53.442405+00:00",
+    "created_at": "2026-11-15T06:58:03.002992+00:00",
     "reportable": true,
-    "git_commit": "dac4510ea679f5a8ac3ca4b4123b81539b90fdd2",
+    "git_commit": "7bfb40d6762cf7cc2a6f6b537431196bf4b476ca",
     "git_dirty": true,
-    "config_sha256": "c4ad0b76c0730d6cc677f3d5352302ad57a555935476816ea2b755e4fbcbdacd"
+    "config_sha256": "f4e1814b5efe9d8b2ee9ab9d92110dccb1c42b760a559fc0f7c3d6d6ce6fcf6f"
   },
   "metrics": {
     "evaluated": true,
     "n": 1633,
-    "n_rules": 0,
+    "n_rules": 3,
     "thresholds_status": "placeholder",
     "is_new_account": false,
     "config_hash": "337ecbcbff595918a5237cba62d700702d8f9c4bbd063ca830541a93ca849886",
@@ -32,13 +32,13 @@
       "accuracy": 0.865278628291488
     },
     "hard_action": {
-      "tp": 452,
-      "fp": 15,
-      "fn": 347,
-      "tn": 819,
-      "precision": 0.9678800856531049,
-      "recall": 0.5657071339173968,
-      "f1": 0.7140600315955766,
+      "tp": 453,
+      "fp": 16,
+      "fn": 346,
+      "tn": 818,
+      "precision": 0.9658848614072495,
+      "recall": 0.5669586983729662,
+      "f1": 0.7145110410094637,
       "accuracy": 0.7783221065523577
     },
     "actions": {
@@ -51,22 +51,23 @@
         "toxic_rate": null
       },
       "DEMOTE": {
-        "n": 326,
-        "toxic_rate": 0.7177914110429447
+        "n": 324,
+        "toxic_rate": 0.7191358024691358
       },
       "REVIEW": {
-        "n": 467,
-        "toxic_rate": 0.9678800856531049
+        "n": 462,
+        "toxic_rate": 0.9653679653679653
       },
       "REMOVE": {
-        "n": 0,
-        "toxic_rate": null
+        "n": 7,
+        "toxic_rate": 1.0
       }
     },
     "labels": {
       "CLEAN": 840,
-      "OFFENSIVE": 793
+      "OFFENSIVE": 783,
+      "HATE": 10
     },
-    "label_source_rule": 0
+    "label_source_rule": 10
   }
 }

@@ -9,7 +9,7 @@ systems:
   - id: rule
     label: "Rule"
     files: {vihos_test: rules_vihos_test, gold_dev: rules_gold_dev, gold_test: rules_gold_test}
-    reasons: {default: "từ điển rule chưa được duyệt (configs/rules.yaml trống)"}
+    reasons: {default: "chưa có file kết quả (chạy scripts/eval_adversarial.py khi rules.yaml có rule)"}
   - id: tfidf
     label: "TF-IDF + LR"
     files: {vihos_test: tfidf_vihos_test, gold_dev: tfidf_gold_dev, gold_test: tfidf_gold_test}

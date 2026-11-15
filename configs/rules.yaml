@@ -19,7 +19,18 @@ normalization:                  # áp dụng cho văn bản và cho pattern (cù
 # khớp theo ranh giới từ), accent_insensitive (mặc định false: giữ dấu để ma/má/mà không lẫn), note.
 # Ví dụ (đang tắt):
 #   - {id: hate_example_01, label: HATE, pattern: "cụm từ ví dụ", accent_insensitive: false, note: "ghi lý do"}
-rules: []
+#
+# BẢN NHÁP DO AI SOẠN (2026-11-15) THEO YÊU CẦU "tự điền", CHƯA ĐƯỢC CON NGƯỜI DUYỆT. Nguyên tắc chọn:
+#  - chỉ nhãn HATE (nhắm nhóm/danh tính). Từ chửi thề/xúc phạm cá nhân (nhãn OFFENSIVE) cố ý KHÔNG đưa vào: với policy
+#    hiện tại rule OFFENSIVE không đổi hành động nào (vùng low của OFFENSIVE là ALLOW), chỉ thêm nhiễu.
+#  - ứng viên chọn bằng hiểu biết ngôn ngữ, rồi chỉ giữ từ có precision cao theo nhãn NGƯỜI GÁN trên ViHOS train/val;
+#    bằng chứng đếm: results/rule_evidence_vihos.json (scripts/rule_evidence.py). Tập test KHÔNG được dùng để chọn.
+#  - bị loại vì dữ liệu không ủng hộ: "mọi" (lẫn "mọi người"), "gay", tên quốc gia như "nhật"/"mỹ"/"hàn quốc".
+#  - hỗ trợ mỏng (vài chục câu): recall của lớp rule sẽ thấp; đây là lưới an toàn chứ không phải bộ phân loại.
+rules:
+  - {id: hate_khua, label: HATE, pattern: "khựa", note: "từ miệt thị người Trung Quốc/gốc Hoa"}
+  - {id: hate_be_de, label: HATE, pattern: "bê đê", note: "từ miệt thị người đồng tính (biến thể 'pê đê' chưa có đủ dữ liệu để kiểm chứng)"}
+  - {id: hate_bac_ky, label: HATE, pattern: "bắc kỳ", note: "từ miệt thị theo vùng miền; NHẠY NGỮ CẢNH (cũng là tên vùng trong lịch sử), cần whitelist nếu gặp dương tính giả"}
 
 # Whitelist: chặn rule khi cụm này chồng lên chỗ khớp. blocks rỗng/không có = chặn mọi rule.
 # Ví dụ (đang tắt):

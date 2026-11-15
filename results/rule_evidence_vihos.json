@@ -1,0 +1,61 @@
+{
+  "meta": {
+    "dataset": "vihos",
+    "split": "train+val (test untouched)",
+    "synthetic": false,
+    "model": "rules",
+    "purpose": "lexicon_selection_evidence",
+    "seed": 42,
+    "created_at": "2026-11-15T06:57:35.957520+00:00",
+    "reportable": true,
+    "git_commit": "7bfb40d6762cf7cc2a6f6b537431196bf4b476ca",
+    "git_dirty": true,
+    "config_sha256": "f4e1814b5efe9d8b2ee9ab9d92110dccb1c42b760a559fc0f7c3d6d6ce6fcf6f"
+  },
+  "metrics": {
+    "train": {
+      "n": 7619,
+      "by_rule": {
+        "hate_khua": {
+          "hits": 14,
+          "on_toxic": 14,
+          "on_clean": 0
+        },
+        "hate_be_de": {
+          "hits": 14,
+          "on_toxic": 14,
+          "on_clean": 0
+        },
+        "hate_bac_ky": {
+          "hits": 8,
+          "on_toxic": 8,
+          "on_clean": 0
+        }
+      },
+      "precision_any_rule": 1.0,
+      "recall_any_rule": 0.00966183574879227
+    },
+    "val": {
+      "n": 1633,
+      "by_rule": {
+        "hate_khua": {
+          "hits": 2,
+          "on_toxic": 2,
+          "on_clean": 0
+        },
+        "hate_be_de": {
+          "hits": 2,
+          "on_toxic": 2,
+          "on_clean": 0
+        },
+        "hate_bac_ky": {
+          "hits": 1,
+          "on_toxic": 1,
+          "on_clean": 0
+        }
+      },
+      "precision_any_rule": 1.0,
+      "recall_any_rule": 0.006265664160401002
+    }
+  }
+}

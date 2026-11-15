@@ -64,6 +64,9 @@ Trạng thái: **bản nháp chờ duyệt**. Chưa có code decision engine. Ph
   - **Quan sát từ số thật (chưa có rule):** mức "mọi hành động khác ALLOW" của pipeline trùng chính xác TF-IDF ở ngưỡng 0,5; `REMOVE` không bao giờ xảy ra vì cần rule HATE; ở mức REVIEW precision cao hơn nhiều nhưng recall thấp hơn.
   - **Ô còn trống:** Rule (từ điển trống), PhoBERT (chưa train GPU), mọi cột Gold (chưa gán). Gold cần thêm script đánh giá theo tập; tên file kỳ vọng đã khai trong `configs/compare.yaml`.
 
+## 7b. Bản nháp từ điển rule (2026-11-15, AI soạn theo yêu cầu "tự điền")
+`configs/rules.yaml` có 3 rule HATE (`khựa`, `bê đê`, `bắc kỳ`). Quy trình: ứng viên chọn bằng hiểu biết ngôn ngữ, giữ lại nếu precision cao theo **nhãn người gán** trên ViHOS train/val (`results/rule_evidence_vihos.json`, tập test không dùng để chọn); đo trên test **một lần** (`results/rules_vihos_test.json`): precision 0,90 (9 đúng, 1 sai), recall 1,1%. Nhận xét: (1) từ chửi thề/xúc phạm có precision cao nhất nhưng thuộc nhãn OFFENSIVE và **không đổi hành động nào** với policy hiện tại nên cố ý không đưa vào; (2) rule theo từ không hiểu ngữ cảnh: dương tính giả duy nhất trên test là một lời động viên dùng lại từ của cộng đồng ("Bê đê sống thật đi chị 3D"); (3) với rule HATE, pipeline lần đầu có `REMOVE` (7 câu, đều độc hại thật) vì HATE ở vùng high là REMOVE: **đây là quyết định chính sách của bạn**. Chưa được con người duyệt.
+
 ## 8. Điều cần bạn làm / quyết định
 1. Duyệt danh sách nhãn rule và whitelist ban đầu (tôi chỉ đề xuất khung, không điền từ điển).
 2. Chốt `ladder.HATE.low` (DEMOTE hay LABEL) và các ngưỡng cuối sau khi có gold.

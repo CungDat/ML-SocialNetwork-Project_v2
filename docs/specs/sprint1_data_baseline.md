@@ -31,6 +31,7 @@ Mục tiêu: có số liệu thật đầu tiên (TF-IDF+LR và PhoBERT) trên t
 Mô hình baseline và PhoBERT là **nhị phân** (clean/toxic). OFFENSIVE vs HATE không học từ ViHOS: HATE do rule và gán tay quyết định. Chi tiết: `docs/specs/sprint2_decision_engine.md`.
 
 ## Slice 1.4 - Test vàng (LÀM TAY là chính)
+**Công cụ đã có (2026-11-15), nhãn thì chưa:** `scripts/make_gold_template.py` (lấy mẫu từ CSV nguồn của bạn, loại trùng và trùng ViHOS, bỏ cột riêng tư, không ghi đè file đã gán), `scripts/kappa.py` (Cohen's kappa 3 lớp và nhị phân, thoát mã 2 nếu < `kappa_min`), `scripts/split_gold.py` (chốt nhãn, tách `gold_dev`/`gold_test` phân tầng, chặn khi kappa thấp hoặc bất đồng chưa giải quyết). Cấu hình: `configs/gold.yaml`; tiêu chuẩn: `docs/community_standards.md` (bản nháp AI, chờ bạn duyệt). **Việc con người vẫn cần làm:** chọn nguồn dữ liệu có quyền dùng, hai người gán độc lập, giải quyết bất đồng.
 - Gold gán **3 nhãn** (CLEAN/OFFENSIVE/HATE) theo `docs/community_standards.md`. Mô hình nhị phân được đánh giá bằng cách gộp OFFENSIVE+HATE thành toxic; HATE dùng để đánh giá tầng rule.
 - `scripts/make_gold_template.py`: lấy mẫu 600 câu từ nguồn mạng xã hội thật bạn có quyền dùng (KHÔNG lấy từ ViHOS hay VOZ) ra `data/gold/to_label.csv`.
 - Gán nhãn theo `docs/community_standards.md`; 2 người gán độc lập, `scripts/kappa.py` tính Cohen's kappa; tranh chấp họp giải quyết.

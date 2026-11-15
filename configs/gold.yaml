@@ -1,0 +1,23 @@
+# Công cụ test vàng (Slice 1.4). Nhãn do CON NGƯỜI gán; AI chỉ cung cấp công cụ.
+labels: [CLEAN, OFFENSIVE, HATE]       # thứ tự = mức nghiêm trọng tăng dần (khớp configs/policy.yaml)
+toxic_labels: [OFFENSIVE, HATE]        # gộp thành `toxic` khi đánh giá mô hình nhị phân
+kappa_min: 0.6                         # dưới ngưỡng này: dừng, sửa tiêu chuẩn rồi gán lại phần bất đồng
+n_to_label: 600                        # số câu lấy mẫu để gán (chờ bạn chốt 300 hay 600, REVIEW F-04)
+dev_fraction: 0.5                      # gold_dev (chọn ngưỡng) / gold_test (đánh giá cuối): tách theo nhãn cuối
+paths:
+  dir: data/gold                       # git-ignore: chứa nội dung mạng xã hội thật
+  to_label: data/gold/to_label.csv
+  dev: data/gold/gold_dev.csv
+  test: data/gold/gold_test.csv
+columns:
+  id: id
+  text: text
+  label_a: label_a
+  label_b: label_b
+  ambiguous_a: ambiguous_a
+  ambiguous_b: ambiguous_b
+  final: final_label
+  notes: notes
+reports:
+  agreement: gold_agreement
+  split: gold_split

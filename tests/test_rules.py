@@ -3,6 +3,8 @@ import copy
 
 import pytest
 
+from src.common.config import ROOT
+
 from src.moderation.policy import load_policy
 from src.moderation.rules import Normalizer, RuleSet, load_rules, top_label
 
@@ -240,10 +242,20 @@ def test_accent_only_duplicate_patterns_are_rejected_when_insensitive():
         make([R("a", "xấu", accent_insensitive=True), R("b", "xàu", accent_insensitive=True)])
 
 
-def test_repo_rules_yaml_loads_and_ships_empty():
+def test_repo_rules_yaml_is_a_conservative_hate_only_draft():
     rs = load_rules()
-    assert rs.rules == [] and rs.whitelist == []  # từ điển do người dùng duyệt, không do AI điền
-    assert rs.match("bất kỳ văn bản nào") == []
+    assert rs.rules, "rules.yaml có bản nháp rule HATE (AI soạn, chưa được người duyệt)"
+    assert {r.label for r in rs.rules} == {"HATE"}  # OFFENSIVE cố ý không có: không đổi hành động nào với policy hiện tại
+    assert len({r.id for r in rs.rules}) == len(rs.rules) and all(r.note for r in rs.rules)
+    assert rs.match("bất kỳ văn bản nào bình thường") == []
+    assert [h.rule_id for h in rs.match("đừng gọi họ là khựa")] == ["hate_khua"]
+    assert rs.match("mọi người đều vui") == [] and rs.match("quá khứ") == []  # không khớp nửa từ / từ thông dụng
+
+
+def test_rules_yaml_header_declares_it_is_an_unreviewed_ai_draft():
+    text = (ROOT / "configs" / "rules.yaml").read_text(encoding="utf-8")
+    assert "CHƯA ĐƯỢC CON NGƯỜI DUYỆT" in text  # xóa dòng này chỉ khi bạn đã thật sự duyệt
+    assert "rule_evidence_vihos.json" in text
 
 
 def test_validation_does_not_mutate_inputs():
