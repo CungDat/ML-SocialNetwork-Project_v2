@@ -1,4 +1,6 @@
 seed: 42
+# Tên dataset tổng hợp/mẫu: write_report từ chối ghi vào results/ nếu khai synthetic=False với các tên này.
+synthetic_datasets: [sample, smoke_sample, synthetic, toy]
 paths:
   raw: data/raw
   processed: data/processed

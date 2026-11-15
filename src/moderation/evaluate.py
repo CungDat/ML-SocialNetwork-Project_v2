@@ -5,7 +5,10 @@ write_report ghi results/<name>.json; nếu synthetic=True thì ép vào results
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import re
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -64,24 +67,81 @@ def classification_metrics(y_true, y_pred, labels: list[int], names: list[str], 
     return out
 
 
+_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+
+
+def _json_default(o):
+    """Cho phép scalar/mảng numpy trong metrics."""
+    if isinstance(o, np.generic):
+        return o.item()
+    if isinstance(o, np.ndarray):
+        return o.tolist()
+    raise TypeError(f"Không serialize được {type(o).__name__}")
+
+
+def _git_info() -> dict:
+    """Commit hiện tại + cây làm việc có thay đổi không. Không có git thì ghi 'unknown'."""
+    def run(*args: str) -> str | None:
+        try:
+            out = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return out.stdout.strip() if out.returncode == 0 else None
+
+    top = run("rev-parse", "--show-toplevel")
+    if top is None or Path(top).resolve() != ROOT.resolve():
+        return {"git_commit": "unknown", "git_dirty": None}
+    commit = run("rev-parse", "HEAD") or "unknown"
+    status = run("status", "--porcelain", "--untracked-files=no")
+    return {"git_commit": commit, "git_dirty": bool(status) if status is not None else None}
+
+
+def _config_sha256() -> str:
+    h = hashlib.sha256()
+    for p in sorted((ROOT / "configs").glob("*.yaml")):
+        h.update(p.name.encode("utf-8"))
+        h.update(p.read_bytes())
+    return h.hexdigest()
+
+
 def write_report(name: str, metrics: dict, meta: dict) -> Path:
-    """meta bắt buộc: dataset (str), split (str), synthetic (bool). Ghi kèm seed + thời gian."""
+    """meta bắt buộc: dataset (str), split (str), synthetic (bool). Ghi kèm seed, thời gian, commit, hash config.
+
+    Bảo vệ ở phía code (không chỉ dựa vào người gọi): synthetic phải là bool; dataset thuộc
+    `synthetic_datasets` trong base.yaml không được khai synthetic=False; tên file không được thoát thư mục.
+    """
     for k in ("dataset", "split", "synthetic"):
         if k not in meta:
             raise ValueError(f"meta thiếu khóa bắt buộc: {k}")
-    paths = load_config("base")["paths"]
+    if not isinstance(meta["synthetic"], bool):
+        raise ValueError(f"meta['synthetic'] phải là bool, nhận {meta['synthetic']!r}")
+    if not _NAME_RE.fullmatch(name) or ".." in name:
+        raise ValueError(f"Tên báo cáo không hợp lệ: {name!r}")
+    base = load_config("base")
+    if not meta["synthetic"] and str(meta["dataset"]).lower() in {
+        s.lower() for s in base.get("synthetic_datasets", [])
+    }:
+        raise ValueError(
+            f"Dataset {meta['dataset']!r} là dữ liệu mẫu/tổng hợp: phải khai synthetic=True "
+            "(kết quả sẽ vào results/smoke/)."
+        )
+    paths = base["paths"]
     folder = paths["smoke_results"] if meta["synthetic"] else paths["results"]
     out_dir = ROOT / folder
     out_dir.mkdir(parents=True, exist_ok=True)
     payload = {
         "meta": {
             **meta,
-            "seed": load_config("base")["seed"],
+            "seed": base["seed"],
             "created_at": datetime.now(timezone.utc).isoformat(),
             "reportable": not meta["synthetic"],
+            **_git_info(),
+            "config_sha256": _config_sha256(),
         },
         "metrics": metrics,
     }
     path = out_dir / f"{name}.json"
-    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2, default=_json_default), encoding="utf-8"
+    )
     return path
