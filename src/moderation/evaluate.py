@@ -25,8 +25,16 @@ def expected_calibration_error(probs: np.ndarray, y_true: np.ndarray, n_bins: in
     """ECE theo độ tin cậy của lớp dự đoán. probs: (n, k) hoặc (n,) cho nhị phân (P(lớp 1))."""
     probs = np.asarray(probs, dtype=float)
     if probs.ndim == 1:
+        if probs.size and (probs.min() < 0 or probs.max() > 1):
+            raise ValueError("Xác suất P(lớp 1) phải nằm trong [0, 1].")
         probs = np.stack([1 - probs, probs], axis=1)
+    elif probs.size and (
+        probs.min() < 0 or probs.max() > 1 or not np.allclose(probs.sum(axis=1), 1.0, atol=1e-3)
+    ):
+        raise ValueError("Mỗi hàng xác suất phải nằm trong [0, 1] và có tổng bằng 1.")
     y_true = np.asarray(y_true)
+    if len(y_true) != len(probs):
+        raise ValueError(f"y_true ({len(y_true)}) và probs ({len(probs)}) khác độ dài.")
     conf = probs.max(axis=1)
     pred = probs.argmax(axis=1)
     correct = (pred == y_true).astype(float)
@@ -44,10 +52,12 @@ def classification_metrics(y_true, y_pred, labels: list[int], names: list[str], 
     p, r, f1, sup = precision_recall_fscore_support(
         y_true, y_pred, labels=labels, zero_division=0
     )
+    present = sup > 0  # lớp vắng mặt trong y_true không được kéo macro-F1 về 0
     out = {
         "n": int(len(y_true)),
         "accuracy": float(np.mean(np.asarray(y_true) == np.asarray(y_pred))),
-        "macro_f1": float(np.mean(f1)),
+        "macro_f1": float(np.mean(f1[present])) if present.any() else 0.0,
+        "n_absent_classes": int((~present).sum()),
         "per_class": {
             names[i]: {
                 "precision": float(p[i]),

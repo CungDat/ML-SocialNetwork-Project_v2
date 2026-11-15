@@ -1,4 +1,6 @@
 # Taxonomy nhãn + thang hành động (A0). Bản nháp - cần bạn duyệt/chỉnh.
+neutral_label: CLEAN   # nhãn không bao giờ bị can thiệp (validate_policy kiểm tra)
+# labels sắp theo mức nghiêm trọng TĂNG DẦN: ở cùng vùng tin cậy, nhãn sau không được nhẹ hơn nhãn trước.
 labels:
   - CLEAN       # bình thường
   - OFFENSIVE   # xúc phạm, tục tĩu, không nhắm nhóm bảo vệ
