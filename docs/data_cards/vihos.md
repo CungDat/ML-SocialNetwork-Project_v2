@@ -18,11 +18,15 @@ Sau `clean_dataframe` và `make_splits` (số liệu từ `results/vihos_splits.
 
 | Split | Số dòng | Số độc hại | Tỷ lệ độc hại |
 |---|---|---|---|
-| train | 7.545 | 3.712 | 49,2% |
-| val | 1.617 | 795 | 49,2% |
-| test | 1.617 | 796 | 49,2% |
+| train | 7.619 | 3.726 | 48,9% |
+| val | 1.633 | 798 | 48,9% |
+| test | 1.633 | 799 | 48,9% |
 
-Làm sạch: 22 dòng bị loại vì độ dài, 10 nhóm trùng khóa có nhãn mâu thuẫn bị loại toàn bộ, 172 dòng trùng khóa bị bỏ. Đầu ra 10.779 dòng.
+Làm sạch (khóa chính xác giữ dấu tiếng Việt, xem `src/data/preprocess.py`): 22 dòng bị loại vì độ dài; 8 nhóm trùng khóa có nhãn mâu thuẫn, tổng 16 dòng bị loại toàn bộ; 133 dòng trùng khóa bị bỏ; 0 dòng bị loại vì khóa rỗng (văn bản chỉ có emoji/dấu câu được giữ). Đầu ra 10.885 dòng. Thống kê cộng khớp: 11.056 = 10.885 + 22 + 16 + 133.
+
+Gần-trùng giữa các split theo khóa rộng (bỏ dấu, gõ không dấu): train&val 8, train&test 8, val&test 0 khóa. Chỉ báo cáo, không loại.
+
+Số liệu ở bảng này thay thế bản trước (7.545/1.617/1.617) vì logic làm sạch đã sửa (REVIEW F-06, F-07). Hai bản không so sánh trực tiếp được.
 
 Lưu ý: split chung của ViHOS không được giữ. Dự án gộp cả ba file rồi chia lại bằng `make_splits` để tuân thủ quy tắc không rò rỉ trong CLAUDE.md. Số liệu không so trực tiếp được với paper gốc.
 

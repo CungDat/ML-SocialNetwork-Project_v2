@@ -7,28 +7,32 @@
     "threshold": 0.5,
     "model_path": "models\\tfidf_vihos.joblib",
     "seed": 42,
-    "created_at": "2026-11-15T04:54:09.879955+00:00",
-    "reportable": true
+    "created_at": "2026-11-15T05:34:51.251495+00:00",
+    "reportable": true,
+    "git_commit": "7c905c1d63c6ac2b26f60fdf53766be8535fdb33",
+    "git_dirty": true,
+    "config_sha256": "1cb5b8bf6d60969ad22fa6e5cb573752daa6ef7037a26672ec03059c5c1e0b0b"
   },
   "metrics": {
-    "n": 1617,
-    "accuracy": 0.8775510204081632,
-    "macro_f1": 0.8774193301376786,
+    "n": 1633,
+    "accuracy": 0.865278628291488,
+    "macro_f1": 0.8651936504505803,
+    "n_absent_classes": 0,
     "per_class": {
       "clean": {
-        "precision": 0.866902237926973,
-        "recall": 0.8964677222898904,
-        "f1": 0.881437125748503,
-        "support": 821
+        "precision": 0.8654761904761905,
+        "recall": 0.8717026378896883,
+        "f1": 0.8685782556750299,
+        "support": 834
       },
       "toxic": {
-        "precision": 0.8893229166666666,
-        "recall": 0.8580402010050251,
-        "f1": 0.8734015345268542,
-        "support": 796
+        "precision": 0.8650693568726355,
+        "recall": 0.8585732165206508,
+        "f1": 0.8618090452261307,
+        "support": 799
       }
     },
-    "ece": 0.08793752976521979,
-    "pr_auc": 0.9473942895729704
+    "ece": 0.08072875327749479,
+    "pr_auc": 0.9401097462384443
   }
 }

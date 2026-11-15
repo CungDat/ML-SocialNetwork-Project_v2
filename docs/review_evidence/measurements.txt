@@ -1,0 +1,51 @@
+=== 1. ViHOS thô: ô văn bản rỗng/NaN ===
+data/Span_Extraction_based_version/train.csv rows 8844 NaN content 0
+data/Span_Extraction_based_version/dev.csv rows 1106 NaN content 0
+data/Test_data/test.csv rows 1106 NaN content 0
+=== 2. dedup_key bỏ dấu vs khóa chính xác (lowercase + NFC) ===
+rows 11056
+distinct exact: 11036 | distinct dedup_key: 10793
+dedup_key groups chứa >1 câu khác nhau (gộp nhầm do bỏ dấu/dấu câu/lặp ký tự): 95
+nhóm exact có nhãn mâu thuẫn: 8
+nhóm dedup_key có nhãn mâu thuẫn: 11 -> số dòng bị loại cả nhóm: 102
+  trong đó mâu thuẫn chỉ xuất hiện NHỜ bỏ dấu/dấu câu (exact khác nhau): 3
+    [(':(', 0), ('😌😌', 0), ('👍👏', 0), ('😂🤣😂👍👍👍😂🤣😂', 0), ('.!', 0), ('?? :) ??', 0), ('😃😃', 0), ('😃', 0), ('”👎🏿”', 1), ('🥰', 0), ('👎👎', 0), ('👍❤❤❤❤❤❤❤❤', 0), ('😞', 0), ('🥰🥰🥰', 0), ('!!!', 0), (':)(', 0), (':))', 0), ('...', 0), ('🙏', 0), ('🙃', 0), ('😬', 0), (':)))', 0), ('😂😂', 0), ('🤦🤦🤦', 0), ('🙆🏻\u200d♀️', 0), ('😂😂😂', 0), ('😥😢', 0), ('😄😄😄💐', 0), ('........', 0), ('😓😓😓😓', 0), ('♥♥♥♥♥♥♥', 0), ('😆😆😆😆😆😆', 0), ('😁😁😁😁😁', 0), ('😊', 0), ('-.-', 0), ('👍👍👍👍👍👍', 0), ('🙂🙂:))', 0), ('❤️❤️', 0), ('😐', 0), ('😂🤣', 0), ('-', 0), ('👍👍👍👍👍👍❤️❤️❤️🌹🌹🌹', 0), ('.', 0), ('😎😎', 0), ('>>>>>>>>>>>>>>>>>>>>>', 0), ('😣', 0), ('♥️🌷', 0), ('❤️', 0), ('@@', 0), ('👍👍👍😔', 0), ('♡', 0), ('❤❤ 😞😞', 0), ('<(\\")', 0), ('😊😊', 0), (',..', 0), ('🤣🤣🤣🤣🤣', 0), ('☻', 0), ('🤪🤪🤪🤪', 0), (':))))))', 0), ('😜😂😂', 0), (',😂🤣', 0), (':)))))))', 0), ('.....', 0), (':((((', 0), ('😂😂😂🙏', 0), (':)', 0), (':"(', 0), ('????', 0), ('👍', 0), ('😂', 0), ('😊😊😊', 0), (':))))', 0), ('😿', 0), ('😆😆😆😆', 0), ('😆', 0), ('🤣🤣🤣', 0), ('..😀😀', 0), ('😘😘😘', 0), ('🤣🤣🤣🤣', 0), ('😑', 0), ('😍', 0), ('😮😮', 0)]
+    [('ói', 1), ('ối', 0)]
+    [(': D', 0), ('Đ**', 1)]
+=== 2b. ViHOS gốc: chồng lấn dedup_key giữa train/dev/test gốc ===
+train ∩ dev: 25
+train ∩ test: 24
+dev ∩ test: 5
+=== 3. Rò rỉ gần-trùng (cosine char_wb 3-5) val/test -> train sau make_splits ===
+val: n=1617  max-sim>=0.95: 0.247%  >=0.9: 0.680%  >=0.8: 3.154%  >=0.7: 7.174%  median=0.403
+test: n=1617  max-sim>=0.95: 0.062%  >=0.9: 0.680%  >=0.8: 2.536%  >=0.7: 6.741%  median=0.396
+=== 3b. Accuracy TF-IDF baseline trên test: phần gần-trùng train vs phần còn lại ===
+thr 0.8: near n=41 acc=1.000 | far n=1576 acc=0.874
+thr 0.7: near n=109 acc=0.963 | far n=1508 acc=0.871
+=== 4. Precision của baseline khi prevalence thấp (tính từ results/tfidf_vihos_test.json) ===
+recall(toxic)=0.8580 recall(clean)=0.8965
+prevalence  1.0%: precision(toxic) = 0.077
+prevalence  5.4%: precision(toxic) = 0.321
+prevalence 10.0%: precision(toxic) = 0.479
+prevalence 49.0%: precision(toxic) = 0.888
+meta keys trong results: ['created_at', 'dataset', 'model', 'model_path', 'reportable', 'seed', 'split', 'synthetic', 'threshold']
+=== 5. Wilson 95% CI của recall=0.80 theo số mẫu dương trong test vàng ===
+n_pos= 15: [0.55, 0.93] (độ rộng 0.38)
+n_pos= 30: [0.63, 0.90] (độ rộng 0.28)
+n_pos= 60: [0.68, 0.88] (độ rộng 0.20)
+n_pos=150: [0.73, 0.86] (độ rộng 0.13)
+=== 6. make_splits 3 lớp: số mẫu tối thiểu mỗi lớp để chạy được (70/15/15) ===
+lớp nhỏ nhất cần >= 5 | lỗi ở mức thấp hơn: ValueError: The test_size = 2 should be greater or equal to the number of classes = 3
+=== 7. Tốc độ clean_dataframe (100k câu ~118 ký tự) ===
+100k dòng: 10.2s -> 200k dòng ≈ 20s ; 10.7M dòng ≈ 18 phút
+=== 8. Phiên bản môi trường ===
+numpy 2.2.6
+pandas 2.2.3
+sklearn 1.6.1
+scipy 1.14.1
+torch 2.6.0+cpu
+transformers 5.23.0
+underthesea 9.5.0
+pyarrow 24.0.0
+pytest 9.2.0
+python 3.12.10

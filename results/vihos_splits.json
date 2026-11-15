@@ -4,37 +4,47 @@
     "split": "train/val/test (make_splits)",
     "synthetic": false,
     "seed": 42,
-    "created_at": "2026-11-15T04:51:23.339834+00:00",
-    "reportable": true
+    "created_at": "2026-11-15T05:34:44.446151+00:00",
+    "reportable": true,
+    "git_commit": "7c905c1d63c6ac2b26f60fdf53766be8535fdb33",
+    "git_dirty": false,
+    "config_sha256": "1cb5b8bf6d60969ad22fa6e5cb573752daa6ef7037a26672ec03059c5c1e0b0b"
   },
   "metrics": {
     "clean_stats": {
       "n_input": 11056,
       "n_dropped_length": 22,
-      "n_conflict_groups": 10,
-      "n_dropped_duplicates": 172,
-      "n_output": 10779,
+      "n_dropped_empty_key": 0,
+      "n_conflict_groups": 8,
+      "n_dropped_conflict_rows": 16,
+      "n_dropped_duplicates": 133,
+      "n_output": 10885,
       "split_sizes": {
-        "train": 7545,
-        "val": 1617,
-        "test": 1617
+        "train": 7619,
+        "val": 1633,
+        "test": 1633
+      },
+      "loose_key_overlap": {
+        "train&val": 8,
+        "train&test": 8,
+        "val&test": 0
       }
     },
     "per_split": {
       "train": {
-        "n": 7545,
-        "n_positive": 3712,
-        "positive_rate": 0.49198144466534127
+        "n": 7619,
+        "n_positive": 3726,
+        "positive_rate": 0.48904055650347816
       },
       "val": {
-        "n": 1617,
-        "n_positive": 795,
-        "positive_rate": 0.49165120593692024
+        "n": 1633,
+        "n_positive": 798,
+        "positive_rate": 0.488671157379057
       },
       "test": {
-        "n": 1617,
-        "n_positive": 796,
-        "positive_rate": 0.49226963512677796
+        "n": 1633,
+        "n_positive": 799,
+        "positive_rate": 0.48928352725045926
       }
     }
   }
