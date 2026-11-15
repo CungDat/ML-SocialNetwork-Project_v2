@@ -111,9 +111,12 @@ def test_default_thresholds_are_consistent_with_policy():
 
 def test_threshold_validation_rejects_bad_values():
     pol = load_policy()
-    base = {"default": {"low": 0.5, "high": 0.9}, "per_label": {}, "tightened_for_new_accounts": {"delta_high": -0.05}}
+    base = {"status": "placeholder", "default": {"low": 0.5, "high": 0.9}, "per_label": {},
+            "tightened_for_new_accounts": {"delta_high": -0.05}}
     validate_thresholds(base, pol)
     for mutate in (
+        lambda t: t.pop("status"),
+        lambda t: t.update(status="final"),
         lambda t: t["default"].update(low=0.95),
         lambda t: t["default"].update(high=1.5),
         lambda t: t["per_label"].update(CLEAN={"low": 0.1, "high": 0.2}),

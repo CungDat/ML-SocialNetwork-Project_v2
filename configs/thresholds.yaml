@@ -2,6 +2,9 @@
 # Ý nghĩa: p = P(độc hại) ĐÃ HIỆU CHỈNH của mô hình nhị phân (policy.yaml: decision.gate = p_toxic).
 # Nhãn (OFFENSIVE/HATE) lấy từ rule; ngưỡng per_label áp cho nhãn đó. Xem docs/specs/sprint2_decision_engine.md.
 #   p < low  -> vùng low ; low <= p < high -> vùng mid ; p >= high -> vùng high
+# status: placeholder = chưa chọn bằng PR curve trên gold. Đổi sang chosen_on_gold SAU KHI bạn chọn ngưỡng cuối;
+# bảng so sánh gắn cảnh báo mọi kết quả pipeline cho đến lúc đó.
+status: placeholder
 default:
   low: 0.50
   high: 0.90

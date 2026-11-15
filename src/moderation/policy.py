@@ -5,7 +5,8 @@ from src.common.config import load_config
 
 ZONES = ("low", "mid", "high")
 REQUIRED = ("labels", "actions", "ladder", "strikes", "decision")
-DECISION_KEYS = ("model_output", "gate", "default_toxic_label", "rule_labels")
+THRESHOLD_STATUSES = ("placeholder", "chosen_on_gold")
+DECISION_KEYS =("model_output", "gate", "default_toxic_label", "rule_labels")
 STRIKE_KEYS = ("warn_at", "restrict_posting_at", "temp_ban_at")
 
 
@@ -89,6 +90,8 @@ def validate_thresholds(th: dict, policy: dict) -> None:
         if not (0 < v["low"] < v["high"] <= 1):
             raise ValueError(f"{name}: cần 0 < low < high <= 1, nhận {v}")
 
+    if th.get("status") not in THRESHOLD_STATUSES:
+        raise ValueError(f"thresholds.status phải là một trong {THRESHOLD_STATUSES}, nhận {th.get('status')!r}")
     if "default" not in th:
         raise ValueError("thresholds thiếu mục default")
     check("default", th["default"])

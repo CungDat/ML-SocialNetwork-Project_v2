@@ -1,0 +1,34 @@
+# Bảng so sánh (Slice 2.5): hệ thống x tập đánh giá. Mỗi ô lấy từ results/<file>.json; thiếu file thì ghi lý do.
+# Lý do chỉ hiện khi file thiếu, nên tự biến mất khi số liệu thật xuất hiện.
+prevalences: [0.01, 0.05, 0.10]       # prevalence giả định cho bảng precision (REVIEW F-03)
+sets:
+  - {id: vihos_test, label: "ViHOS test"}
+  - {id: gold_dev,   label: "Gold dev"}
+  - {id: gold_test,  label: "Gold test"}
+systems:
+  - id: rule
+    label: "Rule"
+    files: {vihos_test: rules_vihos_test, gold_dev: rules_gold_dev, gold_test: rules_gold_test}
+    reasons: {default: "từ điển rule chưa được duyệt (configs/rules.yaml trống)"}
+  - id: tfidf
+    label: "TF-IDF + LR"
+    files: {vihos_test: tfidf_vihos_test, gold_dev: tfidf_gold_dev, gold_test: tfidf_gold_test}
+    calibration: calibration_tfidf_vihos
+  - id: phobert
+    label: "PhoBERT"
+    files: {vihos_test: phobert_vihos_test, gold_dev: phobert_gold_dev, gold_test: phobert_gold_test}
+    calibration: calibration_phobert_vihos
+    reasons: {vihos_test: "chưa train đầy đủ (cần Colab T4)", default: "chưa train đầy đủ (cần Colab T4)"}
+  - id: pipeline_any
+    label: "Pipeline (mọi hành động khác ALLOW)"
+    files: {vihos_test: pipeline_vihos_test, gold_dev: pipeline_gold_dev, gold_test: pipeline_gold_test}
+    view: any_action
+  - id: pipeline_hard
+    label: "Pipeline (REVIEW hoặc REMOVE)"
+    files: {vihos_test: pipeline_vihos_test, gold_dev: pipeline_gold_dev, gold_test: pipeline_gold_test}
+    view: hard_action
+# Lý do mặc định theo tập khi hệ thống không có lý do riêng.
+set_reasons:
+  gold_dev: "test vàng chưa gán (Slice 1.4)"
+  gold_test: "test vàng chưa gán (Slice 1.4)"
+adversarial_report: adversarial_models_vihos
