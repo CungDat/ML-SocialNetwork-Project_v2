@@ -5,6 +5,7 @@
 | Hệ thống | Tập | n | Accuracy | Macro-F1 | F1 (độc hại) | PR-AUC | ECE thô | ECE hiệu chỉnh |
 |---|---|---|---|---|---|---|---|---|
 | TF-IDF + LR | ViHOS test | 1633 | 0.8653 | 0.8652 | 0.8618 | 0.9401 | 0.0807 | 0.0220 |
+| PhoBERT | ViHOS test | 1633 | 0.8861 | 0.8861 | 0.8842 | 0.9552 | 0.0495 | 0.0284 |
 | Pipeline (mọi hành động khác ALLOW) ⚠ | ViHOS test | 1633 | 0.8653 | 0.8652 | 0.8618 | - | - | - |
 | Pipeline (REVIEW hoặc REMOVE) ⚠ | ViHOS test | 1633 | 0.7783 | 0.7665 | 0.7141 | - | - | - |
 
@@ -17,6 +18,7 @@ ECE thô là ECE theo độ tin cậy của lớp dự đoán (`evaluate.py`); E
 | Hệ thống | Tập | Recall độc hại | Recall sạch | Precision @ 1% | Precision @ 5% | Precision @ 10% |
 |---|---|---|---|---|---|---|
 | TF-IDF + LR | ViHOS test | 0.8586 | 0.8717 | 0.0633 | 0.2605 | 0.4265 |
+| PhoBERT | ViHOS test | 0.8886 | 0.8837 | 0.0716 | 0.2868 | 0.4591 |
 | Pipeline (mọi hành động khác ALLOW) ⚠ | ViHOS test | 0.8586 | 0.8717 | 0.0633 | 0.2605 | 0.4265 |
 | Pipeline (REVIEW hoặc REMOVE) ⚠ | ViHOS test | 0.5657 | 0.9820 | 0.2411 | 0.6234 | 0.7775 |
 
@@ -50,7 +52,6 @@ Văn bản ViHOS test thật, biến đổi tự động có seed; Δ là thay �
 - **Rule** trên **Gold test**: test vàng chưa gán (Slice 1.4)
 - **TF-IDF + LR** trên **Gold dev**: test vàng chưa gán (Slice 1.4)
 - **TF-IDF + LR** trên **Gold test**: test vàng chưa gán (Slice 1.4)
-- **PhoBERT** trên **ViHOS test**: chưa train đầy đủ (cần Colab T4)
 - **PhoBERT** trên **Gold dev**: test vàng chưa gán (Slice 1.4)
 - **PhoBERT** trên **Gold test**: test vàng chưa gán (Slice 1.4)
 - **Pipeline (mọi hành động khác ALLOW)** trên **Gold dev**: test vàng chưa gán (Slice 1.4)
@@ -62,4 +63,5 @@ Văn bản ViHOS test thật, biến đổi tự động có seed; Δ là thay �
 
 | Mô hình | Dữ liệu | Split | n | Accuracy | Macro-F1 | F1 (độc hại) | PR-AUC | ECE |
 |---|---|---|---|---|---|---|---|---|
+| vinai/phobert-base | vihos | test | 1633 | 0.8861 | 0.8861 | 0.8842 | 0.9552 | 0.0495 |
 | tfidf_char_word_lr | vihos | test | 1633 | 0.8653 | 0.8652 | 0.8618 | 0.9401 | 0.0807 |

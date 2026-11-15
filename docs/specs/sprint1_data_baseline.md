@@ -21,6 +21,8 @@ Mục tiêu: có số liệu thật đầu tiên (TF-IDF+LR và PhoBERT) trên t
 - Đánh giá trên VOZ: chỉ như tập kiểm tra domain shift, không train. Ghi kết quả vào `results/` riêng, đánh dấu chỉ để phân tích.
 
 ## Slice 1.3 - Fine-tune PhoBERT (Colab T4)
+**Đã chạy đầy đủ (2026-11-15), một seed (42):** `vinai/phobert-base`, 3 epoch, batch 32, lr 2e-5, max_len 128, fp16, Colab T4, 279 giây. Chọn epoch tốt nhất theo macro-F1 trên val (epoch 3). Kết quả: `results/phobert_vihos_test.json`, hiệu chỉnh `results/calibration_phobert_vihos.json`. Truy vết: mã nguồn commit `30e2f26` (cây làm việc sạch), `config_sha256` trên Colab trùng với trên máy; môi trường Colab torch 2.14.1+cu130, transformers 5.23.0, scikit-learn 1.6.1, pandas 2.2.3; pipeline dữ liệu trên Colab cho split giống hệt (7.619 / 1.633 / 1.633). Meta của hai file ghi `git_commit: unknown` vì Colab không có git; hai file được chép về máy qua checksum chuẩn hóa (JSON sắp khóa theo thứ tự chữ cái). Trọng số mô hình KHÔNG được lưu ngoài phiên Colab (mất khi runtime bị thu hồi). Chưa có độ lệch giữa các seed, nên chênh lệch với TF-IDF (accuracy 0,886 so với 0,865 trên 1.633 mẫu) chưa kèm khoảng tin cậy.
+
 - `src/moderation/train_phobert.py` (CLI, đọc `configs/phobert.yaml`: lr, epochs, max_len, batch, seed). Train trên ViHOS. Notebook chỉ `git clone` + gọi script. Kết quả ghi `results/phobert_vihos_test.json` + lưu checkpoint ra Drive.
 - Lưu ý: PhoBERT cần tách từ (word segmentation, vd VnCoreNLP/underthesea). Spec phải ghi rõ công cụ dùng và đưa vào preprocessing của cả train lẫn inference.
 - Test: smoke train 50 bước trên sample để kiểm tra pipeline chạy (không dùng số liệu).

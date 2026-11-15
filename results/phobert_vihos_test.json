@@ -1,0 +1,62 @@
+{
+  "meta": {
+    "checkpoint_dir": "models/phobert_vihos",
+    "config_sha256": "f2c6fc3ee8c370e530251c07fd10d0bd62b81de0ed622e8f3f43da35b4387074",
+    "created_at": "2026-11-15T06:47:57.604370+00:00",
+    "dataset": "vihos",
+    "device": "cuda",
+    "fp16": true,
+    "git_commit": "unknown",
+    "git_dirty": null,
+    "model": "vinai/phobert-base",
+    "reportable": true,
+    "seed": 42,
+    "split": "test",
+    "synthetic": false,
+    "threshold": 0.5
+  },
+  "metrics": {
+    "accuracy": 0.8860992039191672,
+    "best_epoch": 3,
+    "ece": 0.049476055318315164,
+    "macro_f1": 0.8860680580353794,
+    "n": 1633,
+    "n_absent_classes": 0,
+    "per_class": {
+      "clean": {
+        "f1": 0.8879518072289156,
+        "precision": 0.8922518159806295,
+        "recall": 0.8836930455635491,
+        "support": 834
+      },
+      "toxic": {
+        "f1": 0.8841843088418431,
+        "precision": 0.8798017348203222,
+        "recall": 0.8886107634543179,
+        "support": 799
+      }
+    },
+    "pr_auc": 0.9551567324885275,
+    "train_steps": 717,
+    "val_history": [
+      {
+        "ece": 0.03792792791358112,
+        "epoch": 1,
+        "macro_f1": 0.8395698555608127,
+        "step": 239
+      },
+      {
+        "ece": 0.0369273509775486,
+        "epoch": 2,
+        "macro_f1": 0.8771611513302402,
+        "step": 478
+      },
+      {
+        "ece": 0.05594574235578166,
+        "epoch": 3,
+        "macro_f1": 0.8780577314558571,
+        "step": 717
+      }
+    ]
+  }
+}
