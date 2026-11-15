@@ -74,7 +74,30 @@ def test_heavier_label_cannot_be_milder_in_same_zone():
         validate_policy(p)
 
 
-@pytest.mark.parametrize("section", ["ladder", "labels", "actions", "strikes"])
+def test_decision_section_matches_binary_model_plus_rule_design():
+    d = load_policy()["decision"]
+    assert d["model_output"] == "binary_toxic" and d["gate"] == "p_toxic"
+    assert d["default_toxic_label"] == "OFFENSIVE" and d["rule_labels"] == ["HATE"]
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda d: d.update(default_toxic_label="CLEAN"),
+    lambda d: d.update(default_toxic_label="KHONG_CO"),
+    lambda d: d.update(rule_labels=[]),
+    lambda d: d.update(rule_labels=["CLEAN"]),
+    lambda d: d.update(rule_labels=["OFFENSIVE", "HATE"]),  # trùng default_toxic_label
+    lambda d: d.update(gate="argmax_label"),
+    lambda d: d.update(model_output="three_class"),
+    lambda d: d.pop("rule_labels"),
+])
+def test_invalid_decision_section_is_rejected(mutate):
+    p = load_policy()
+    mutate(p["decision"])
+    with pytest.raises(ValueError):
+        validate_policy(p)
+
+
+@pytest.mark.parametrize("section", ["ladder", "labels", "actions", "strikes", "decision"])
 def test_missing_section_raises_valueerror(section):
     p = load_policy()
     del p[section]

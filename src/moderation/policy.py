@@ -4,7 +4,8 @@ from __future__ import annotations
 from src.common.config import load_config
 
 ZONES = ("low", "mid", "high")
-REQUIRED = ("labels", "actions", "ladder", "strikes")
+REQUIRED = ("labels", "actions", "ladder", "strikes", "decision")
+DECISION_KEYS = ("model_output", "gate", "default_toxic_label", "rule_labels")
 STRIKE_KEYS = ("warn_at", "restrict_posting_at", "temp_ban_at")
 
 
@@ -53,6 +54,7 @@ def validate_policy(p: dict) -> None:
                 f"Vùng {z}: nhãn nặng hơn không được có hành động nhẹ hơn nhãn nhẹ hơn "
                 f"(labels phải sắp theo mức nghiêm trọng tăng dần)"
             )
+    _validate_decision(p["decision"], labels, neutral)
     s = p["strikes"]
     if any(k not in s for k in STRIKE_KEYS) or "expire_days" not in s:
         raise ValueError(f"strikes cần đủ {STRIKE_KEYS} và expire_days")
@@ -60,6 +62,23 @@ def validate_policy(p: dict) -> None:
         raise ValueError("strikes phải tăng dần: 0 < warn_at < restrict_posting_at < temp_ban_at")
     if s["expire_days"] <= 0:
         raise ValueError("strikes.expire_days phải > 0")
+
+
+def _validate_decision(d: dict, labels: list, neutral: str) -> None:
+    """Mô hình nhị phân + rule: nhãn độc hại mặc định và nhãn chỉ rule được gán phải hợp lệ."""
+    missing = [k for k in DECISION_KEYS if k not in d]
+    if missing:
+        raise ValueError(f"decision thiếu: {missing}")
+    if d["model_output"] != "binary_toxic" or d["gate"] != "p_toxic":
+        raise ValueError("decision hiện chỉ hỗ trợ model_output=binary_toxic và gate=p_toxic")
+    toxic_labels = [lab for lab in labels if lab != neutral]
+    if d["default_toxic_label"] not in toxic_labels:
+        raise ValueError(f"default_toxic_label phải là một nhãn độc hại: {toxic_labels}")
+    bad = [lab for lab in d["rule_labels"] if lab not in toxic_labels]
+    if bad or not d["rule_labels"]:
+        raise ValueError(f"rule_labels phải là tập con không rỗng của {toxic_labels}, nhận {d['rule_labels']}")
+    if d["default_toxic_label"] in d["rule_labels"]:
+        raise ValueError("default_toxic_label không được nằm trong rule_labels (nhãn mặc định không cần rule)")
 
 
 def validate_thresholds(th: dict, policy: dict) -> None:

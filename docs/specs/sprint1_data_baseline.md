@@ -25,7 +25,11 @@ Mục tiêu: có số liệu thật đầu tiên (TF-IDF+LR và PhoBERT) trên t
 - Lưu ý: PhoBERT cần tách từ (word segmentation, vd VnCoreNLP/underthesea). Spec phải ghi rõ công cụ dùng và đưa vào preprocessing của cả train lẫn inference.
 - Test: smoke train 50 bước trên sample để kiểm tra pipeline chạy (không dùng số liệu).
 
+## Quyết định taxonomy (2026-11-15)
+Mô hình baseline và PhoBERT là **nhị phân** (clean/toxic). OFFENSIVE vs HATE không học từ ViHOS: HATE do rule và gán tay quyết định. Chi tiết: `docs/specs/sprint2_decision_engine.md`.
+
 ## Slice 1.4 - Test vàng (LÀM TAY là chính)
+- Gold gán **3 nhãn** (CLEAN/OFFENSIVE/HATE) theo `docs/community_standards.md`. Mô hình nhị phân được đánh giá bằng cách gộp OFFENSIVE+HATE thành toxic; HATE dùng để đánh giá tầng rule.
 - `scripts/make_gold_template.py`: lấy mẫu 600 câu từ nguồn mạng xã hội thật bạn có quyền dùng (KHÔNG lấy từ ViHOS hay VOZ) ra `data/gold/to_label.csv`.
 - Gán nhãn theo `docs/community_standards.md`; 2 người gán độc lập, `scripts/kappa.py` tính Cohen's kappa; tranh chấp họp giải quyết.
 - Ra: `data/gold/gold_v1.csv` (nguồn `gold`) + data card.

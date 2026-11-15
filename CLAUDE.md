@@ -20,6 +20,11 @@ Kế hoạch tổng: `docs/PLAN_6_TUAN.md` (bản sao của project Claude `clau
 - **Test vàng**: tự gán, nguồn mạng xã hội thật, không lấy từ ViHOS/VOZ.
 - `docs/PLAN_6_TUAN.md` là kế hoạch; nếu mâu thuẫn với mục này thì mục này thắng, rồi báo cho người dùng.
 
+## Thiết kế moderation (đã chốt 2026-11-15)
+- Mô hình ML **nhị phân** (P độc hại, đã hiệu chỉnh). Không cố huấn luyện OFFENSIVE vs HATE từ ViHOS.
+- Nhãn HATE do **rule + gán tay**; vùng tin cậy tính trên P(độc hại), không trên nhãn argmax. Xem `docs/specs/sprint2_decision_engine.md` và mục `decision` trong `configs/policy.yaml`.
+- Từ điển rule, whitelist, ngưỡng cuối do người dùng duyệt; không tự điền.
+
 ## Quy ước vận hành (Windows là môi trường chính)
 - Dùng `python tasks.py <lệnh>` thay cho `make` (Windows không có `make`). Đặt `PYTHONUTF8=1` (tasks.py đã làm).
 - Không `print` ký tự ngoài cp1252 nếu chưa gọi `src.common.console.setup_utf8()`; mọi `read_text`/`open` phải có `encoding="utf-8"`.

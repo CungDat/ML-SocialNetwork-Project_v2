@@ -6,6 +6,15 @@ labels:
   - OFFENSIVE   # xúc phạm, tục tĩu, không nhắm nhóm bảo vệ
   - HATE        # thù ghét nhắm vào nhóm/danh tính, hoặc đe dọa bạo lực
 
+# Quyết định taxonomy (2026-11-15, REVIEW F-01): mô hình chỉ nhị phân (ViHOS không có nhãn OFFENSIVE vs HATE).
+# - Vùng tin cậy tính trên P(độc hại) đã hiệu chỉnh của mô hình, KHÔNG trên nhãn argmax.
+# - Nhãn của nội dung độc hại: rule nhóm/danh tính khớp -> nhãn trong rule_labels (HATE); không khớp -> default_toxic_label.
+decision:
+  model_output: binary_toxic
+  gate: p_toxic
+  default_toxic_label: OFFENSIVE
+  rule_labels: [HATE]
+
 actions:           # thứ tự tăng dần mức can thiệp
   - ALLOW
   - LABEL          # cho hiển thị kèm cảnh báo

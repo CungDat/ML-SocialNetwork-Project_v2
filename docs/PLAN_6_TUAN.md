@@ -43,6 +43,7 @@ Trước khi code: liệt kê kế hoạch và giả định, chờ tôi duyệt
 - Xong khi: `results/` có TF-IDF và PhoBERT trên test ViHOS; test vàng v1.
 
 ### Tuần 2 (23-29/11): Rule + calibration + decision engine
+**Chốt thiết kế:** mô hình nhị phân (P độc hại); HATE do rule + gán tay. Spec: `docs/specs/sprint2_decision_engine.md`.
 - Vibecode: chuẩn hóa cho rule (kéo dài ký tự, bỏ dấu giả, leetspeak), rule + whitelist trong YAML/DB, đo precision/recall tầng rule; temperature scaling + ECE + reliability diagram; decision engine (ngưỡng theo nhãn, trace đầy đủ); tập adversarial bán tự động.
 - Tay: duyệt từ điển/whitelist; chọn ngưỡng từ PR curve trên test vàng; đọc phân tích lỗi.
 - Xong khi: bảng so sánh rule / TF-IDF / PhoBERT / pipeline trên test ViHOS + gold + adversarial.

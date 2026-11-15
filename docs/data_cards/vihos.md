@@ -37,6 +37,9 @@ Cột: `content` (văn bản), `index_spans` (danh sách chỉ số ký tự/âm
 - **Nhãn cấp câu (giả định của dự án):** câu có `index_spans` không rỗng = độc hại (1); còn lại = sạch (0). Đây là suy diễn, không phải nhãn gốc của ViHOS.
 - Quy mô nhỏ hơn VOZ-HSD, nhưng nhãn là người gán.
 
+## Vai trò trong thiết kế
+Chỉ huấn luyện mô hình **nhị phân** (clean/toxic). ViHOS không cung cấp nhãn OFFENSIVE vs HATE (chưa kiểm chứng ViHOS có tách loại span hay không; xem REVIEW mục 7). HATE do rule và gán tay quyết định.
+
 ## Hạn chế
 - Nhãn câu được suy từ span, có thể khác với cách gán nhãn câu trực tiếp (ví dụ câu chỉ mang ý xúc phạm không có từ cụ thể).
 - Dữ liệu có thể không đại diện cho toàn bộ mạng xã hội Việt Nam (domain shift khi áp dụng lên dữ liệu khác).
