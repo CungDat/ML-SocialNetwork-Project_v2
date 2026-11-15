@@ -1,0 +1,6 @@
+seed: 42
+paths:
+  raw: data/raw
+  processed: data/processed
+  results: results
+  smoke_results: results/smoke

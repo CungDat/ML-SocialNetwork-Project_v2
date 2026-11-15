@@ -1,0 +1,41 @@
+{
+  "meta": {
+    "dataset": "vihos",
+    "split": "train/val/test (make_splits)",
+    "synthetic": false,
+    "seed": 42,
+    "created_at": "2026-11-15T04:51:23.339834+00:00",
+    "reportable": true
+  },
+  "metrics": {
+    "clean_stats": {
+      "n_input": 11056,
+      "n_dropped_length": 22,
+      "n_conflict_groups": 10,
+      "n_dropped_duplicates": 172,
+      "n_output": 10779,
+      "split_sizes": {
+        "train": 7545,
+        "val": 1617,
+        "test": 1617
+      }
+    },
+    "per_split": {
+      "train": {
+        "n": 7545,
+        "n_positive": 3712,
+        "positive_rate": 0.49198144466534127
+      },
+      "val": {
+        "n": 1617,
+        "n_positive": 795,
+        "positive_rate": 0.49165120593692024
+      },
+      "test": {
+        "n": 1617,
+        "n_positive": 796,
+        "positive_rate": 0.49226963512677796
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+# PLACEHOLDER - ngưỡng thật phải chọn bằng PR curve trên test vàng (Sprint 2, làm tay).
+# Ý nghĩa: p = xác suất ĐÃ HIỆU CHỈNH của nhãn dự đoán.
+#   p < low  -> vùng low ; low <= p < high -> vùng mid ; p >= high -> vùng high
+default:
+  low: 0.50
+  high: 0.90
+per_label:
+  OFFENSIVE: {low: 0.50, high: 0.90}
+  HATE:      {low: 0.40, high: 0.95}   # tự động gỡ chỉ khi rất chắc (ưu tiên precision)
+tightened_for_new_accounts:
+  delta_high: -0.05

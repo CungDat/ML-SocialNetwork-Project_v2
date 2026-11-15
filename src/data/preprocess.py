@@ -1,0 +1,81 @@
+"""Tiền xử lý văn bản tiếng Việt mạng xã hội.
+
+Hai dạng chuẩn hóa:
+- normalize_text: dùng làm input cho model (giữ dấu, giữ hoa/thường theo config).
+- dedup_key: khóa khử trùng/kiểm tra rò rỉ (bỏ dấu, hạ chữ, chỉ giữ chữ-số) -> bắt cả
+  bản sao khác dấu/dấu câu.
+"""
+from __future__ import annotations
+
+import re
+import unicodedata
+
+import pandas as pd
+
+URL_RE = re.compile(r"(https?://\S+|www\.\S+)", re.IGNORECASE)
+MENTION_RE = re.compile(r"@\w+")
+WS_RE = re.compile(r"\s+")
+
+
+def _collapse_repeats(text: str, max_run: int) -> str:
+    # "ngooooo" -> "ngoo" (max_run=2). Áp cho mọi ký tự chữ, không đụng chữ số/dấu câu.
+    return re.sub(r"([^\W\d_])\1{%d,}" % max_run, lambda m: m.group(1) * max_run, text)
+
+
+def normalize_text(text: str, cfg: dict | None = None) -> str:
+    cfg = cfg or {}
+    if text is None:
+        return ""
+    s = str(text)
+    if cfg.get("nfc", True):
+        s = unicodedata.normalize("NFC", s)
+    if cfg.get("strip_urls", True):
+        s = URL_RE.sub(" ", s)
+    if cfg.get("strip_mentions", True):
+        s = MENTION_RE.sub(" ", s)
+    run = cfg.get("collapse_repeats_max_run", 2)
+    if run:
+        s = _collapse_repeats(s, run)
+    if cfg.get("lowercase", False):
+        s = s.lower()
+    return WS_RE.sub(" ", s).strip()
+
+
+def strip_accents(text: str) -> str:
+    s = unicodedata.normalize("NFD", text)
+    s = "".join(c for c in s if unicodedata.category(c) != "Mn")
+    return s.replace("đ", "d").replace("Đ", "D")
+
+
+def dedup_key(text: str, cfg: dict | None = None) -> str:
+    s = normalize_text(text, {**(cfg or {}), "lowercase": True})
+    s = strip_accents(s)
+    return re.sub(r"[\W_]+", "", s)
+
+
+def clean_dataframe(df: pd.DataFrame, cfg: dict, text_col: str = "text", label_col: str = "label"):
+    """Chuẩn hóa + lọc độ dài + khử trùng theo dedup_key.
+
+    Trùng key mà nhãn mâu thuẫn -> loại bỏ toàn bộ nhóm (nhãn không đáng tin).
+    Trả (df_sạch, thống_kê) - thống kê dùng cho data card.
+    """
+    pcfg = cfg.get("preprocess", cfg)
+    stats = {"n_input": int(len(df))}
+    out = df.copy()
+    out[text_col] = out[text_col].map(lambda t: normalize_text(t, pcfg))
+    lo, hi = pcfg.get("min_chars", 2), pcfg.get("max_chars", 2000)
+    mask = out[text_col].str.len().between(lo, hi)
+    stats["n_dropped_length"] = int((~mask).sum())
+    out = out[mask].copy()
+    out["_key"] = out[text_col].map(lambda t: dedup_key(t, pcfg))
+    out = out[out["_key"].str.len() > 0].copy()
+
+    nun = out.groupby("_key")[label_col].nunique()
+    conflict_keys = set(nun[nun > 1].index)
+    stats["n_conflict_groups"] = len(conflict_keys)
+    out = out[~out["_key"].isin(conflict_keys)]
+    before = len(out)
+    out = out.drop_duplicates("_key", keep="first")
+    stats["n_dropped_duplicates"] = int(before - len(out))
+    stats["n_output"] = int(len(out))
+    return out.reset_index(drop=True), stats

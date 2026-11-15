@@ -1,0 +1,35 @@
+# CLAUDE.md - ML-SocialNetwork-Project
+
+Phần AI của đồ án "Nền tảng mạng xã hội tích hợp kiểm duyệt và gợi ý nội dung".
+Hai module: (A) Moderation tiếng Việt kiểu integrity pipeline, (B) Newsfeed ranking.
+Kế hoạch tổng: `docs/PLAN_6_TUAN.md` (bản sao của project Claude `claude/VIBECODING_PLAN_2026-11-15`), checklist: `claude/AI_CHECKLIST_MASTER`.
+
+## Quy tắc bất di bất dịch
+1. **Số liệu chỉ đến từ script** ghi vào `results/*.json` qua `src.moderation.evaluate.write_report`. Không tự gõ số vào báo cáo/README.
+2. **Cấm dữ liệu tổng hợp trong kết quả báo cáo.** Dữ liệu tổng hợp chỉ ở `data/_synthetic_do_not_report/` hoặc `data/sample/` (smoke test). `write_report` tự chuyển kết quả `synthetic=True` sang `results/smoke/`.
+3. **Không rò rỉ**: mọi split phải qua `src.data.split.make_splits`, và `assert_no_leakage` phải xanh (có trong `make test`).
+4. **Seed cố định** (`configs/base.yaml: seed`), mọi hàm ngẫu nhiên nhận seed.
+5. **Không hard-code đường dẫn/ngưỡng**: dùng `configs/*.yaml` qua `src.common.config.load_config`.
+6. Không bịa dataset/đường dẫn tải. Nếu chưa chắc nguồn thật, hỏi người dùng và ghi vào `docs/data_cards/`.
+7. Phần phải làm tay (không tự quyết): gán nhãn test vàng, giấy phép dataset, chọn ngưỡng cuối, nhận định trong báo cáo.
+
+## Cấu trúc
+```
+configs/   base.yaml, policy.yaml (nhãn + thang hành động), thresholds.yaml, data.yaml
+data/      raw/ processed/ (git-ignore), sample/ (smoke), _synthetic_do_not_report/
+src/       common/ data/ moderation/   (newsfeed/ sẽ thêm ở Sprint 5)
+services/  FastAPI (Sprint 3+)
+tests/     pytest
+docs/      specs/, community_standards.md, data_cards/
+results/   *.json do script ghi; smoke/ cho kết quả không dùng báo cáo
+```
+
+## Lệnh
+- `make install` cài thư viện; `make test` chạy pytest; `make smoke` chạy pipeline trên dữ liệu mẫu nhỏ.
+- `make data` / `make train` / `make eval` sẽ được nối vào ở Sprint 1.
+
+## Quy trình mỗi slice
+Đọc spec trong `docs/specs/` -> đề xuất kế hoạch và giả định -> chờ duyệt -> code + test -> `make test` xanh -> commit nhỏ.
+
+## Định nghĩa "xong"
+Test xanh, file kết quả được ghi bởi code, spec được cập nhật nếu thiết kế đổi.

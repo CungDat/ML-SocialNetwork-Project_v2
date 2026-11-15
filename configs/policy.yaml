@@ -1,0 +1,24 @@
+# Taxonomy nhãn + thang hành động (A0). Bản nháp - cần bạn duyệt/chỉnh.
+labels:
+  - CLEAN       # bình thường
+  - OFFENSIVE   # xúc phạm, tục tĩu, không nhắm nhóm bảo vệ
+  - HATE        # thù ghét nhắm vào nhóm/danh tính, hoặc đe dọa bạo lực
+
+actions:           # thứ tự tăng dần mức can thiệp
+  - ALLOW
+  - LABEL          # cho hiển thị kèm cảnh báo
+  - DEMOTE         # giảm phân phối trên newsfeed
+  - REVIEW         # ẩn tạm, chờ moderator
+  - REMOVE         # gỡ tự động
+
+# Hành động mặc định theo (nhãn, vùng tin cậy). Ngưỡng cụ thể ở thresholds.yaml.
+ladder:
+  CLEAN:     {low: ALLOW,  mid: ALLOW,  high: ALLOW}
+  OFFENSIVE: {low: ALLOW,  mid: DEMOTE, high: REVIEW}
+  HATE:      {low: DEMOTE, mid: REVIEW, high: REMOVE}
+
+strikes:
+  warn_at: 1
+  restrict_posting_at: 3
+  temp_ban_at: 5
+  expire_days: 90
