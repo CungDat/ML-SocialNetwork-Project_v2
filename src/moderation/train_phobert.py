@@ -88,7 +88,9 @@ def train(model, loader: DataLoader, cfg: dict, device, max_steps: int | None, s
     model.train()
     step = 0
     done = False
-    for _ in range(t["epochs"]):
+    # Có max_steps (smoke) thì lặp epoch cho đủ số bước; không có thì chạy đúng số epoch.
+    n_epochs = 10**6 if max_steps else t["epochs"]
+    for _ in range(n_epochs):
         for batch in loader:
             batch = {k: v.to(device) for k, v in batch.items()}
             loss = model(**batch).loss
