@@ -33,10 +33,20 @@ def test_plain_view_lowercases_collapses_repeats_and_strips_punctuation():
     assert n.plain("xyzzzzabc") == "xyzabc"
 
 
-def test_zero_width_and_urls_and_mentions_are_removed():
+def test_zero_width_and_urls_are_removed_and_mentions_kept_by_default():
     n = Normalizer(NORM)
     assert n.plain("xyz​abc") == "xyzabc"
-    assert n.plain("xem https://a.com/x @ten xyzabc") == "xem xyzabc"
+    # Mention được giữ lại và "@" bị giải mã leet thành "a" ("@ten" -> "aten"): hệ quả có chủ đích của việc
+    # không xóa mention. Phụ tác dụng tốt: "@xyz" thành "axyz", không khớp rule "xyz".
+    assert n.plain("xem https://a.com/x @ten xyzabc") == "xem aten xyzabc"
+    assert make([R("r1", "xyz")]).match("chào @xyz nhé") == []
+    stripped = Normalizer({**NORM, "strip_mentions": True})
+    assert stripped.plain("xem https://a.com/x @ten xyzabc") == "xem xyzabc"
+
+
+def test_leet_at_sign_is_not_destroyed_by_mention_stripping():
+    n = Normalizer(NORM)
+    assert n.plain("n@y xyz@bc @nh") == "nay xyzabc anh"
 
 
 def test_joined_view_merges_runs_of_single_letters_only():
@@ -111,6 +121,32 @@ def test_obfuscated_hit_comes_from_joined_view_and_is_not_duplicated():
     assert len(make([R("r1", "xyz")]).match("xyz")) == 1  # cùng hit ở hai góc nhìn chỉ tính một lần
 
 
+@pytest.mark.parametrize("variant", [
+    "q u ả b ó n g", "q.u.ả b.ó.n.g", "q-u-ả-b-ó-n-g", "quảbóng", "quả b ó n g", "q.u.ả bóng", "QUẢ.BÓNG"[:0] + "quảbóng!",
+])
+def test_multiword_pattern_survives_letter_splitting_and_concatenation(variant):
+    rs = make([R("r1", "quả bóng")])
+    assert ids(rs.match(f"hôm nay {variant} nhé")) == ["r1"], variant
+
+
+def test_compact_match_needs_the_whole_token_and_does_not_apply_to_single_word_rules():
+    rs = make([R("r1", "quả bóng")])
+    assert rs.match("quảbóngx") == [] and rs.match("xquảbóng") == []  # không khớp một phần token
+    assert rs.match("quả  bóng khác") != []  # khớp thường vẫn hoạt động
+    assert make([R("r1", "xyz")]).match("x y z")[0].matched_text == "xyz"  # nhờ góc nhìn joined, không phải compact
+
+
+def test_compact_match_respects_accent_insensitive_and_whitelist():
+    assert make([R("r1", "quả bóng", accent_insensitive=True)]).match("quabong") != []
+    # token viết liền CÓ dấu cũng phải khớp khi rule không nhạy dấu (phải bỏ dấu cả token, không chỉ pattern)
+    assert make([R("r1", "quả bóng", accent_insensitive=True)]).match("xem QUẢBÓNG đi") != []
+    assert make([R("r1", "quả bóng", accent_insensitive=True)]).match("q.u.ả b.ó.n.g") != []
+    assert make([R("r1", "quả bóng")]).match("quabong") == []
+    rs = make([R("r1", "quả bóng")], [{**WL, "pattern": "quảbóng đỏ"}])
+    assert rs.match("có quảbóng đỏ ở đây") == []  # whitelist chồng lên hit compact
+    assert ids(rs.match("có quảbóng xanh")) == ["r1"]
+
+
 def test_repeated_occurrences_are_all_reported():
     assert len(make([R("r1", "xyz")]).match("xyz và xyz")) == 2
 
@@ -177,6 +213,8 @@ def test_whitelist_applies_to_evasion_views_too():
     ([{"id": "a", "label": "HATE"}], [], "thiếu"),
     ([R("a", "xyz"), R("b", "xyz")], [], "trùng pattern"),
     ([R("a", "xyz", accent_insensitive="yes")], [], "bool"),
+    ([R("a", "a")], [], "quá ngắn"),
+    ([R("a", "! a !")], [], "quá ngắn"),
     ([R("a", "xyz")], [{"id": "w", "pattern": "abc", "reason": "r", "blocks": ["khong_co"]}], "blocks"),
     ([R("a", "xyz")], [{"id": "w", "pattern": "abc"}], "thiếu"),
     ([R("a", "xyz")], [WL, WL], "trùng"),

@@ -3,6 +3,7 @@
 
 normalization:                  # áp dụng cho văn bản và cho pattern (cùng một cách chuẩn hóa)
   collapse_repeats_max_run: 1   # "ngooooo" -> "ngo": kéo dài ký tự không né được rule
+  strip_mentions: false         # false: "n@y" (leetspeak) không bị xóa như mention; true nếu muốn bỏ tên @user
   join_separators: [".", "-", "_", "*", "+", ",", "/", "|"]   # "n.g.u", "n g u", "n-g-u" -> "ngu"
   leet_map:                     # chỉ áp cho token có cả chữ và ký tự này (số thuần không đổi)
     "0": o

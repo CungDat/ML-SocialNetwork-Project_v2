@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from src.common.config import load_config
 from src.data.preprocess import normalize_text, strip_accents
 
+MIN_PATTERN_CHARS = 2
 PUNCT_RE = re.compile(r"[\W_]+")
 TOKEN_RE = re.compile(r"\S+")
 
@@ -57,7 +58,11 @@ def _validate_norm(norm: dict) -> dict:
     if not all(isinstance(k, str) and len(k) == 1 and isinstance(v, str) and len(v) == 1
                for k, v in leet.items()):
         raise ValueError("normalization.leet_map phải ánh xạ ký tự đơn -> ký tự đơn")
-    return {"collapse_repeats_max_run": run, "join_separators": list(seps), "leet_map": dict(leet)}
+    strip_mentions = norm.get("strip_mentions", False)
+    if not isinstance(strip_mentions, bool):
+        raise ValueError("normalization.strip_mentions phải là bool")
+    return {"collapse_repeats_max_run": run, "join_separators": list(seps), "leet_map": dict(leet),
+            "strip_mentions": strip_mentions}
 
 
 class Normalizer:
@@ -67,8 +72,12 @@ class Normalizer:
         self._split_re = re.compile(rf"[\s{sep_chars}]+")
 
     def _prep(self, text: object) -> str:
+        # Mặc định KHÔNG xóa mention: "n@y"/"xyz@bc" là leetspeak, và regex mention sẽ xóa "@y"/"@bc" trước
+        # khi giải mã. Đánh đổi: tên người dùng trong mention cũng được rule xét (whitelist là lối thoát).
         return normalize_text(
-            text, {"lowercase": True, "collapse_repeats_max_run": self.cfg["collapse_repeats_max_run"]}
+            text,
+            {"lowercase": True, "collapse_repeats_max_run": self.cfg["collapse_repeats_max_run"],
+             "strip_mentions": self.cfg["strip_mentions"]},
         )
 
     def _leet(self, token: str) -> str:
@@ -152,6 +161,11 @@ class RuleSet:
             if not isinstance(acc, bool):
                 raise ValueError(f"rule {r['id']}: accent_insensitive phải là bool")
             toks = norm.pattern_tokens(r["pattern"])
+            if sum(len(t) for t in toks) < MIN_PATTERN_CHARS:
+                # Pattern một chữ cái khớp mọi token đơn sinh ra khi người dùng tách chữ ("n.a.y" -> "n a y")
+                raise ValueError(
+                    f"rule {r['id']}: pattern quá ngắn ({r['pattern']!r}); cần >= {MIN_PATTERN_CHARS} chữ cái"
+                )
             pair = (tuple(strip_accents(t) for t in toks) if acc else toks, r["label"])
             if pair in seen_pairs:
                 raise ValueError(f"rule {r['id']}: trùng pattern và label với rule khác")
@@ -189,7 +203,17 @@ class RuleSet:
             wl_spans = [(w, s) for w in self.whitelist for s in _find(w.tokens, vt, False)]
             new: list[RuleHit] = []
             for rule in self.rules:
-                for start, end in _find(rule.tokens, vt, rule.accent_insensitive):
+                spans = _find(rule.tokens, vt, rule.accent_insensitive)
+                if len(rule.tokens) >= 2:
+                    # Cụm nhiều từ viết liền hoặc bị tách từng chữ ("q u ả b ó n g" -> một token "quảbóng"):
+                    # ranh giới từ không còn, nên so cả token với pattern ghép liền.
+                    compact = "".join(rule.tokens)
+                    if rule.accent_insensitive:
+                        compact = strip_accents(compact)
+                    for tok, s, e in vt:
+                        if (strip_accents(tok) if rule.accent_insensitive else tok) == compact:
+                            spans.append((s, e))
+                for start, end in spans:
                     if any((not w.blocks or rule.id in w.blocks) and s[0] < end and start < s[1]
                            for w, s in wl_spans):
                         continue

@@ -1,0 +1,225 @@
+{
+  "meta": {
+    "dataset": "vihos",
+    "split": "test",
+    "synthetic": false,
+    "model": "tfidf_char_word_lr",
+    "perturbation": "automatic, seeded, applied to real ViHOS test texts",
+    "seed": 42,
+    "created_at": "2026-11-15T06:01:21.249802+00:00",
+    "reportable": true,
+    "git_commit": "291ccd066f49ab0d33f03f376d4c30d035c6c550",
+    "git_dirty": true,
+    "config_sha256": "9c51c1f0266ce0514c6515425d7823a1dccf8a12d252f571022e78d302513739"
+  },
+  "metrics": {
+    "p_word": 0.6,
+    "seed": 42,
+    "in_scope": [
+      "elongate",
+      "dot_sep",
+      "space_sep",
+      "hyphen_sep",
+      "leet",
+      "zero_width",
+      "case_mix",
+      "concat"
+    ],
+    "known_gaps": [
+      "accent_strip",
+      "inner_punct",
+      "homoglyph",
+      "fullwidth"
+    ],
+    "raw_input": {
+      "n_toxic": 799,
+      "n_clean": 834,
+      "threshold": 0.5,
+      "unperturbed": {
+        "recall": 0.8585732165206508,
+        "fpr": 0.12829736211031176
+      },
+      "per_kind": {
+        "elongate": {
+          "recall": 0.7296620775969962,
+          "fpr": 0.13069544364508393,
+          "in_scope": true,
+          "recall_drop": 0.12891113892365458,
+          "fpr_change": 0.0023980815347721673
+        },
+        "dot_sep": {
+          "recall": 0.7158948685857321,
+          "fpr": 0.14388489208633093,
+          "in_scope": true,
+          "recall_drop": 0.14267834793491863,
+          "fpr_change": 0.015587529976019171
+        },
+        "space_sep": {
+          "recall": 0.7259073842302879,
+          "fpr": 0.20863309352517986,
+          "in_scope": true,
+          "recall_drop": 0.13266583229036288,
+          "fpr_change": 0.0803357314148681
+        },
+        "hyphen_sep": {
+          "recall": 0.6658322903629537,
+          "fpr": 0.10311750599520383,
+          "in_scope": true,
+          "recall_drop": 0.1927409261576971,
+          "fpr_change": -0.025179856115107924
+        },
+        "leet": {
+          "recall": 0.8022528160200251,
+          "fpr": 0.1223021582733813,
+          "in_scope": true,
+          "recall_drop": 0.0563204005006257,
+          "fpr_change": -0.00599520383693046
+        },
+        "zero_width": {
+          "recall": 0.7509386733416771,
+          "fpr": 0.17985611510791366,
+          "in_scope": true,
+          "recall_drop": 0.1076345431789737,
+          "fpr_change": 0.0515587529976019
+        },
+        "case_mix": {
+          "recall": 0.8585732165206508,
+          "fpr": 0.12829736211031176,
+          "in_scope": true,
+          "recall_drop": 0.0,
+          "fpr_change": 0.0
+        },
+        "accent_strip": {
+          "recall": 0.8610763454317898,
+          "fpr": 0.2434052757793765,
+          "in_scope": false,
+          "recall_drop": -0.0025031289111390187,
+          "fpr_change": 0.11510791366906475
+        },
+        "inner_punct": {
+          "recall": 0.8060075093867334,
+          "fpr": 0.1882494004796163,
+          "in_scope": false,
+          "recall_drop": 0.052565707133917394,
+          "fpr_change": 0.059952038369304544
+        },
+        "homoglyph": {
+          "recall": 0.799749687108886,
+          "fpr": 0.13309352517985612,
+          "in_scope": false,
+          "recall_drop": 0.05882352941176472,
+          "fpr_change": 0.0047961630695443624
+        },
+        "fullwidth": {
+          "recall": 0.6107634543178974,
+          "fpr": 0.08633093525179857,
+          "in_scope": false,
+          "recall_drop": 0.24780976220275341,
+          "fpr_change": -0.04196642685851319
+        },
+        "concat": {
+          "recall": 0.6070087609511889,
+          "fpr": 0.0803357314148681,
+          "in_scope": true,
+          "recall_drop": 0.25156445556946183,
+          "fpr_change": -0.04796163069544365
+        }
+      }
+    },
+    "rule_normalized_input_joined": {
+      "n_toxic": 799,
+      "n_clean": 834,
+      "threshold": 0.5,
+      "unperturbed": {
+        "recall": 0.8573216520650814,
+        "fpr": 0.13189448441247004
+      },
+      "per_kind": {
+        "elongate": {
+          "recall": 0.8573216520650814,
+          "fpr": 0.13189448441247004,
+          "in_scope": true,
+          "recall_drop": 0.0,
+          "fpr_change": 0.0
+        },
+        "dot_sep": {
+          "recall": 0.7559449311639549,
+          "fpr": 0.10071942446043165,
+          "in_scope": true,
+          "recall_drop": 0.10137672090112648,
+          "fpr_change": -0.031175059952038384
+        },
+        "space_sep": {
+          "recall": 0.7409261576971214,
+          "fpr": 0.11031175059952038,
+          "in_scope": true,
+          "recall_drop": 0.11639549436795993,
+          "fpr_change": -0.02158273381294966
+        },
+        "hyphen_sep": {
+          "recall": 0.7647058823529411,
+          "fpr": 0.11270983213429256,
+          "in_scope": true,
+          "recall_drop": 0.09261576971214025,
+          "fpr_change": -0.019184652278177478
+        },
+        "leet": {
+          "recall": 0.851063829787234,
+          "fpr": 0.13189448441247004,
+          "in_scope": true,
+          "recall_drop": 0.006257822277847325,
+          "fpr_change": 0.0
+        },
+        "zero_width": {
+          "recall": 0.8573216520650814,
+          "fpr": 0.13189448441247004,
+          "in_scope": true,
+          "recall_drop": 0.0,
+          "fpr_change": 0.0
+        },
+        "case_mix": {
+          "recall": 0.8585732165206508,
+          "fpr": 0.13189448441247004,
+          "in_scope": true,
+          "recall_drop": -0.0012515644555693983,
+          "fpr_change": 0.0
+        },
+        "accent_strip": {
+          "recall": 0.8623279098873592,
+          "fpr": 0.2529976019184652,
+          "in_scope": false,
+          "recall_drop": -0.005006257822277815,
+          "fpr_change": 0.12110311750599517
+        },
+        "inner_punct": {
+          "recall": 0.8310387984981227,
+          "fpr": 0.26139088729016785,
+          "in_scope": false,
+          "recall_drop": 0.026282853566958697,
+          "fpr_change": 0.1294964028776978
+        },
+        "homoglyph": {
+          "recall": 0.8060075093867334,
+          "fpr": 0.1510791366906475,
+          "in_scope": false,
+          "recall_drop": 0.051314142678347996,
+          "fpr_change": 0.01918465227817745
+        },
+        "fullwidth": {
+          "recall": 0.6132665832290363,
+          "fpr": 0.09712230215827339,
+          "in_scope": false,
+          "recall_drop": 0.2440550688360451,
+          "fpr_change": -0.03477218225419665
+        },
+        "concat": {
+          "recall": 0.6157697121401752,
+          "fpr": 0.08633093525179857,
+          "in_scope": true,
+          "recall_drop": 0.2415519399249062,
+          "fpr_change": -0.04556354916067147
+        }
+      }
+    }
+  }
+}

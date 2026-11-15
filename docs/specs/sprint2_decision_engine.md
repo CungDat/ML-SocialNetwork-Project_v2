@@ -22,6 +22,7 @@ Trạng thái: **bản nháp chờ duyệt**. Chưa có code decision engine. Ph
 ## 3. Tầng rule (YAML, có whitelist)
 - Chuẩn hóa riêng cho rule (trên `normalize_text` hiện có): kéo dài ký tự (đã có), bỏ dấu giả (`đ.m`, `d m`), leetspeak (`v1ệt` ...), zero-width (đã có), khoảng trắng chen giữa chữ.
 - `configs/rules.yaml`: mỗi rule có `id`, `label`, `pattern` (từ/cụm, ranh giới từ), `note`. Whitelist có `id`, `pattern`, `reason` (ví dụ tên riêng, trích dẫn tin tức) chặn rule tương ứng.
+- Cụm nhiều từ còn khớp khi viết liền hoặc bị tách từng chữ (token bằng pattern ghép liền, so cả khi `accent_insensitive`); pattern phải có >= 2 chữ cái; mention không bị xóa mặc định (`strip_mentions: false`) để leetspeak `@` giải mã được.
 - Nhãn `HATE` chỉ gán cho rule nhắm nhóm/danh tính (giới, xu hướng, vùng miền, tôn giáo, dân tộc) hoặc đe dọa bạo lực, theo `docs/community_standards.md`.
 - **Từ điển và whitelist do bạn duyệt** (việc tay): mã không tự quyết nội dung từ điển.
 
@@ -51,7 +52,13 @@ Trạng thái: **bản nháp chờ duyệt**. Chưa có code decision engine. Ph
   - **Làm rõ so với mục 2:** mọi rule hit đều quyết định nhãn (nặng nhất thắng), kể cả hit mang nhãn OFFENSIVE; với p thấp hit OFFENSIVE rơi vào vùng low và ladder cho `ALLOW`, nên không làm gắt thêm. Nhãn CLEAN báo `zone="low"`.
   - **Từ chối thay vì đoán:** `p_toxic` None/NaN/ngoài [0,1]/bool bị `ValueError`. Fallback rule-only khi mô hình lỗi chưa làm (Sprint 3, circuit breaker); khi làm cần quyết định chính sách vùng cho trường hợp không có p.
   - `validate_thresholds` thêm: `delta_high <= 0` và `default.high + delta > default.low`.
-- 2.4 Bộ adversarial bán tự động (zero-width, kéo dài ký tự, bỏ dấu, leetspeak) và đo precision/recall tầng rule.
+- 2.4 Bộ adversarial bán tự động (zero-width, kéo dài ký tự, bỏ dấu, leetspeak) và đo precision/recall tầng rule. **Xong (2026-11-15):** `src/moderation/adversarial.py` (12 kiểu biến đổi xác định theo seed), `src/moderation/rule_eval.py`, `configs/adversarial.yaml`, `scripts/eval_adversarial.py`, 119 test. Kết quả thật: `results/adversarial_models_vihos.json` (độ bền TF-IDF trên ViHOS test thật, thô và sau chuẩn hóa `joined`).
+  - **Phép đo tìm ra và đã sửa hai lỗi của Slice 2.1** (đều thuộc các kiểu spec nêu tên): (1) cụm nhiều từ bị tách từng chữ (`q u ả b ó n g`) mất ranh giới từ, recall chỉ ~0,12 -> thêm khớp "đóng gói" (token bằng pattern viết liền); (2) leetspeak dùng `@` (`n@y`) bị xóa như mention trước khi giải mã -> `normalization.strip_mentions` mặc định `false` (hệ quả: `@ten` thành `aten`, tên người dùng ít gây khớp hơn nhưng tên chứa từ rule vẫn có thể bị xét; whitelist là lối thoát). Sau sửa, với từ điển giả vô hại, recall các kiểu `in_scope` = 1,0 trên nhiều seed và property test 150 ca ngẫu nhiên.
+  - **Lỗ hổng đã biết (đo ra là sót, không giấu):** `accent_strip` (chỉ rule `accent_insensitive` bắt được), `inner_punct` (`x!yz`), `homoglyph` (chữ Kirin), `fullwidth`. Cách vá rẻ chưa làm, **cần bạn quyết định**: fullwidth -> NFKC; homoglyph -> bảng confusables; inner_punct -> thêm ký tự phân cách (đánh đổi: tăng dương tính giả).
+  - **Giới hạn leet:** từ chỉ gồm chữ có trong `leet_map` (vd `tosa` -> `7054`) có thể thành toàn chữ số và cố ý không được giải mã (bảo vệ số thật). Rule nên có >= 1 chữ ngoài `leet_map`.
+  - **Vệ sinh từ điển:** pattern < 2 chữ cái bị từ chối (`a` khớp mọi token đơn sinh ra khi tách chữ `n.a.y`; chính phép đo dương tính giả đã chỉ ra điều này).
+  - **Tầng rule chưa đo thật:** `configs/rules.yaml` còn trống nên `scripts/eval_adversarial.py` bỏ qua phần rule và không ghi file nào cho phần đó. Khi có từ điển: `results/rules_vihos_test.json` (precision/recall trên ViHOS test thật) và `results/smoke/adversarial_rules_carriers.json` (câu dẫn tổng hợp nên thuộc smoke, không dùng làm số liệu báo cáo).
+  - **Cách diễn giải quy tắc 2 (cần bạn xác nhận):** báo cáo độ bền mô hình ghi `synthetic=False` vì nguồn là văn bản ViHOS thật, chỉ biến đổi tự động có seed. Nếu bạn coi văn bản biến đổi là dữ liệu tổng hợp, đổi `synthetic` thành True trong `scripts/eval_adversarial.py` để nó vào `results/smoke/`.
 - 2.5 Bảng so sánh rule / TF-IDF / PhoBERT / pipeline trên test ViHOS + gold-dev/test + adversarial (`scripts/compare.py` mở rộng).
 
 ## 8. Điều cần bạn làm / quyết định

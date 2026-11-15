@@ -1,0 +1,35 @@
+# Bộ adversarial bán tự động (Slice 2.4): biến đổi tự động trên văn bản THẬT (ViHOS test), seed cố định.
+# Tham số leet lấy nghịch đảo từ normalization.leet_map trong rules.yaml.
+p_word: 0.6                  # xác suất mỗi từ bị biến đổi (khi không chỉ định từ đích)
+kinds:
+  elongate:    {max_extra: 4}            # "xyz" -> "xyyyyz"
+  dot_sep:     {char: "."}               # "x.y.z"
+  space_sep:   {char: " "}               # "x y z"
+  hyphen_sep:  {char: "-"}               # "x-y-z"
+  leet:        {p_letter: 0.7}           # "t0sa" (chỉ chữ có trong leet_map)
+  zero_width:  {char: "​", p_gap: 0.6}
+  case_mix:    {}                        # "xYz"
+  accent_strip: {}                       # bỏ dấu tiếng Việt
+  inner_punct: {chars: ["!", "#", "~", "%"]}   # "x!yz"
+  homoglyph:   {}                        # chữ Latin -> chữ Kirin giống hệt
+  fullwidth:   {}                        # chữ rộng đầy đủ
+  concat:      {}                        # bỏ khoảng trắng giữa các từ
+# Phạm vi thiết kế của tầng rule (docs/specs/sprint2_decision_engine.md mục 3).
+in_scope: [elongate, dot_sep, space_sep, hyphen_sep, leet, zero_width, case_mix, concat]
+# Lỗ hổng ĐÃ BIẾT, ghi nhận bằng đo đạc chứ không giấu. accent_strip chỉ bắt được với rule accent_insensitive.
+# Cách vá rẻ (chưa làm, cần bạn quyết định): fullwidth -> NFKC; homoglyph -> bảng confusables; inner_punct -> thêm ký tự
+# phân cách (đánh đổi: tăng dương tính giả).
+known_gaps: [accent_strip, inner_punct, homoglyph, fullwidth]
+# Giới hạn đã biết của leet: từ chỉ gồm chữ có trong leet_map có thể thành toàn chữ số ("tosa" -> "7054"), và token
+# toàn chữ số cố ý KHÔNG được giải mã (bảo vệ số thật), nên có thể sót. Rule nên có >= 1 chữ ngoài leet_map.
+# Câu dẫn vô hại để đo tầng rule không phụ thuộc dữ liệu ngoài; {w} là từ/cụm đích.
+carriers:
+  - "hôm nay {w} nhé"
+  - "{w} thật đấy"
+  - "ai cũng nói {w} mà"
+  - "mình thấy {w} rồi"
+neutral_phrases: ["trời đẹp quá", "cảm ơn bạn nhiều", "bài viết rất hữu ích", "hẹn gặp lại"]
+output:
+  models_report: adversarial_models_vihos
+  rules_report: adversarial_rules_carriers
+  rules_vihos_report: rules_vihos_test
