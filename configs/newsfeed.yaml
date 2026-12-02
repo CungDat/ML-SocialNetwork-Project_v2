@@ -43,7 +43,7 @@ features:
 metrics:
   ndcg_k: 10                   # chỉ số chính
   recall_ks: [1, 3, 5]
-# Baseline heuristic: tổng có trọng số. BẢN NHÁP, người dùng duyệt TRƯỚC khi xem kết quả.
+# Baseline heuristic: tổng có trọng số. Người dùng đã duyệt 2026-12-02, trước khi có kết quả nào.
 heuristic:
   freshness_halflife_h: 12
   weights:
@@ -54,4 +54,5 @@ heuristic:
     viewer_author_ctr: 1.0     # CTR trước đây của người xem với tác giả
 # Đóng băng: chỉ người dùng ghi giá trị này (scripts/eval_newsfeed.py in ra hash cần ghi). null = chưa duyệt.
 evaluation:
-  approved_sha256: null
+  # Người dùng duyệt 2026-12-02 trong phiên làm việc; AI ghi hộ giá trị theo yêu cầu đó.
+  approved_sha256: 895eddfd8544e53c85cf5170d98460914d669e5151e5145d250f1db4a27cdf85
