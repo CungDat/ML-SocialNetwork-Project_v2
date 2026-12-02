@@ -1,6 +1,6 @@
 """Lệnh dự án chạy được trên Windows/Colab/Linux (thay cho Makefile).
 
-Dùng: python tasks.py <install|test|smoke|lint|clean|results> [tùy chọn]
+Dùng: python tasks.py <install|test|smoke|lint|clean|results|serve> [tùy chọn]
 Luôn đặt PYTHONUTF8=1 để print tiếng Việt không sập trên console Windows.
 """
 from __future__ import annotations
@@ -26,6 +26,8 @@ def cmd_install(a: argparse.Namespace) -> int:
         files.append("requirements-train.txt")
     if a.dev:
         files.append("requirements-dev.txt")
+    if a.service:
+        files.append("requirements-service.txt")
     code = 0
     for f in files:
         code = code or run("-m", "pip", "install", "-r", f)
@@ -35,6 +37,11 @@ def cmd_install(a: argparse.Namespace) -> int:
 def cmd_test(a: argparse.Namespace) -> int:
     extra = ["--cov=src", "--cov-report=term-missing"] if a.cov else []
     return run("-m", "pytest", "-q", *extra, *a.pytest_args)
+
+
+def cmd_serve(a: argparse.Namespace) -> int:
+    return run("-m", "uvicorn", "services.moderation.app:create_default_app", "--factory",
+               "--host", a.host, "--port", a.port)
 
 
 def cmd_smoke(_: argparse.Namespace) -> int:
@@ -113,7 +120,12 @@ def main() -> int:
     p = sub.add_parser("install")
     p.add_argument("--train", action="store_true", help="thêm requirements-train.txt")
     p.add_argument("--dev", action="store_true", help="thêm requirements-dev.txt")
+    p.add_argument("--service", action="store_true", help="thêm requirements-service.txt")
     p.set_defaults(fn=cmd_install)
+    p = sub.add_parser("serve", help="chạy moderation service ở máy cục bộ")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", default="8000")
+    p.set_defaults(fn=cmd_serve)
     p = sub.add_parser("test")
     p.add_argument("--cov", action="store_true", help="đo coverage (cần requirements-dev.txt)")
     p.add_argument("pytest_args", nargs="*")

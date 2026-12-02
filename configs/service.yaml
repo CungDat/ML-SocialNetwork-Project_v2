@@ -10,6 +10,20 @@ scorer:
   timeout_s: 2.0                   # quá hạn -> fallback rule-only
   max_inflight: 4                  # số lệnh chấm đang chạy tối đa; đầy -> fallback ngay
 queue_actions: [REVIEW, REMOVE]    # hành động đưa case vào hàng đợi moderator
+# Ưu tiên = severity[label] * max(p_toxic, p_floor) * (1 + tuổi_giờ / age_scale_hours). Hệ số là BẢN NHÁP.
+queue:
+  severity: {CLEAN: 0.5, OFFENSIVE: 1.0, HATE: 2.0}
+  p_floor: 0.5                     # cũng dùng khi không có p (fallback)
+  age_scale_hours: 24
+  default_limit: 20
+  max_limit: 100
+review:
+  actions: [ALLOW, LABEL, DEMOTE, REMOVE]   # moderator phải kết luận, không có REVIEW
+  max_reason_chars: 1000
+  max_moderator_id_chars: 100
+auth:
+  token_env: MODERATOR_TOKEN       # biến môi trường; thiếu hoặc ngắn hơn min -> tắt endpoint moderator
+  min_token_chars: 16
 # Khi thresholds.status khác chosen_on_gold: không tự gỡ.
 placeholder_cap:
   from: REMOVE

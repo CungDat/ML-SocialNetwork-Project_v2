@@ -122,6 +122,14 @@ Fallback không bao giờ `REMOVE`. Bảng này nằm trong cấu hình, không 
 
 **3.1 xong (2026-12-02):** `services/moderation/` gồm scorer, store, service, factory; cấu hình `configs/service.yaml`; test `tests/test_service_core.py`, `tests/test_service_scorer.py` (có test đồng nhất với pipeline offline trên test ViHOS, bỏ qua nếu máy không có dữ liệu và mô hình). Chưa có HTTP. Chi tiết khi hiện thực: mô hình không nạp được thì service vẫn khởi động ở chế độ rule-only; lệnh chấm bị treo giữ một chỗ trong `max_inflight`, hết chỗ thì fallback ngay (`scorer_busy`) cho đến khi có breaker ở 3.4.
 
+**3.2 xong (2026-12-02):** `services/moderation/app.py` với `/moderate`, `/health`, `/queue`, `/cases/{id}`, `/cases/{id}/review`; test `tests/test_service_api.py`; chạy bằng `python tasks.py serve`; đã gọi thử qua HTTP trên server thật ở máy cục bộ. Bổ sung so với mục 5:
+- Response của `/moderate` có thêm `review` và `final_action`: `action` là quyết định máy, **backend phải áp `final_action`** (quyết định moderator thắng).
+- Review: `action` thuộc ALLOW/LABEL/DEMOTE/REMOVE; nhãn CLEAN chỉ đi với ALLOW.
+- Token: biến môi trường `MODERATOR_TOKEN`, header `Authorization: Bearer`; thiếu hoặc ngắn hơn 16 ký tự thì endpoint moderator trả 503.
+- Lỗi 422 không trả lại giá trị client gửi.
+- Hệ số ưu tiên hàng đợi trong `configs/service.yaml` là bản nháp.
+- Giới hạn: một token chung, `moderator_id` do client tự khai; `/moderate` không xác thực nên service chỉ được mở trong mạng nội bộ; chưa giới hạn kích thước body hay tần suất.
+
 Mỗi slice: test đỏ → code → `python tasks.py test` xanh → commit nhỏ. Nếu 3.3 chưa xong cuối ngày 6/12: kích hoạt cổng cắt (bỏ newsfeed sâu).
 
 Ở lõi, job `rescore` được ghi vào bảng nhưng chỉ được xử lý từ slice 3.4.

@@ -48,6 +48,7 @@ results/   *.json do script ghi; smoke/ cho kết quả không dùng báo cáo
 ## Lệnh
 - `python tasks.py install` / `test` / `smoke` / `lint` / `clean` (Makefile tương đương chỉ dùng được ngoài Windows).
 - Huấn luyện: `python -m src.moderation.train_tfidf`; `python -m src.moderation.train_phobert [--smoke]` (đầy đủ chạy trên Colab T4).
+- `python tasks.py install --service` rồi `python tasks.py serve`: chạy moderation service cục bộ (token moderator đọc từ biến môi trường, không đọc `.env`).
 - `python tasks.py results [--voz]`: tái tạo mọi `results/` chạy được trên máy; chỉ chạy khi mã đã commit, rồi commit `results/` riêng.
 - `python scripts/make_colab_bundle.py`: gói mã cho `notebooks/colab_train_phobert.ipynb` khi chưa có remote.
 

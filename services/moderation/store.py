@@ -85,6 +85,10 @@ class StoreError(RuntimeError):
     """Không đọc/ghi được DB. Service không được trả quyết định chưa lưu."""
 
 
+class CaseNotOpen(RuntimeError):
+    """Case không ở trạng thái open (chưa từng vào hàng đợi hoặc đã có người duyệt) (API: 409)."""
+
+
 class Store:
     def __init__(self, path: Path, clock: Callable[[], float] = time.time, busy_timeout_s: float = 10.0):
         self.path, self.clock, self._timeout = Path(path), clock, busy_timeout_s
@@ -140,6 +144,8 @@ class Store:
             d["trace"] = json.loads(d.pop("trace_json"))
             d["degraded"] = bool(d["degraded"])
             case["decisions"].append(d)
+        review = con.execute("SELECT * FROM reviews WHERE case_id=?", (case["id"],)).fetchone()
+        case["review"] = dict(review) if review else None
         return case
 
     def find_case(self, content_id: str, content_version: int) -> dict | None:
@@ -172,6 +178,29 @@ class Store:
                 con.execute("INSERT INTO jobs (case_id, kind, status, next_attempt_at) "
                             "VALUES (?, 'rescore', 'pending', ?)", (case_id, now))
             return self._case(con, *key), True
+
+    def open_cases(self) -> list[dict]:
+        """Case đang chờ duyệt kèm quyết định máy mới nhất."""
+        sql = ("SELECT c.id AS case_id, c.content_id, c.content_version, c.text, c.created_at, "
+               "d.action, d.label, d.zone, d.p_toxic, d.degraded "
+               "FROM moderation_cases c JOIN decisions d "
+               "ON d.id = (SELECT MAX(id) FROM decisions WHERE case_id = c.id) "
+               "WHERE c.status = 'open'")
+        with self._transaction(write=False) as con:
+            return [{**dict(r), "degraded": bool(r["degraded"])} for r in con.execute(sql)]
+
+    def add_review(self, case_id: int, moderator_id: str, action: str, label: str, reason: str) -> dict | None:
+        """Ghi review và đóng case trong một giao dịch. Không có case -> None; case không open -> CaseNotOpen."""
+        with self._transaction(write=True) as con:
+            row = con.execute("SELECT status FROM moderation_cases WHERE id=?", (case_id,)).fetchone()
+            if row is None:
+                return None
+            if row["status"] != "open":
+                raise CaseNotOpen(f"case {case_id} đang ở trạng thái {row['status']}")
+            con.execute("INSERT INTO reviews (case_id, moderator_id, action, label, reason, created_at) "
+                        "VALUES (?, ?, ?, ?, ?, ?)", (case_id, moderator_id, action, label, reason, self.clock()))
+            con.execute("UPDATE moderation_cases SET status='resolved' WHERE id=?", (case_id,))
+            return self._case(con, "id=?", (case_id,))
 
     def list_jobs(self) -> list[dict]:
         with self._transaction(write=False) as con:

@@ -27,6 +27,10 @@ class IdempotencyConflict(RuntimeError):
     """Cùng content_id + content_version nhưng khác văn bản (API: 409)."""
 
 
+class CaseNotFound(LookupError):
+    """Không có case (API: 404)."""
+
+
 def validate_service_config(cfg: dict, policy: dict) -> None:
     actions = policy["actions"]
     rank = {a: i for i, a in enumerate(actions)}
@@ -59,6 +63,15 @@ def validate_service_config(cfg: dict, policy: dict) -> None:
     s = cfg["scorer"]
     if not s["timeout_s"] > 0 or not s["max_inflight"] >= 1:
         raise ValueError("scorer.timeout_s phải > 0 và scorer.max_inflight phải >= 1")
+    q = cfg["queue"]
+    if set(q["severity"]) != set(policy["labels"]) or not all(v > 0 for v in q["severity"].values()):
+        raise ValueError(f"queue.severity cần số dương cho đúng các nhãn {policy['labels']}")
+    if not 0 < q["p_floor"] <= 1 or not q["age_scale_hours"] > 0:
+        raise ValueError("queue.p_floor phải trong (0, 1] và queue.age_scale_hours phải > 0")
+    if not 1 <= q["default_limit"] <= q["max_limit"]:
+        raise ValueError("queue: cần 1 <= default_limit <= max_limit")
+    for a in cfg["review"]["actions"]:
+        known("review.actions", a)
 
 
 def _utf8(name: str, value: str) -> bytes:
@@ -79,6 +92,7 @@ class ModerationService:
         self.model_version_id = None if scorer is None else store.register_model(
             scorer.model_version, scorer.model_sha256, scorer.temperature)
         self._slots = threading.BoundedSemaphore(cfg["scorer"]["max_inflight"])
+        self._last_score_failed = False
 
     # --- đầu vào ---------------------------------------------------------------
     def _validate(self, content_id, text, content_version, is_new_account) -> str:
@@ -127,6 +141,7 @@ class ModerationService:
     # --- quyết định ------------------------------------------------------------
     def _decide(self, text: str, is_new_account: bool) -> dict:
         p, failure = self._score(text)
+        self._last_score_failed = failure is not None
         hits = self.ruleset.match(text)
         if failure is None:
             d = self.engine.decide(p, hits, is_new_account, self.scorer.model_version)
@@ -162,13 +177,64 @@ class ModerationService:
         if case["text_sha256"] != text_sha256:
             raise IdempotencyConflict(
                 f"content_id={case['content_id']!r} version={case['content_version']} đã có với văn bản khác")
-        d = case["decisions"][-1]
+        d, rv = case["decisions"][-1], case["review"]
         return {
             "case_id": case["id"], "action": d["action"], "label": d["label"], "zone": d["zone"],
             "p_toxic": d["p_toxic"], "degraded": d["degraded"], "queued": case["status"] == "open",
             "replayed": replayed, "trace": d["trace"],
+            # action là quyết định máy; final_action là điều backend phải áp dụng (moderator thắng)
+            "review": {"action": rv["action"], "label": rv["label"]} if rv else None,
+            "final_action": rv["action"] if rv else d["action"],
         }
 
+    # --- hàng đợi + review -------------------------------------------------------
+    def health(self) -> dict:
+        self.store.count("moderation_cases")  # DB hỏng -> StoreError
+        degraded = self.scorer is None or self._last_score_failed
+        return {"status": "ok", "model": "degraded" if degraded else "ok",
+                "thresholds_status": self.engine.thresholds["status"], "n_rules": len(self.ruleset.rules)}
+
+    def queue(self, limit: int | None = None, offset: int = 0) -> dict:
+        q = self.cfg["queue"]
+        limit = q["default_limit"] if limit is None else limit
+        if not 1 <= limit <= q["max_limit"] or offset < 0:
+            raise InvalidContent(f"limit phải trong 1..{q['max_limit']} và offset >= 0")
+        now = self.store.clock()
+        items = []
+        for c in self.store.open_cases():
+            age = max(0.0, now - c["created_at"]) / 3600
+            p = q["p_floor"] if c["p_toxic"] is None else max(c["p_toxic"], q["p_floor"])
+            c["age_hours"] = age
+            c["priority"] = q["severity"][c["label"]] * p * (1 + age / q["age_scale_hours"])
+            items.append(c)
+        items.sort(key=lambda c: (-c["priority"], c["case_id"]))
+        return {"total": len(items), "items": items[offset:offset + limit]}
+
+    def get_case(self, case_id: int) -> dict:
+        case = self.store.get_case(case_id)
+        if case is None:
+            raise CaseNotFound(case_id)
+        return case
+
+    def review(self, case_id: int, action: str, label: str, reason: str, moderator_id: str) -> dict:
+        r = self.cfg["review"]
+        if action not in r["actions"]:
+            raise InvalidContent(f"action phải thuộc {r['actions']}")
+        if label not in self.engine.policy["labels"]:
+            raise InvalidContent(f"label phải thuộc {self.engine.policy['labels']}")
+        if label == self.engine.neutral and action != "ALLOW":
+            raise InvalidContent(f"nội dung {label} chỉ được ALLOW")
+        for name, value, limit in (("reason", reason, r["max_reason_chars"]),
+                                   ("moderator_id", moderator_id, r["max_moderator_id_chars"])):
+            if not isinstance(value, str) or not value.strip() or len(value) > limit:
+                raise InvalidContent(f"{name} phải là chuỗi không rỗng, tối đa {limit} ký tự")
+            _utf8(name, value)
+        case = self.store.add_review(case_id, moderator_id, action, label, reason)
+        if case is None:
+            raise CaseNotFound(case_id)
+        return case
+
+    # --- kiểm duyệt --------------------------------------------------------------
     def moderate(self, content_id: str, text: str, content_version: int = 1,
                  is_new_account: bool = False) -> dict:
         sha = self._validate(content_id, text, content_version, is_new_account)

@@ -8,5 +8,5 @@ joblib==1.5.0
 pyyaml==6.0.2
 pyarrow==24.0.0
 pytest==9.2.0
-# Sprint 3: fastapi, uvicorn, onnxruntime, optimum
+# Sprint 3 (service): requirements-service.txt. Sau này nếu cần: onnxruntime, optimum
 # Sprint 5: lightgbm

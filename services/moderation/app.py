@@ -1,0 +1,112 @@
+"""HTTP (FastAPI) bọc ModerationService. Không có logic quyết định ở đây.
+
+Chạy: python tasks.py serve   (hoặc uvicorn services.moderation.app:create_default_app --factory)
+Endpoint moderator cần header "Authorization: Bearer <token>"; token đọc từ biến môi trường trong
+configs/service.yaml: auth.token_env. Không đặt token thì các endpoint đó bị tắt (503).
+"""
+from __future__ import annotations
+
+import hmac
+import logging
+import os
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt, StrictStr
+
+from services.moderation.factory import build_service
+from services.moderation.service import CaseNotFound, IdempotencyConflict, InvalidContent, ModerationService
+from services.moderation.store import CaseNotOpen, StoreError
+
+log = logging.getLogger(__name__)
+MAX_ID = 2**63 - 1  # giới hạn INTEGER của SQLite
+
+
+class ModerateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    content_id: StrictStr
+    text: StrictStr
+    content_version: StrictInt = 1
+    is_new_account: StrictBool = False
+
+
+class ReviewIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: StrictStr
+    label: StrictStr
+    reason: StrictStr
+    moderator_id: StrictStr
+
+
+def _safe(part: object) -> object:
+    """Tên trường do client gửi có thể chứa surrogate hoặc rất dài."""
+    if isinstance(part, str):
+        return part.encode("utf-8", "replace").decode("utf-8")[:80]
+    return part
+
+
+def create_app(service: ModerationService, moderator_token: str | None) -> FastAPI:
+    app = FastAPI(title="Moderation Service")
+    min_chars = service.cfg["auth"]["min_token_chars"]
+    token = (moderator_token or "").strip()
+    if len(token) < min_chars:
+        if token:
+            log.warning("Token moderator ngắn hơn %d ký tự: endpoint moderator bị tắt", min_chars)
+        token = ""
+
+    def moderator(authorization: str | None = Header(default=None)) -> None:
+        if not token:
+            raise HTTPException(503, "endpoint moderator đang tắt: chưa cấu hình token")
+        scheme, _, given = (authorization or "").partition(" ")
+        if scheme != "Bearer" or not hmac.compare_digest(given.encode("utf-8"), token.encode("utf-8")):
+            raise HTTPException(401, "token không hợp lệ", headers={"WWW-Authenticate": "Bearer"})
+
+    @app.exception_handler(RequestValidationError)
+    def invalid_request(_: Request, exc: RequestValidationError) -> JSONResponse:
+        # Không trả lại giá trị client gửi (văn bản người dùng; có thể không mã hóa được)
+        errors = [{"loc": [_safe(p) for p in e["loc"]], "msg": e["msg"]} for e in exc.errors()]
+        return JSONResponse({"detail": errors}, status_code=422)
+
+    def handler(status: int, detail: str | None = None):
+        def handle(_: Request, exc: Exception) -> JSONResponse:
+            return JSONResponse({"detail": detail or str(exc)}, status_code=status)
+        return handle
+
+    app.add_exception_handler(InvalidContent, handler(422))
+    app.add_exception_handler(IdempotencyConflict, handler(409))
+    app.add_exception_handler(CaseNotOpen, handler(409))
+    app.add_exception_handler(CaseNotFound, handler(404, "không có case"))
+
+    @app.exception_handler(StoreError)
+    def store_down(_: Request, exc: StoreError) -> JSONResponse:
+        log.error("Lỗi lưu trữ: %s", exc)
+        return JSONResponse({"detail": "lưu trữ tạm thời không dùng được"}, status_code=503)
+
+    @app.post("/moderate")
+    def moderate(body: ModerateIn) -> dict:
+        return service.moderate(body.content_id, body.text, body.content_version, body.is_new_account)
+
+    @app.get("/health")
+    def health() -> dict:
+        return service.health()
+
+    @app.get("/queue", dependencies=[Depends(moderator)])
+    def queue(limit: int | None = Query(default=None, ge=1, le=service.cfg["queue"]["max_limit"]),
+              offset: int = Query(default=0, ge=0, le=MAX_ID)) -> dict:
+        return service.queue(limit, offset)
+
+    @app.get("/cases/{case_id}", dependencies=[Depends(moderator)])
+    def case(case_id: int = Path(ge=1, le=MAX_ID)) -> dict:
+        return service.get_case(case_id)
+
+    @app.post("/cases/{case_id}/review", dependencies=[Depends(moderator)])
+    def review(body: ReviewIn, case_id: int = Path(ge=1, le=MAX_ID)) -> dict:
+        return service.review(case_id, body.action, body.label, body.reason, body.moderator_id)
+
+    return app
+
+
+def create_default_app() -> FastAPI:
+    service = build_service()
+    return create_app(service, os.environ.get(service.cfg["auth"]["token_env"]))

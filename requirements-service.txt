@@ -1,0 +1,7 @@
+# Moderation service (Sprint 3). Kiểm chứng ngày 2026-12-02 trên Python 3.12.
+-r requirements.txt
+fastapi==0.135.1
+starlette==1.0.0
+pydantic==2.7.1
+uvicorn==0.46.0
+httpx==0.29.0        # test API (TestClient) và script gọi thử
