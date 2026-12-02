@@ -113,6 +113,22 @@ def test_training_needs_clicks_and_disjoint_time(world):
         train_ranker(splits["val"], splits["train"], cfg, seed=7)
 
 
+def test_row_order_given_to_lightgbm_carries_no_display_position(world):
+    """LightGBM phá hòa theo thứ tự dòng. impression_id tăng theo vị trí hiển thị, nên nếu giữ thứ tự đó thì
+    một mô hình chấm mọi bài bằng nhau vẫn được NDCG của thứ tự hiển thị, làm lệch dừng sớm và gradient."""
+    from src.newsfeed.ranker import _grouped
+
+    _, _, splits = world
+    t, groups = _grouped(splits["val"], seed=7)
+    assert t["session_id"].is_monotonic_increasing and groups.sum() == len(t)
+    rank = t.groupby("session_id", sort=False).cumcount()
+    assert abs(np.corrcoef(rank, t["position"])[0, 1]) < 0.06
+    first, everyone = t[rank == 0]["click"].mean(), t["click"].mean()
+    assert first < everyone * 1.25
+    again, _ = _grouped(splits["val"].sample(frac=1, random_state=9), seed=7)
+    assert again["impression_id"].tolist() == t["impression_id"].tolist()
+
+
 def test_importance_covers_every_feature(fitted):
     assert set(fitted.importance()) == set(FEATURES)
 

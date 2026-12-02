@@ -31,12 +31,18 @@ def grid_points(cfg: dict) -> list[dict]:
     return [dict(zip(grid, values)) for values in itertools.product(*grid.values())]
 
 
-def _grouped(table: pd.DataFrame) -> tuple[pd.DataFrame, np.ndarray]:
-    """Chỉ phiên có click (phiên không click không tạo cặp so sánh), sắp ổn định theo phiên."""
+def _grouped(table: pd.DataFrame, seed: int) -> tuple[pd.DataFrame, np.ndarray]:
+    """Chỉ phiên có click (phiên không click không tạo cặp so sánh), gom theo phiên, TRONG phiên xáo theo seed.
+
+    LightGBM phá hòa theo thứ tự dòng, cả khi tính gradient lẫn NDCG để dừng sớm. impression_id tăng theo vị
+    trí hiển thị, nên giữ thứ tự đó sẽ đưa vị trí vào mô hình. Kết quả không phụ thuộc thứ tự dòng đầu vào.
+    """
     clicked = table.groupby("session_id")["click"].transform("sum") > 0
-    t = table[clicked].sort_values(["session_id", "impression_id"], kind="mergesort")
+    t = table[clicked].sort_values("impression_id", kind="mergesort")
     if not len(t):
         raise ValueError("không phiên nào có click để train/chọn mô hình")
+    t = t.assign(_order=np.random.default_rng([seed, 2]).random(len(t)))
+    t = t.sort_values(["session_id", "_order"], kind="mergesort").drop(columns="_order")
     return t, t.groupby("session_id", sort=False).size().to_numpy()
 
 
@@ -61,7 +67,7 @@ def train_ranker(train: pd.DataFrame, val: pd.DataFrame, cfg: dict, seed: int) -
     if not train["shown_at"].max() < val["shown_at"].min():
         raise ValueError("train phải kết thúc trước khi val bắt đầu (thời gian)")
     r, k = cfg["ranker"], cfg["metrics"]["ndcg_k"]
-    (tr, tr_groups), (va, va_groups) = _grouped(train), _grouped(val)
+    (tr, tr_groups), (va, va_groups) = _grouped(train, seed), _grouped(val, seed)
     columns = list(FEATURES)
     best, trials = None, []
     for point in grid_points(cfg):
