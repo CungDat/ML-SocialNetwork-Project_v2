@@ -73,6 +73,8 @@ Trần tham chiếu là chỗ duy nhất được đọc `latent/`, nằm trong 
 
 **Lỗi đã sửa ở 5.2 (phải nêu trong báo cáo):** lần chạy đầu (mã `5adbe08`) đưa dòng vào LightGBM theo thứ tự hiển thị. LightGBM phá hòa theo thứ tự dòng nên vị trí lọt vào gradient và vào NDCG dùng để dừng sớm; dấu hiệu là mô hình dừng sau một vòng. Đã sửa bằng cách xáo trong phiên theo seed (có test). Kết quả lỗi được giữ để truy vết: `results/simulated/superseded_newsfeed_ranking_5adbe08.json`, **không dùng làm số liệu**. Lưu ý: số test của lần lỗi đã được nhìn thấy trước khi sửa; việc sửa dựa trên chẩn đoán train/val, không đổi cấu hình, lưới hay feature.
 
+**5.2 xong (2026-12-02):** kết quả một seed sau khi sửa, từ mã `5ce4f8e`: `results/simulated/newsfeed_ranking.json` và `results/simulated/newsfeed_comparison.md` (MÔ PHỎNG). Chưa có khoảng tin cậy, ablation, nhiều seed (5.3).
+
 File sẽ tạo:
 ```
 src/newsfeed/{metrics.py, baselines.py, ranker.py, oracle.py, evaluate.py}
