@@ -220,6 +220,11 @@ class ModerationService:
                 "jobs": self.store.job_counts(),
                 "thresholds_status": self.engine.thresholds["status"], "n_rules": len(self.ruleset.rules)}
 
+    def export_labels(self, after: int, limit: int) -> dict:
+        """Trang review để dựng tập phản hồi. Không kèm lý do tự do của moderator."""
+        items = self.store.reviewed_cases(after, limit)
+        return {"items": items, "next_after": items[-1]["review_id"] if len(items) == limit else None}
+
     def metrics_text(self) -> str:
         return metrics.render(self.store.metric_counts(), self.engine.policy["actions"],
                               self.cfg["review"]["actions"], self.scorer is not None, self.breaker.state)

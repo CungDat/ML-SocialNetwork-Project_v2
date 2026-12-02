@@ -86,6 +86,8 @@ Test viết trước code:
 | 4.6 | UI Streamlit + requeue | tiếp theo |
 | 4.7 | strike và kháng nghị tối thiểu: cần thêm `author_id` vào API (đổi schema), một bảng và một endpoint | tùy chọn |
 
+**4.1 xong (2026-12-02):** `GET /export/labels`, `src/moderation/feedback.py`, `scripts/export_labels.py`, `configs/feedback.yaml`, `docs/data_cards/feedback.md`, test `tests/test_feedback.py`. Đã thử trên server thật với câu giả. Retrain (4.2) còn phải kiểm lại việc loại khóa val/test/gold trên dữ liệu ghép, vì gold có thể được thêm sau lần xuất.
+
 File sẽ tạo:
 ```
 src/moderation/{feedback.py, registry.py}   src/newsfeed/{simulate.py, features.py}

@@ -17,6 +17,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt, StrictStr
 
+from src.common.config import load_config
 from services.moderation.factory import build_service
 from services.moderation.service import CaseNotFound, IdempotencyConflict, InvalidContent, ModerationService
 from services.moderation.store import CaseNotOpen, StoreError
@@ -66,6 +67,7 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
             thread.join(timeout=service.cfg["scorer"]["timeout_s"] + 5)
 
     app = FastAPI(title="Moderation Service", lifespan=lifespan)
+    export_cfg = load_config("feedback")
     min_chars = service.cfg["auth"]["min_token_chars"]
     token = (moderator_token or "").strip()
     if len(token) < min_chars:
@@ -121,6 +123,12 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
     def queue(limit: int | None = Query(default=None, ge=1, le=service.cfg["queue"]["max_limit"]),
               offset: int = Query(default=0, ge=0, le=MAX_ID)) -> dict:
         return service.queue(limit, offset)
+
+    @app.get("/export/labels", dependencies=[Depends(moderator)])
+    def export_labels(after: int = Query(default=0, ge=0, le=MAX_ID),
+                      limit: int = Query(default=export_cfg["page_size"], ge=1,
+                                         le=export_cfg["max_page_size"])) -> dict:
+        return service.export_labels(after, limit)
 
     @app.get("/cases/{case_id}", dependencies=[Depends(moderator)])
     def case(case_id: int = Path(ge=1, le=MAX_ID)) -> dict:

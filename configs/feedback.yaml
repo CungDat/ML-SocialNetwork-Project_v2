@@ -1,0 +1,9 @@
+# Vòng phản hồi (Sprint 4). Spec: docs/specs/sprint4_feedback_and_simulation.md.
+output_dir: data/processed/feedback    # git-ignore: chứa văn bản người dùng
+report_name: feedback_export
+page_size: 200                         # số review mỗi lần gọi /export/labels (tối đa phía API: max_page_size)
+max_page_size: 500
+# Review của các moderator_id này là thử nghiệm, không đưa vào dữ liệu (so không phân biệt hoa thường).
+excluded_moderators: [demo, smoke, bench, test]
+# Nhãn moderator -> nhãn nhị phân của mô hình. Phải đủ mọi nhãn trong policy.yaml.
+binary_label: {CLEAN: 0, OFFENSIVE: 1, HATE: 1}

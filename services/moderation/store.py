@@ -297,6 +297,19 @@ class Store:
             rows = dict(tuple(r) for r in con.execute("SELECT status, COUNT(*) FROM jobs GROUP BY status"))
         return {"pending": rows.get("pending", 0) + rows.get("processing", 0), "dead": rows.get("dead", 0)}
 
+    def reviewed_cases(self, after: int, limit: int) -> list[dict]:
+        """Review có id > after, kèm quyết định máy đang hiệu lực lúc moderator duyệt."""
+        sql = ("SELECT r.id AS review_id, c.id AS case_id, c.text, r.label, r.action, r.moderator_id, "
+               "r.created_at AS reviewed_at, d.action AS machine_action, d.label AS machine_label, "
+               "d.degraded AS machine_degraded, d.p_toxic AS machine_p_toxic "
+               "FROM reviews r JOIN moderation_cases c ON c.id = r.case_id "
+               "JOIN decisions d ON d.id = (SELECT MAX(id) FROM decisions "
+               "WHERE case_id = c.id AND created_at <= r.created_at) "
+               "WHERE r.id > ? ORDER BY r.id LIMIT ?")
+        with self._transaction(write=False) as con:
+            return [{**dict(r), "machine_degraded": bool(r["machine_degraded"])}
+                    for r in con.execute(sql, (after, limit))]
+
     def metric_counts(self) -> dict:
         """Chỉ số đếm, đọc trong một giao dịch để nhất quán với nhau."""
         with self._transaction(write=False) as con:
