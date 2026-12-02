@@ -9,6 +9,19 @@ scorer:
   model_version: tfidf_char_word_lr
   timeout_s: 2.0                   # quá hạn -> fallback rule-only
   max_inflight: 4                  # số lệnh chấm đang chạy tối đa; đầy -> fallback ngay
+# N lỗi/quá hạn liên tiếp -> không gọi mô hình trong open_s giây, sau đó thử một lệnh.
+breaker:
+  failure_threshold: 5
+  open_s: 30
+# Worker chạy nền trong tiến trình service, xử lý bảng jobs.
+worker:
+  enabled: true
+  poll_s: 0.5                      # nghỉ khi hết việc
+  lease_s: 30                      # phải dài hơn scorer.timeout_s
+  max_attempts: 5                  # quá số này -> dead
+  backoff_base_s: 2                # chờ 2, 4, 8, ... giây
+  backoff_max_s: 300
+  defer_s: 15                      # hoãn khi không gọi được mô hình (không tính lần thử)
 queue_actions: [REVIEW, REMOVE]    # hành động đưa case vào hàng đợi moderator
 # Ưu tiên = severity[label] * max(p_toxic, p_floor) * (1 + tuổi_giờ / age_scale_hours). Hệ số là BẢN NHÁP.
 queue:
@@ -34,4 +47,4 @@ fallback:
     HATE: {action: REVIEW}
     OFFENSIVE: {action: LABEL}
   no_hit: {action: ALLOW}
-  rescore: true                    # ghi job chấm lại; được xử lý từ slice 3.4
+  rescore: true                    # ghi job chấm lại cho worker

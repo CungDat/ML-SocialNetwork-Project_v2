@@ -7,11 +7,14 @@ from __future__ import annotations
 import json
 import sqlite3
 import time
+import uuid
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Callable
 
 TABLES = ("moderation_cases", "decisions", "reviews", "model_versions", "rulesets", "jobs")
+
+SCHEMA_VERSION = 2  # tăng khi đổi cột/ràng buộc; DB khác phiên bản bị từ chối, không tự sửa
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS moderation_cases (
@@ -20,7 +23,8 @@ CREATE TABLE IF NOT EXISTS moderation_cases (
     content_version INTEGER NOT NULL,
     text TEXT NOT NULL,
     text_sha256 TEXT NOT NULL,
-    status TEXT NOT NULL CHECK (status IN ('closed', 'open', 'resolved')),
+    is_new_account INTEGER NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('pending', 'closed', 'open', 'resolved')),
     created_at REAL NOT NULL,
     UNIQUE (content_id, content_version)
 );
@@ -67,6 +71,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     attempts INTEGER NOT NULL DEFAULT 0,
     next_attempt_at REAL NOT NULL,
     lease_until REAL,
+    lease_token TEXT,
     last_error TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_decisions_case ON decisions(case_id);
@@ -95,8 +100,14 @@ class Store:
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             with self._connect() as con:
+                version = con.execute("PRAGMA user_version").fetchone()[0]
+                has_tables = con.execute("SELECT 1 FROM sqlite_master WHERE name='moderation_cases'").fetchone()
+                if has_tables and version != SCHEMA_VERSION:
+                    raise StoreError(f"DB {self.path} dùng schema phiên bản {version}, cần {SCHEMA_VERSION}; "
+                                     "đổi tên file DB cũ rồi chạy lại")
                 con.execute("PRAGMA journal_mode=WAL")
                 con.executescript(SCHEMA)
+                con.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         except (OSError, sqlite3.Error) as e:
             raise StoreError(f"Không mở được DB {self.path}: {e}") from e
 
@@ -138,6 +149,7 @@ class Store:
         if row is None:
             return None
         case = dict(row)
+        case["is_new_account"] = bool(case["is_new_account"])
         case["decisions"] = []
         for d in con.execute("SELECT * FROM decisions WHERE case_id=? ORDER BY id", (case["id"],)):
             d = dict(d)
@@ -156,28 +168,52 @@ class Store:
         with self._transaction(write=False) as con:
             return self._case(con, "id=?", (case_id,))
 
-    def insert_case(self, content_id: str, content_version: int, text: str, text_sha256: str, status: str,
-                    decision: dict, rescore: bool) -> tuple[dict, bool]:
-        """Ghi case + quyết định (+ job chấm lại) trong một giao dịch. Khóa đã có -> trả case cũ, False."""
+    def _add_decision(self, con, case_id: int, decision: dict, rescore: bool) -> None:
+        con.execute(
+            "INSERT INTO decisions (case_id, action, label, zone, p_toxic, degraded, trace_json, "
+            "model_version_id, ruleset_sha256, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (case_id, decision["action"], decision["label"], decision["zone"], decision["p_toxic"],
+             int(decision["degraded"]), json.dumps(decision["trace"], ensure_ascii=False, allow_nan=False),
+             decision["model_version_id"], decision["ruleset_sha256"], self.clock()))
+        if rescore:
+            self._add_job(con, case_id, "rescore")
+
+    def _add_job(self, con, case_id: int, kind: str) -> None:
+        con.execute("INSERT INTO jobs (case_id, kind, status, next_attempt_at) VALUES (?, ?, 'pending', ?)",
+                    (case_id, kind, self.clock()))
+
+    def insert_case(self, content_id: str, content_version: int, text: str, text_sha256: str,
+                    is_new_account: bool, status: str = "pending", decision: dict | None = None,
+                    rescore: bool = False) -> tuple[dict, bool]:
+        """Tạo case trong một giao dịch: kèm quyết định (+ job chấm lại), hoặc chờ worker (+ job moderate).
+        Khóa đã có -> trả case cũ, False."""
         key = ("content_id=? AND content_version=?", (content_id, content_version))
         with self._transaction(write=True) as con:
             existing = self._case(con, *key)
             if existing:
                 return existing, False
-            now = self.clock()
             case_id = con.execute(
-                "INSERT INTO moderation_cases (content_id, content_version, text, text_sha256, status, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?)", (content_id, content_version, text, text_sha256, status, now)).lastrowid
-            con.execute(
-                "INSERT INTO decisions (case_id, action, label, zone, p_toxic, degraded, trace_json, "
-                "model_version_id, ruleset_sha256, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (case_id, decision["action"], decision["label"], decision["zone"], decision["p_toxic"],
-                 int(decision["degraded"]), json.dumps(decision["trace"], ensure_ascii=False, allow_nan=False),
-                 decision["model_version_id"], decision["ruleset_sha256"], now))
-            if rescore:
-                con.execute("INSERT INTO jobs (case_id, kind, status, next_attempt_at) "
-                            "VALUES (?, 'rescore', 'pending', ?)", (case_id, now))
+                "INSERT INTO moderation_cases (content_id, content_version, text, text_sha256, is_new_account, "
+                "status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (content_id, content_version, text, text_sha256, int(is_new_account), status,
+                 self.clock())).lastrowid
+            if decision is None:
+                self._add_job(con, case_id, "moderate")
+            else:
+                self._add_decision(con, case_id, decision, rescore)
             return self._case(con, *key), True
+
+    def complete_case(self, case_id: int, decision: dict, status: str, rescore: bool) -> tuple[dict, bool]:
+        """Quyết định đầu tiên cho case đang pending. Case đã được quyết định -> không ghi, False."""
+        with self._transaction(write=True) as con:
+            case = self._case(con, "id=?", (case_id,))
+            if case["status"] != "pending":
+                return case, False
+            self._add_decision(con, case_id, decision, rescore)
+            con.execute("UPDATE moderation_cases SET status=? WHERE id=?", (status, case_id))
+            con.execute("UPDATE jobs SET status='done', lease_until=NULL, lease_token=NULL "
+                        "WHERE case_id=? AND kind='moderate'", (case_id,))
+            return self._case(con, "id=?", (case_id,)), True
 
     def open_cases(self) -> list[dict]:
         """Case đang chờ duyệt kèm quyết định máy mới nhất."""
@@ -201,6 +237,65 @@ class Store:
                         "VALUES (?, ?, ?, ?, ?, ?)", (case_id, moderator_id, action, label, reason, self.clock()))
             con.execute("UPDATE moderation_cases SET status='resolved' WHERE id=?", (case_id,))
             return self._case(con, "id=?", (case_id,))
+
+    # --- job -------------------------------------------------------------------
+    def claim_job(self, lease_s: float, max_attempts: int) -> dict | None:
+        """Lấy một job tới hạn (hoặc hết lease). attempts tăng ngay khi lấy, nên job làm chết worker
+        nhiều lần cũng sẽ thành dead."""
+        with self._transaction(write=True) as con:
+            now = self.clock()
+            con.execute("UPDATE jobs SET status='dead', last_error='lease_expired', lease_until=NULL, "
+                        "lease_token=NULL WHERE status='processing' AND lease_until<=? AND attempts>=?",
+                        (now, max_attempts))
+            row = con.execute(
+                "SELECT id FROM jobs WHERE (status='pending' AND next_attempt_at<=?) "
+                "OR (status='processing' AND lease_until<=?) ORDER BY next_attempt_at, id LIMIT 1",
+                (now, now)).fetchone()
+            if row is None:
+                return None
+            con.execute("UPDATE jobs SET status='processing', attempts=attempts+1, lease_until=?, lease_token=? "
+                        "WHERE id=?", (now + lease_s, uuid.uuid4().hex, row["id"]))
+            return dict(con.execute("SELECT * FROM jobs WHERE id=?", (row["id"],)).fetchone())
+
+    @staticmethod
+    def _release(con, job: dict, status: str, **fields) -> bool:
+        """Chỉ người đang giữ lease mới đổi được job. Tên cột trong fields là hằng trong mã."""
+        values = {"status": status, "lease_until": None, "lease_token": None, **fields}
+        sets = ", ".join(f"{k}=?" for k in values)
+        cur = con.execute(f"UPDATE jobs SET {sets} WHERE id=? AND status='processing' AND lease_token=?",
+                          (*values.values(), job["id"], job["lease_token"]))
+        return cur.rowcount == 1
+
+    def finish_job(self, job: dict) -> None:
+        with self._transaction(write=True) as con:
+            self._release(con, job, "done")
+
+    def retry_job(self, job: dict, error: str, next_attempt_at: float, dead: bool) -> None:
+        with self._transaction(write=True) as con:
+            self._release(con, job, "dead" if dead else "pending", last_error=error,
+                          next_attempt_at=next_attempt_at)
+
+    def defer_job(self, job: dict, next_attempt_at: float, reason: str) -> None:
+        """Hoãn mà không tính lần thử."""
+        with self._transaction(write=True) as con:
+            self._release(con, job, "pending", last_error=reason, next_attempt_at=next_attempt_at,
+                          attempts=job["attempts"] - 1)
+
+    def apply_rescore(self, job: dict, decision: dict, status: str) -> None:
+        """Nối quyết định mới nếu case chưa có người duyệt và quyết định mới nhất vẫn là fallback."""
+        with self._transaction(write=True) as con:
+            if not self._release(con, job, "done"):
+                return
+            case = self._case(con, "id=?", (job["case_id"],))
+            if case["review"] or not case["decisions"][-1]["degraded"]:
+                return
+            self._add_decision(con, case["id"], decision, rescore=False)
+            con.execute("UPDATE moderation_cases SET status=? WHERE id=?", (status, case["id"]))
+
+    def job_counts(self) -> dict:
+        with self._transaction(write=False) as con:
+            rows = dict(tuple(r) for r in con.execute("SELECT status, COUNT(*) FROM jobs GROUP BY status"))
+        return {"pending": rows.get("pending", 0) + rows.get("processing", 0), "dead": rows.get("dead", 0)}
 
     def list_jobs(self) -> list[dict]:
         with self._transaction(write=False) as con:

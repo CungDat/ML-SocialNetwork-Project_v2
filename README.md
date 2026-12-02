@@ -21,7 +21,7 @@ Cần dữ liệu ViHOS trong `data/raw/vihos/` (xem `docs/data_cards/vihos.md`)
 `make` vẫn dùng được trên Linux/Git Bash (Makefile giữ lại), nhưng không có sẵn trên Windows.
 
 Trạng thái (2026-12-02): mã Sprint 1 và 2 đã có. Có: loader ViHOS, baseline TF-IDF, PhoBERT đã train trên Colab T4 (một seed), hiệu chỉnh xác suất, tầng rule (từ điển nháp), decision engine, bộ adversarial, bảng so sánh `results/comparison.md`.
-Chưa có: test vàng, ngưỡng cuối chọn trên gold, từ điển được người duyệt (việc của người dùng); worker, circuit breaker, metrics và đo độ trễ của service (Sprint 3; đã có lõi quyết định, API HTTP, hàng đợi moderator và docker compose trong `services/moderation/`), vòng phản hồi và newsfeed (Sprint 4-5).
+Chưa có: test vàng, ngưỡng cuối chọn trên gold, từ điển được người duyệt (việc của người dùng); metrics và đo độ trễ của service (Sprint 3; đã có lõi quyết định, API HTTP, hàng đợi moderator, worker, circuit breaker và docker compose trong `services/moderation/`), vòng phản hồi và newsfeed (Sprint 4-5).
 Model card: `docs/model_cards/`.
 Nguồn dữ liệu: ViHOS train/test chính; VOZ-HSD chỉ phân tích. Chi tiết: `docs/specs/sprint1_data_baseline.md`, `docs/data_cards/`.
 Review kỹ thuật: `docs/REVIEW_2026-11-15.md`.

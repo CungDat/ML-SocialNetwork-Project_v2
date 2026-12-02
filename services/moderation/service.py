@@ -14,6 +14,7 @@ import threading
 
 from src.moderation.decision import DecisionEngine
 from src.moderation.rules import RuleSet, top_label
+from services.moderation.breaker import CircuitBreaker
 from services.moderation.store import Store
 
 log = logging.getLogger(__name__)
@@ -63,6 +64,17 @@ def validate_service_config(cfg: dict, policy: dict) -> None:
     s = cfg["scorer"]
     if not s["timeout_s"] > 0 or not s["max_inflight"] >= 1:
         raise ValueError("scorer.timeout_s phải > 0 và scorer.max_inflight phải >= 1")
+    b, w = cfg["breaker"], cfg["worker"]
+    if not b["failure_threshold"] >= 1 or not b["open_s"] > 0:
+        raise ValueError("breaker: cần failure_threshold >= 1 và open_s > 0")
+    if not w["max_attempts"] >= 1 or not w["poll_s"] > 0 or not w["defer_s"] > 0:
+        raise ValueError("worker: cần max_attempts >= 1, poll_s > 0, defer_s > 0")
+    if not 0 < w["backoff_base_s"] <= w["backoff_max_s"]:
+        raise ValueError("worker: cần 0 < backoff_base_s <= backoff_max_s")
+    if not w["lease_s"] > s["timeout_s"]:
+        raise ValueError("worker.lease_s phải dài hơn scorer.timeout_s, nếu không job đang chạy bị lấy lại")
+    if not isinstance(w["enabled"], bool):
+        raise ValueError("worker.enabled phải là bool")
     q = cfg["queue"]
     if set(q["severity"]) != set(policy["labels"]) or not all(v > 0 for v in q["severity"].values()):
         raise ValueError(f"queue.severity cần số dương cho đúng các nhãn {policy['labels']}")
@@ -93,6 +105,7 @@ class ModerationService:
             scorer.model_version, scorer.model_sha256, scorer.temperature)
         self._slots = threading.BoundedSemaphore(cfg["scorer"]["max_inflight"])
         self._last_score_failed = False
+        self.breaker = CircuitBreaker(**cfg["breaker"])
 
     # --- đầu vào ---------------------------------------------------------------
     def _validate(self, content_id, text, content_version, is_new_account) -> str:
@@ -113,8 +126,20 @@ class ModerationService:
         """(p_toxic, None) hoặc (None, lý do). Lệnh treo vẫn giữ một chỗ cho tới khi nó kết thúc."""
         if self.scorer is None:
             return None, "scorer_unavailable"
+        if not self.breaker.allow():
+            return None, "breaker_open"
         if not self._slots.acquire(blocking=False):
+            self.breaker.cancel()
             return None, "scorer_busy"
+        p, failure = self._call_scorer(text)
+        if failure:
+            self.breaker.failure()
+        else:
+            self.breaker.success()
+        return p, failure
+
+    def _call_scorer(self, text: str) -> tuple[float | None, str | None]:
+        """Người gọi đã giữ một chỗ trong _slots; luồng chấm trả chỗ khi kết thúc."""
         box: dict = {}
         done = threading.Event()
 
@@ -139,7 +164,8 @@ class ModerationService:
         return float(p), None
 
     # --- quyết định ------------------------------------------------------------
-    def _decide(self, text: str, is_new_account: bool) -> dict:
+    def evaluate(self, text: str, is_new_account: bool) -> dict:
+        """Quyết định cho một văn bản, chưa lưu."""
         p, failure = self._score(text)
         self._last_score_failed = failure is not None
         hits = self.ruleset.match(text)
@@ -173,10 +199,7 @@ class ModerationService:
         }
 
     @staticmethod
-    def _result(case: dict, text_sha256: str, replayed: bool) -> dict:
-        if case["text_sha256"] != text_sha256:
-            raise IdempotencyConflict(
-                f"content_id={case['content_id']!r} version={case['content_version']} đã có với văn bản khác")
+    def _result(case: dict, replayed: bool) -> dict:
         d, rv = case["decisions"][-1], case["review"]
         return {
             "case_id": case["id"], "action": d["action"], "label": d["label"], "zone": d["zone"],
@@ -190,8 +213,10 @@ class ModerationService:
     # --- hàng đợi + review -------------------------------------------------------
     def health(self) -> dict:
         self.store.count("moderation_cases")  # DB hỏng -> StoreError
-        degraded = self.scorer is None or self._last_score_failed
-        return {"status": "ok", "model": "degraded" if degraded else "ok",
+        breaker = self.breaker.state
+        degraded = self.scorer is None or self._last_score_failed or breaker != "closed"
+        return {"status": "ok", "model": "degraded" if degraded else "ok", "breaker": breaker,
+                "jobs": self.store.job_counts(),
                 "thresholds_status": self.engine.thresholds["status"], "n_rules": len(self.ruleset.rules)}
 
     def queue(self, limit: int | None = None, offset: int = 0) -> dict:
@@ -235,15 +260,47 @@ class ModerationService:
         return case
 
     # --- kiểm duyệt --------------------------------------------------------------
+    @staticmethod
+    def _same_text(case: dict, text_sha256: str) -> None:
+        if case["text_sha256"] != text_sha256:
+            raise IdempotencyConflict(
+                f"content_id={case['content_id']!r} version={case['content_version']} đã có với văn bản khác")
+
+    def status_for(self, decision: dict) -> str:
+        return "open" if decision["action"] in self.cfg["queue_actions"] else "closed"
+
+    def _wants_rescore(self, decision: dict) -> bool:
+        return decision["degraded"] and self.cfg["fallback"]["rescore"]
+
+    def complete(self, case: dict) -> tuple[dict, bool]:
+        """Quyết định cho case đang pending (worker, hoặc /moderate đến trước worker)."""
+        decision = self.evaluate(case["text"], case["is_new_account"])
+        return self.store.complete_case(case["id"], decision, self.status_for(decision),
+                                        self._wants_rescore(decision))
+
     def moderate(self, content_id: str, text: str, content_version: int = 1,
                  is_new_account: bool = False) -> dict:
         sha = self._validate(content_id, text, content_version, is_new_account)
-        existing = self.store.find_case(content_id, content_version)
-        if existing:
-            return self._result(existing, sha, replayed=True)
-        decision = self._decide(text, is_new_account)
-        status = "open" if decision["action"] in self.cfg["queue_actions"] else "closed"
-        case, created = self.store.insert_case(
-            content_id, content_version, text, sha, status, decision,
-            rescore=decision["degraded"] and self.cfg["fallback"]["rescore"])
-        return self._result(case, sha, replayed=not created)
+        case = self.store.find_case(content_id, content_version)
+        if case is None:
+            decision = self.evaluate(text, is_new_account)
+            case, created = self.store.insert_case(
+                content_id, content_version, text, sha, is_new_account, self.status_for(decision), decision,
+                rescore=self._wants_rescore(decision))
+            if created:
+                return self._result(case, replayed=False)
+        self._same_text(case, sha)
+        if case["status"] == "pending":
+            case, applied = self.complete(case)
+            return self._result(case, replayed=not applied)
+        return self._result(case, replayed=True)
+
+    def enqueue(self, content_id: str, text: str, content_version: int = 1,
+                is_new_account: bool = False) -> dict:
+        """Nhận bất đồng bộ: lưu case + job rồi trả ngay. Gửi lại cùng khóa để xem trạng thái."""
+        sha = self._validate(content_id, text, content_version, is_new_account)
+        case, created = self.store.insert_case(content_id, content_version, text, sha, is_new_account)
+        self._same_text(case, sha)
+        final = case["review"] or (case["decisions"][-1] if case["decisions"] else None)
+        return {"case_id": case["id"], "status": case["status"], "replayed": not created,
+                "final_action": final["action"] if final else None}

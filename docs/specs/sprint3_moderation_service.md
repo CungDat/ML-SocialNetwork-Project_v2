@@ -36,7 +36,7 @@ HTTP (FastAPI) ─> ModerationService ─┬─> Scorer (TF-IDF + temperature)  
 
 File sẽ tạo:
 ```
-services/moderation/{app.py, service.py, scorer.py, store.py, factory.py, worker.py}
+services/moderation/{app.py, service.py, scorer.py, store.py, factory.py, breaker.py, worker.py}
 configs/service.yaml
 requirements-service.txt
 services/moderation/Dockerfile, docker-compose.yml
@@ -131,6 +131,14 @@ Fallback không bao giờ `REMOVE`. Bảng này nằm trong cấu hình, không 
 - Giới hạn: một token chung, `moderator_id` do client tự khai; `/moderate` không xác thực nên service chỉ được mở trong mạng nội bộ; chưa giới hạn kích thước body hay tần suất.
 
 **3.3 xong (2026-12-02):** `services/moderation/Dockerfile`, `docker-compose.yml`, `.dockerignore`, `scripts/demo_e2e.py`, test `tests/test_service_deploy.py`. **Tiêu chí mục 1 đã đạt:** `python scripts/demo_e2e.py --up` build image, chạy compose và đi hết đăng → hành động → hàng đợi → moderator quyết định. Đã kiểm tra tay thêm: container chạy bằng user thường, không chứa `data/` hay `.git`, xác suất khớp scorer trên máy ở các câu thử, case còn nguyên sau `down` rồi `up`. Điều kiện: máy chủ phải có sẵn `models/` và `results/` (mount chỉ đọc).
+
+**3.4 xong (2026-12-02):** `services/moderation/breaker.py`, `services/moderation/worker.py`, `POST /events`; test `tests/test_service_worker.py` (đồng hồ giả). Đã thử tay: mất mô hình → fallback → khởi động lại có mô hình → worker chấm lại; `/events` chạy trong container. Chi tiết:
+- Worker là **luồng nền trong tiến trình service** (không phải container riêng): một tiến trình ghi SQLite, dùng chung mô hình và breaker.
+- Không gọi được mô hình (không nạp được, breaker mở, đầy chỗ) thì hoãn job, **không tính lần thử**; chỉ lỗi thật (ném lỗi, quá hạn, đầu ra sai) mới tính. Hết `max_attempts` → `dead`.
+- Chấm lại có thể **đưa case ra khỏi hàng đợi** (ví dụ fallback `REVIEW` nhưng p thấp nên `DEMOTE`); case đã có moderator quyết định thì không đổi.
+- `POST /events` trả `{case_id, status, replayed, final_action}`; gửi lại cùng khóa để xem trạng thái. `/moderate` đến trước worker thì quyết định ngay, chỉ một lần.
+- `/health` thêm `breaker` và `jobs: {pending, dead}`. Job `moderate` bị `dead` thì case nằm ở `pending`, **chưa được kiểm duyệt**: cần theo dõi `jobs.dead`; chưa có cách đưa lại vào hàng.
+- Schema DB lên phiên bản 2. DB tạo bởi bản cũ bị từ chối khi khởi động (đổi tên file hoặc xóa volume).
 
 Mỗi slice: test đỏ → code → `python tasks.py test` xanh → commit nhỏ. Nếu 3.3 chưa xong cuối ngày 6/12: kích hoạt cổng cắt (bỏ newsfeed sâu).
 

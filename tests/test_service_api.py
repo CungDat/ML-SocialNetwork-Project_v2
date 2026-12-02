@@ -111,7 +111,8 @@ def test_store_failure_is_503_without_internal_detail(tmp_path):
 def test_health_reports_model_and_threshold_status(tmp_path):
     client, _, scorer, _ = build(tmp_path, p=0.1)
     assert client.get("/health").json() == {"status": "ok", "model": "ok", "thresholds_status": "placeholder",
-                                            "n_rules": 2}
+                                            "n_rules": 2, "breaker": "closed",
+                                            "jobs": {"pending": 0, "dead": 0}}
     scorer.p = RuntimeError("down")
     post(client, "a")
     assert client.get("/health").json()["model"] == "degraded"

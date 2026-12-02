@@ -9,6 +9,8 @@ from __future__ import annotations
 import hmac
 import logging
 import os
+import threading
+from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -18,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt, StrictStr
 from services.moderation.factory import build_service
 from services.moderation.service import CaseNotFound, IdempotencyConflict, InvalidContent, ModerationService
 from services.moderation.store import CaseNotOpen, StoreError
+from services.moderation.worker import Worker
 
 log = logging.getLogger(__name__)
 MAX_ID = 2**63 - 1  # giới hạn INTEGER của SQLite
@@ -46,8 +49,23 @@ def _safe(part: object) -> object:
     return part
 
 
-def create_app(service: ModerationService, moderator_token: str | None) -> FastAPI:
-    app = FastAPI(title="Moderation Service")
+def create_app(service: ModerationService, moderator_token: str | None, run_worker: bool = False) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        if not run_worker:
+            yield
+            return
+        stop = threading.Event()
+        thread = threading.Thread(target=Worker(service).run_forever, args=(stop,), name="moderation-worker",
+                                  daemon=True)
+        thread.start()
+        try:
+            yield
+        finally:
+            stop.set()
+            thread.join(timeout=service.cfg["scorer"]["timeout_s"] + 5)
+
+    app = FastAPI(title="Moderation Service", lifespan=lifespan)
     min_chars = service.cfg["auth"]["min_token_chars"]
     token = (moderator_token or "").strip()
     if len(token) < min_chars:
@@ -87,6 +105,10 @@ def create_app(service: ModerationService, moderator_token: str | None) -> FastA
     def moderate(body: ModerateIn) -> dict:
         return service.moderate(body.content_id, body.text, body.content_version, body.is_new_account)
 
+    @app.post("/events", status_code=202)
+    def events(body: ModerateIn) -> dict:
+        return service.enqueue(body.content_id, body.text, body.content_version, body.is_new_account)
+
     @app.get("/health")
     def health() -> dict:
         return service.health()
@@ -109,4 +131,5 @@ def create_app(service: ModerationService, moderator_token: str | None) -> FastA
 
 def create_default_app() -> FastAPI:
     service = build_service()
-    return create_app(service, os.environ.get(service.cfg["auth"]["token_env"]))
+    return create_app(service, os.environ.get(service.cfg["auth"]["token_env"]),
+                      run_worker=service.cfg["worker"]["enabled"])
