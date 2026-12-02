@@ -22,6 +22,11 @@ worker:
   backoff_base_s: 2                # chờ 2, 4, 8, ... giây
   backoff_max_s: 300
   defer_s: 15                      # hoãn khi không gọi được mô hình (không tính lần thử)
+# Đo độ trễ (scripts/bench_latency.py): tuần tự, văn bản ViHOS test thật.
+bench:
+  warmup: 50                       # số request đầu không tính
+  n: null                          # null = toàn bộ test
+  timeout_s: 30
 queue_actions: [REVIEW, REMOVE]    # hành động đưa case vào hàng đợi moderator
 # Ưu tiên = severity[label] * max(p_toxic, p_floor) * (1 + tuổi_giờ / age_scale_hours). Hệ số là BẢN NHÁP.
 queue:

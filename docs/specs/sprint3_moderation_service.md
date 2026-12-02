@@ -36,7 +36,7 @@ HTTP (FastAPI) ─> ModerationService ─┬─> Scorer (TF-IDF + temperature)  
 
 File sẽ tạo:
 ```
-services/moderation/{app.py, service.py, scorer.py, store.py, factory.py, breaker.py, worker.py}
+services/moderation/{app.py, service.py, scorer.py, store.py, factory.py, breaker.py, worker.py, metrics.py}
 configs/service.yaml
 requirements-service.txt
 services/moderation/Dockerfile, docker-compose.yml
@@ -139,6 +139,8 @@ Fallback không bao giờ `REMOVE`. Bảng này nằm trong cấu hình, không 
 - `POST /events` trả `{case_id, status, replayed, final_action}`; gửi lại cùng khóa để xem trạng thái. `/moderate` đến trước worker thì quyết định ngay, chỉ một lần.
 - `/health` thêm `breaker` và `jobs: {pending, dead}`. Job `moderate` bị `dead` thì case nằm ở `pending`, **chưa được kiểm duyệt**: cần theo dõi `jobs.dead`; chưa có cách đưa lại vào hàng.
 - Schema DB lên phiên bản 2. DB tạo bởi bản cũ bị từ chối khi khởi động (đổi tên file hoặc xóa volume).
+
+**3.5 mã xong (2026-12-02):** `GET /metrics` (văn bản Prometheus, chỉ số đếm lấy từ DB, không xác thực, `services/moderation/metrics.py`); `scripts/bench_latency.py` đo `/moderate` tuần tự qua HTTP, từ chối ghi nếu có quyết định degraded; kết quả ghi vào `results/` theo tên đích đo; test `tests/test_service_metrics.py`. Điều kiện đo và nhận định: **việc tay, chưa viết**.
 
 Mỗi slice: test đỏ → code → `python tasks.py test` xanh → commit nhỏ. Nếu 3.3 chưa xong cuối ngày 6/12: kích hoạt cổng cắt (bỏ newsfeed sâu).
 

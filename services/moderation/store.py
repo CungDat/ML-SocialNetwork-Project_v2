@@ -297,6 +297,20 @@ class Store:
             rows = dict(tuple(r) for r in con.execute("SELECT status, COUNT(*) FROM jobs GROUP BY status"))
         return {"pending": rows.get("pending", 0) + rows.get("processing", 0), "dead": rows.get("dead", 0)}
 
+    def metric_counts(self) -> dict:
+        """Chỉ số đếm, đọc trong một giao dịch để nhất quán với nhau."""
+        with self._transaction(write=False) as con:
+            def grouped(sql: str) -> list[tuple]:
+                return [tuple(r) for r in con.execute(sql)]
+
+            return {
+                "decisions": {(a, bool(d)): n for a, d, n in grouped(
+                    "SELECT action, degraded, COUNT(*) FROM decisions GROUP BY action, degraded")},
+                "reviews": dict(grouped("SELECT action, COUNT(*) FROM reviews GROUP BY action")),
+                "cases": dict(grouped("SELECT status, COUNT(*) FROM moderation_cases GROUP BY status")),
+                "jobs": dict(grouped("SELECT status, COUNT(*) FROM jobs GROUP BY status")),
+            }
+
     def list_jobs(self) -> list[dict]:
         with self._transaction(write=False) as con:
             return [dict(r) for r in con.execute("SELECT * FROM jobs ORDER BY id")]

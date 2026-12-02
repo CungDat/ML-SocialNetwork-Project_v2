@@ -14,6 +14,7 @@ import threading
 
 from src.moderation.decision import DecisionEngine
 from src.moderation.rules import RuleSet, top_label
+from services.moderation import metrics
 from services.moderation.breaker import CircuitBreaker
 from services.moderation.store import Store
 
@@ -218,6 +219,10 @@ class ModerationService:
         return {"status": "ok", "model": "degraded" if degraded else "ok", "breaker": breaker,
                 "jobs": self.store.job_counts(),
                 "thresholds_status": self.engine.thresholds["status"], "n_rules": len(self.ruleset.rules)}
+
+    def metrics_text(self) -> str:
+        return metrics.render(self.store.metric_counts(), self.engine.policy["actions"],
+                              self.cfg["review"]["actions"], self.scorer is not None, self.breaker.state)
 
     def queue(self, limit: int | None = None, offset: int = 0) -> dict:
         q = self.cfg["queue"]

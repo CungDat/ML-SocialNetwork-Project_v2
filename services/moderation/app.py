@@ -14,7 +14,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt, StrictStr
 
 from services.moderation.factory import build_service
@@ -108,6 +108,10 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
     @app.post("/events", status_code=202)
     def events(body: ModerateIn) -> dict:
         return service.enqueue(body.content_id, body.text, body.content_version, body.is_new_account)
+
+    @app.get("/metrics", response_class=PlainTextResponse)
+    def metrics() -> str:
+        return service.metrics_text()
 
     @app.get("/health")
     def health() -> dict:
