@@ -2,7 +2,7 @@
 
 **Quyết định thiết kế (2026-11-15, REVIEW F-01/F-16):** mô hình học máy là **nhị phân** (P độc hại); nhãn HATE chỉ do **rule** và **gán tay trên gold** quyết định. Lý do: dữ liệu train có nhãn người gán (ViHOS) chỉ phân biệt có/không có span độc hại, không có OFFENSIVE vs HATE, và 6 tuần không đủ để gán một tập train 3 lớp.
 
-Trạng thái: **bản nháp chờ duyệt**. Chưa có code decision engine. Phần đã sẵn: `configs/policy.yaml` (mục `decision`), `validate_policy`, `validate_thresholds`.
+Trạng thái (2026-12-02): **đã duyệt; slice 2.1-2.5 đã xong khung** (xem mục 7). Còn nợ: từ điển rule được người duyệt, ngưỡng chọn trên gold, fallback rule-only khi mô hình lỗi (Sprint 3).
 
 ## 1. Đầu vào và đầu ra
 - Đầu vào mỗi nội dung: `text`, ngữ cảnh tài khoản (`is_new_account: bool`).
@@ -12,7 +12,7 @@ Trạng thái: **bản nháp chờ duyệt**. Chưa có code decision engine. Ph
 
 ## 2. Thuật toán
 1. Chuẩn hóa cho rule (xem mục 3). Lấy `p_toxic` từ mô hình, rule hit từ bộ rule.
-2. **Nhãn**: nếu có rule hit mang nhãn trong `decision.rule_labels` (hiện `HATE`) → label = nhãn nặng nhất trong các hit; ngược lại nếu `p_toxic ≥ ngưỡng low của default_toxic_label` → `default_toxic_label` (OFFENSIVE); ngược lại → `CLEAN`.
+2. **Nhãn**: nếu có rule hit (mọi nhãn, xem làm rõ ở mục 7, slice 2.3) → label = nhãn nặng nhất trong các hit; ngược lại nếu `p_toxic ≥ ngưỡng low của default_toxic_label` → `default_toxic_label` (OFFENSIVE); ngược lại → `CLEAN`.
 3. **Vùng** (dùng ngưỡng của nhãn, `thresholds.yaml`): `p_toxic < low` → low; `low ≤ p_toxic < high` → mid; `p_toxic ≥ high` → high. Tài khoản mới: `high += delta_high` (đã validate `high > low`).
 4. **Hành động**: `ladder[label][zone]` (`policy.yaml`). `CLEAN` luôn là `ALLOW`.
 5. Ghi `trace` đủ để tái hiện: phiên bản mô hình, hash cấu hình, rule_id đã khớp, ngưỡng áp dụng.

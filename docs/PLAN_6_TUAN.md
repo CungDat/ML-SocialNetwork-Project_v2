@@ -22,7 +22,7 @@ Giả định (đã xác nhận): chỉ làm phần AI; còn ~6 tuần (16/11 ->
 2. Số liệu chỉ từ script ghi vào `results/*.json` (`write_report` tự tách kết quả tổng hợp vào `results/smoke/`).
 3. Test hàng rào: rò rỉ train/test, bảng ngưỡng decision engine, idempotency, hợp đồng event.
 4. Không giao cho AI: gán nhãn test vàng, giấy phép dataset, chọn ngưỡng cuối, nhận định trong báo cáo.
-5. Quy trình slice: AI đề xuất kế hoạch + giả định -> bạn duyệt -> code -> `make test` -> review diff -> commit.
+5. Quy trình slice: AI đề xuất kế hoạch + giả định -> bạn duyệt -> code -> `python tasks.py test` -> review diff -> commit.
 6. Báo cáo viết song song từ tuần 3.
 
 Mẫu prompt:
@@ -35,8 +35,10 @@ Trước khi code: liệt kê kế hoạch và giả định, chờ tôi duyệt
 
 ## 3. Lộ trình
 
+> **Trạng thái 2026-12-02** (đang trong tuần 3): mã của tuần 1-2 đã có (dữ liệu ViHOS, TF-IDF, PhoBERT một seed, rule nháp, hiệu chỉnh, decision engine, adversarial, bảng so sánh). **Còn nợ tuần 1-2:** test vàng và ngưỡng cuối (việc tay). **Tuần 3 (service) chưa bắt đầu; cổng cắt phạm vi là cuối tuần 3 (6/12):** nếu chưa có moderation end-to-end thì bỏ newsfeed sâu theo mục 1.
+
 ### Tuần 1 (16-22/11): Nền móng + dữ liệu thật + baseline
-- Ngày 1 - XONG: khung repo (CLAUDE.md, Makefile, configs, preprocess, split chống rò rỉ, evaluate, policy; 18 test lúc đó, nay 31+).
+- Ngày 1 - XONG: khung repo (CLAUDE.md, Makefile, configs, preprocess, split chống rò rỉ, evaluate, policy).
 - Ngày 1-2 (tay): duyệt `configs/policy.yaml`, viết `docs/community_standards.md`. **Nguồn dữ liệu đã chốt (2026-11-15):** ViHOS (MIT) là nguồn train/test chính; VOZ-HSD **chỉ để phân tích** (nhãn AI, card cấm dùng để fine-tune); UIT-ViHSD chưa dùng (giấy phép mâu thuẫn). Xem `docs/specs/sprint1_data_baseline.md`.
 - Ngày 2-4 (vibecode): loader ViHOS (nhãn câu suy từ span), clean + split, data card; baseline TF-IDF + LR; `train_phobert.py` + notebook Colab T4 (tách từ tiếng Việt). VOZ-HSD: chỉ script phân tích.
 - Ngày 3-7 (tay, song song): gán nhãn test vàng (**chờ chốt 300 hay 600 câu**: spec lấy mẫu 600, xem `docs/REVIEW_2026-11-15.md` F-04; 2 người nếu có, tính kappa); AI viết tool gán nhãn.

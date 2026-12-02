@@ -7,7 +7,7 @@ Kế hoạch tổng: `docs/PLAN_6_TUAN.md` (bản sao của project Claude `clau
 ## Quy tắc bất di bất dịch
 1. **Số liệu chỉ đến từ script** ghi vào `results/*.json` qua `src.moderation.evaluate.write_report`. Không tự gõ số vào báo cáo/README.
 2. **Cấm dữ liệu tổng hợp trong kết quả báo cáo.** Dữ liệu tổng hợp chỉ ở `data/_synthetic_do_not_report/` hoặc `data/sample/` (smoke test). `write_report` tự chuyển kết quả `synthetic=True` sang `results/smoke/`.
-3. **Không rò rỉ**: mọi split phải qua `src.data.split.make_splits`, và `assert_no_leakage` phải xanh (có trong `make test`).
+3. **Không rò rỉ**: mọi split phải qua `src.data.split.make_splits`, và `assert_no_leakage` phải xanh (có trong `python tasks.py test`).
 4. **Seed cố định** (`configs/base.yaml: seed`), mọi hàm ngẫu nhiên nhận seed.
 5. **Không hard-code đường dẫn/ngưỡng**: dùng `configs/*.yaml` qua `src.common.config.load_config`.
 6. Không bịa dataset/đường dẫn tải. Nếu chưa chắc nguồn thật, hỏi người dùng và ghi vào `docs/data_cards/`.
@@ -16,7 +16,7 @@ Kế hoạch tổng: `docs/PLAN_6_TUAN.md` (bản sao của project Claude `clau
 ## Nguồn dữ liệu được phép (đã chốt 2026-11-15)
 - **ViHOS** (MIT): nguồn train/test chính. Nhãn câu suy từ `index_spans` (có span = độc hại).
 - **VOZ-HSD**: CHỈ PHÂN TÍCH. Nhãn do AI gán; dataset card cấm dùng để fine-tune. Không train, không dùng làm test.
-- **UIT-ViHSD**: chưa dùng (giấy phép mâu thuẫn: HF ghi MIT, GitHub ghi chỉ nghiên cứu).
+- **UIT-ViHSD**: không dùng (giấy phép mâu thuẫn: HF ghi MIT, GitHub ghi chỉ nghiên cứu; người dùng đã quyết định bỏ). Mọi số liệu hiện chỉ đo trên ViHOS.
 - **Test vàng**: tự gán, nguồn mạng xã hội thật, không lấy từ ViHOS/VOZ.
 - `docs/PLAN_6_TUAN.md` là kế hoạch; nếu mâu thuẫn với mục này thì mục này thắng, rồi báo cho người dùng.
 
@@ -35,21 +35,24 @@ Kế hoạch tổng: `docs/PLAN_6_TUAN.md` (bản sao của project Claude `clau
 
 ## Cấu trúc
 ```
-configs/   base.yaml, policy.yaml (nhãn + thang hành động), thresholds.yaml, data.yaml, rules.yaml (từ điển rule: người dùng duyệt, không tự điền), calibration.yaml, adversarial.yaml, compare.yaml (thresholds.yaml có `status`: đổi sang chosen_on_gold chỉ sau khi người dùng chọn ngưỡng trên gold)
+configs/   base.yaml, policy.yaml (nhãn + thang hành động), thresholds.yaml, data.yaml, rules.yaml (từ điển rule: người dùng duyệt, không tự điền), calibration.yaml, adversarial.yaml, gold.yaml, tfidf.yaml, phobert.yaml, compare.yaml (thresholds.yaml có `status`: đổi sang chosen_on_gold chỉ sau khi người dùng chọn ngưỡng trên gold)
 data/      raw/ processed/ (git-ignore), sample/ (smoke), _synthetic_do_not_report/
 src/       common/ data/ moderation/   (newsfeed/ sẽ thêm ở Sprint 5)
 services/  FastAPI (Sprint 3+)
 tests/     pytest
-docs/      specs/, community_standards.md, data_cards/
+docs/      specs/, community_standards.md, data_cards/, model_cards/
+scripts/   sinh số liệu, công cụ gold, gói Colab
 results/   *.json do script ghi; smoke/ cho kết quả không dùng báo cáo
 ```
 
 ## Lệnh
 - `python tasks.py install` / `test` / `smoke` / `lint` / `clean` (Makefile tương đương chỉ dùng được ngoài Windows).
 - Huấn luyện: `python -m src.moderation.train_tfidf`; `python -m src.moderation.train_phobert [--smoke]` (đầy đủ chạy trên Colab T4).
+- `python tasks.py results [--voz]`: tái tạo mọi `results/` chạy được trên máy; chỉ chạy khi mã đã commit, rồi commit `results/` riêng.
+- `python scripts/make_colab_bundle.py`: gói mã cho `notebooks/colab_train_phobert.ipynb` khi chưa có remote.
 
 ## Quy trình mỗi slice
-Đọc spec trong `docs/specs/` -> đề xuất kế hoạch và giả định -> chờ duyệt -> code + test -> `make test` xanh -> commit nhỏ.
+Đọc spec trong `docs/specs/` -> đề xuất kế hoạch và giả định -> chờ duyệt -> code + test -> `python tasks.py test` xanh -> commit nhỏ.
 
 ## Định nghĩa "xong"
 Test xanh, file kết quả được ghi bởi code, spec được cập nhật nếu thiết kế đổi.

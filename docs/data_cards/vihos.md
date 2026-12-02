@@ -37,6 +37,9 @@ Cột: `content` (văn bản), `index_spans` (danh sách chỉ số ký tự/âm
 - **Nhãn cấp câu (giả định của dự án):** câu có `index_spans` không rỗng = độc hại (1); còn lại = sạch (0). Đây là suy diễn, không phải nhãn gốc của ViHOS.
 - Quy mô nhỏ hơn VOZ-HSD, nhưng nhãn là người gán.
 
+## Quyền đối với văn bản gốc (chưa xác minh)
+Giấy phép MIT là của kho mã và nhãn do nhóm tác giả công bố. Quyền sử dụng và quyền riêng tư đối với chính các bình luận mạng xã hội gốc **chưa được dự án xác minh** (REVIEW F-28). Ghi điểm này trong báo cáo; không công bố lại văn bản.
+
 ## Vai trò trong thiết kế
 Chỉ huấn luyện mô hình **nhị phân** (clean/toxic). ViHOS không cung cấp nhãn OFFENSIVE vs HATE (chưa kiểm chứng ViHOS có tách loại span hay không; xem REVIEW mục 7). HATE do rule và gán tay quyết định.
 
@@ -46,5 +49,5 @@ Chỉ huấn luyện mô hình **nhị phân** (clean/toxic). ViHOS không cung 
 - Tỷ lệ độc hại khoảng 48% không khớp với tỷ lệ thật trên nền tảng. Không dùng để ước tính prevalence.
 
 ## Cách dùng trong dự án
-- Train, dev, test theo split có sẵn của ViHOS.
+- Gộp ba file gốc rồi chia lại bằng `make_splits` (xem mục Kích thước và cấu trúc); không dùng split có sẵn của ViHOS.
 - Không gộp hay trộn với VOZ-HSD khi huấn luyện.
