@@ -36,7 +36,7 @@ HTTP (FastAPI) ─> ModerationService ─┬─> Scorer (TF-IDF + temperature)  
 
 File sẽ tạo:
 ```
-services/moderation/{app.py, service.py, scorer.py, store.py, worker.py}
+services/moderation/{app.py, service.py, scorer.py, store.py, factory.py, worker.py}
 configs/service.yaml
 requirements-service.txt
 services/moderation/Dockerfile, docker-compose.yml
@@ -119,6 +119,8 @@ Fallback không bao giờ `REMOVE`. Bảng này nằm trong cấu hình, không 
 | 3.4 | events, worker, retry, dead-letter, breaker, rescore | tiếp theo | 5-6/12 |
 | 3.5 | metrics, đo p50/p95 CPU, ghi kết quả bằng `write_report` | tiếp theo | 6/12 |
 | 3.6 | PhoBERT scorer (và ONNX nếu độ trễ quá cao) | tùy chọn | sau mốc |
+
+**3.1 xong (2026-12-02):** `services/moderation/` gồm scorer, store, service, factory; cấu hình `configs/service.yaml`; test `tests/test_service_core.py`, `tests/test_service_scorer.py` (có test đồng nhất với pipeline offline trên test ViHOS, bỏ qua nếu máy không có dữ liệu và mô hình). Chưa có HTTP. Chi tiết khi hiện thực: mô hình không nạp được thì service vẫn khởi động ở chế độ rule-only; lệnh chấm bị treo giữ một chỗ trong `max_inflight`, hết chỗ thì fallback ngay (`scorer_busy`) cho đến khi có breaker ở 3.4.
 
 Mỗi slice: test đỏ → code → `python tasks.py test` xanh → commit nhỏ. Nếu 3.3 chưa xong cuối ngày 6/12: kích hoạt cổng cắt (bỏ newsfeed sâu).
 

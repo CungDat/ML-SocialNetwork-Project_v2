@@ -42,7 +42,7 @@ def cmd_smoke(_: argparse.Namespace) -> int:
 
 
 def cmd_lint(_: argparse.Namespace) -> int:
-    return run("-m", "compileall", "-q", "src", "scripts", "tests", "tasks.py")
+    return run("-m", "compileall", "-q", "src", "services", "scripts", "tests", "tasks.py")
 
 
 def cmd_clean(_: argparse.Namespace) -> int:

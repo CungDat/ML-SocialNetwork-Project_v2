@@ -90,7 +90,7 @@ def _json_default(o):
 
 
 # Những đường dẫn quyết định ra số liệu. Thay đổi ở results/ hay docs/ không làm mã "bẩn".
-CODE_PATHS = ("src", "scripts", "configs", "tasks.py", "requirements*.txt")
+CODE_PATHS = ("src", "services", "scripts", "configs", "tasks.py", "requirements*.txt")
 PROVENANCE_FILE = "PROVENANCE.json"  # đi kèm gói mã gửi lên Colab (không có git ở đó)
 
 

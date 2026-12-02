@@ -1,0 +1,183 @@
+"""ModerationService: scorer + rule + decision engine + store. Python thuần, không phụ thuộc HTTP.
+
+Bình thường dùng đúng DecisionEngine. Service chỉ thêm: idempotency, trần hành động khi ngưỡng chưa chọn
+trên gold, và fallback rule-only khi không có P(độc hại) đáng tin (mục 6 của spec Sprint 3).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import math
+import numbers
+import threading
+
+from src.moderation.decision import DecisionEngine
+from src.moderation.rules import RuleSet, top_label
+from services.moderation.store import Store
+
+log = logging.getLogger(__name__)
+
+
+class InvalidContent(ValueError):
+    """Đầu vào không hợp lệ (API: 422)."""
+
+
+class IdempotencyConflict(RuntimeError):
+    """Cùng content_id + content_version nhưng khác văn bản (API: 409)."""
+
+
+def validate_service_config(cfg: dict, policy: dict) -> None:
+    actions = policy["actions"]
+    rank = {a: i for i, a in enumerate(actions)}
+
+    def known(name: str, action: object) -> str:
+        if action not in rank:
+            raise ValueError(f"{name}: hành động {action!r} không có trong policy")
+        return action
+
+    queue = [known("queue_actions", a) for a in cfg["queue_actions"]]
+    cap = cfg["placeholder_cap"]
+    if rank[known("placeholder_cap.to", cap["to"])] >= rank[known("placeholder_cap.from", cap["from"])]:
+        raise ValueError("placeholder_cap.to phải nhẹ hơn placeholder_cap.from")
+    if cap["from"] != "REMOVE":
+        raise ValueError("placeholder_cap.from phải là REMOVE (không tự gỡ khi ngưỡng chưa chọn)")
+    fb = cfg["fallback"]
+    neutral = policy.get("neutral_label", "CLEAN")
+    toxic = [lab for lab in policy["labels"] if lab != neutral]
+    if set(fb["by_rule_label"]) != set(toxic):
+        raise ValueError(f"fallback.by_rule_label cần đúng các nhãn {toxic}")
+    entries = [*fb["by_rule_label"].items(), ("no_hit", fb["no_hit"])]
+    for name, entry in entries:
+        a = known(f"fallback.{name}", entry["action"])
+        if a == "REMOVE":
+            raise ValueError(f"fallback.{name}: fallback không được REMOVE")
+        if a == "REVIEW" and a not in queue:
+            raise ValueError("REVIEW phải nằm trong queue_actions, nếu không nội dung bị ẩn mà không ai duyệt")
+    if not isinstance(fb["rescore"], bool):
+        raise ValueError("fallback.rescore phải là bool")
+    s = cfg["scorer"]
+    if not s["timeout_s"] > 0 or not s["max_inflight"] >= 1:
+        raise ValueError("scorer.timeout_s phải > 0 và scorer.max_inflight phải >= 1")
+
+
+def _utf8(name: str, value: str) -> bytes:
+    try:
+        return value.encode("utf-8")
+    except UnicodeEncodeError as e:
+        raise InvalidContent(f"{name} không phải chuỗi Unicode hợp lệ") from e
+
+
+class ModerationService:
+    def __init__(self, engine: DecisionEngine, ruleset: RuleSet, ruleset_text: str, scorer, store: Store,
+                 cfg: dict):
+        validate_service_config(cfg, engine.policy)
+        self.engine, self.ruleset, self.scorer, self.store, self.cfg = engine, ruleset, scorer, store, cfg
+        self.config_hash = hashlib.sha256(json.dumps(cfg, sort_keys=True).encode()).hexdigest()
+        self.ruleset_sha256 = hashlib.sha256(ruleset_text.encode("utf-8")).hexdigest()
+        store.register_ruleset(self.ruleset_sha256, ruleset_text)
+        self.model_version_id = None if scorer is None else store.register_model(
+            scorer.model_version, scorer.model_sha256, scorer.temperature)
+        self._slots = threading.BoundedSemaphore(cfg["scorer"]["max_inflight"])
+
+    # --- đầu vào ---------------------------------------------------------------
+    def _validate(self, content_id, text, content_version, is_new_account) -> str:
+        lim = self.cfg["limits"]
+        if not isinstance(content_id, str) or not 0 < len(content_id) <= lim["max_content_id_chars"]:
+            raise InvalidContent(f"content_id phải là chuỗi 1..{lim['max_content_id_chars']} ký tự")
+        _utf8("content_id", content_id)
+        if not isinstance(text, str) or not text.strip() or len(text) > lim["max_chars"]:
+            raise InvalidContent(f"text phải là chuỗi không rỗng, tối đa {lim['max_chars']} ký tự")
+        if type(content_version) is not int or not 1 <= content_version < 2**31:
+            raise InvalidContent("content_version phải là số nguyên >= 1")
+        if not isinstance(is_new_account, bool):
+            raise InvalidContent("is_new_account phải là bool")
+        return hashlib.sha256(_utf8("text", text)).hexdigest()
+
+    # --- chấm điểm -------------------------------------------------------------
+    def _score(self, text: str) -> tuple[float | None, str | None]:
+        """(p_toxic, None) hoặc (None, lý do). Lệnh treo vẫn giữ một chỗ cho tới khi nó kết thúc."""
+        if self.scorer is None:
+            return None, "scorer_unavailable"
+        if not self._slots.acquire(blocking=False):
+            return None, "scorer_busy"
+        box: dict = {}
+        done = threading.Event()
+
+        def work() -> None:
+            try:
+                box["p"] = self.scorer.score(text)
+            except Exception as e:
+                box["error"] = type(e).__name__
+            finally:
+                self._slots.release()
+                done.set()
+
+        threading.Thread(target=work, daemon=True).start()
+        if not done.wait(self.cfg["scorer"]["timeout_s"]):
+            return None, "scorer_timeout"
+        if "p" not in box:
+            log.warning("scorer lỗi: %s", box.get("error"))  # không ghi văn bản vào log
+            return None, "scorer_error"
+        p = box["p"]
+        if isinstance(p, bool) or not isinstance(p, numbers.Real) or not math.isfinite(p) or not 0 <= p <= 1:
+            return None, "scorer_invalid_output"
+        return float(p), None
+
+    # --- quyết định ------------------------------------------------------------
+    def _decide(self, text: str, is_new_account: bool) -> dict:
+        p, failure = self._score(text)
+        hits = self.ruleset.match(text)
+        if failure is None:
+            d = self.engine.decide(p, hits, is_new_account, self.scorer.model_version)
+            action, label, zone = d.action, d.label, d.zone
+            full = d.to_dict()
+            trace = {**full["trace"], "rule_hits": full["rule_hits"], "thresholds_used": full["thresholds_used"]}
+            cap = self.cfg["placeholder_cap"]
+            if self.engine.thresholds["status"] != "chosen_on_gold" and action == cap["from"]:
+                trace.update(original_action=action, override_reason="thresholds_placeholder")
+                action = cap["to"]
+        else:
+            fb = self.cfg["fallback"]
+            label = top_label(hits, self.engine.policy["labels"]) or self.engine.neutral
+            action = (fb["by_rule_label"][label] if hits else fb["no_hit"])["action"]
+            zone = None
+            trace = {
+                "label_source": "rule_fallback", "fallback_reason": failure, "model_version": None,
+                "config_hash": self.engine.config_hash, "rule_ids": sorted({h.rule_id for h in hits}),
+                "is_new_account": is_new_account, "thresholds_used": {},
+                "rule_hits": [{"rule_id": h.rule_id, "label": h.label, "matched_text": h.matched_text,
+                               "view": h.view} for h in hits],
+            }
+        trace.update(thresholds_status=self.engine.thresholds["status"], service_config_hash=self.config_hash,
+                     ruleset_sha256=self.ruleset_sha256)
+        return {
+            "action": action, "label": label, "zone": zone, "p_toxic": p, "degraded": failure is not None,
+            "trace": trace, "ruleset_sha256": self.ruleset_sha256,
+            "model_version_id": None if failure else self.model_version_id,
+        }
+
+    @staticmethod
+    def _result(case: dict, text_sha256: str, replayed: bool) -> dict:
+        if case["text_sha256"] != text_sha256:
+            raise IdempotencyConflict(
+                f"content_id={case['content_id']!r} version={case['content_version']} đã có với văn bản khác")
+        d = case["decisions"][-1]
+        return {
+            "case_id": case["id"], "action": d["action"], "label": d["label"], "zone": d["zone"],
+            "p_toxic": d["p_toxic"], "degraded": d["degraded"], "queued": case["status"] == "open",
+            "replayed": replayed, "trace": d["trace"],
+        }
+
+    def moderate(self, content_id: str, text: str, content_version: int = 1,
+                 is_new_account: bool = False) -> dict:
+        sha = self._validate(content_id, text, content_version, is_new_account)
+        existing = self.store.find_case(content_id, content_version)
+        if existing:
+            return self._result(existing, sha, replayed=True)
+        decision = self._decide(text, is_new_account)
+        status = "open" if decision["action"] in self.cfg["queue_actions"] else "closed"
+        case, created = self.store.insert_case(
+            content_id, content_version, text, sha, status, decision,
+            rescore=decision["degraded"] and self.cfg["fallback"]["rescore"])
+        return self._result(case, sha, replayed=not created)

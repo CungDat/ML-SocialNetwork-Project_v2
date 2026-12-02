@@ -12,5 +12,8 @@ data/processed/
 !data/sample/*
 results/smoke/*.json
 models/
+var/
+*.sqlite3
+*.sqlite3-*
 *.onnx
 .ipynb_checkpoints/

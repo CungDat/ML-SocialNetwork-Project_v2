@@ -1,0 +1,23 @@
+# Moderation service (Sprint 3). Spec: docs/specs/sprint3_moderation_service.md.
+db:
+  path: var/moderation.sqlite3     # git-ignore; chứa văn bản người dùng
+  busy_timeout_s: 10
+limits:
+  max_chars: 2000                  # khớp preprocess.max_chars của configs/data.yaml
+  max_content_id_chars: 200
+scorer:
+  model_version: tfidf_char_word_lr
+  timeout_s: 2.0                   # quá hạn -> fallback rule-only
+  max_inflight: 4                  # số lệnh chấm đang chạy tối đa; đầy -> fallback ngay
+queue_actions: [REVIEW, REMOVE]    # hành động đưa case vào hàng đợi moderator
+# Khi thresholds.status khác chosen_on_gold: không tự gỡ.
+placeholder_cap:
+  from: REMOVE
+  to: REVIEW
+# Fallback khi không có P(độc hại) (mô hình lỗi, quá hạn). Không bao giờ REMOVE.
+fallback:
+  by_rule_label:
+    HATE: {action: REVIEW}
+    OFFENSIVE: {action: LABEL}
+  no_hit: {action: ALLOW}
+  rescore: true                    # ghi job chấm lại; được xử lý từ slice 3.4
