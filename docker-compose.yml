@@ -1,0 +1,25 @@
+# Moderation service (Sprint 3). Cần có models/ (python tasks.py results) trước khi chạy.
+# Demo trọn vẹn: python scripts/demo_e2e.py --up
+name: moderation
+services:
+  moderation:
+    build:
+      context: .
+      dockerfile: services/moderation/Dockerfile
+    ports:
+      - "127.0.0.1:8000:8000"       # chỉ máy cục bộ: /moderate không có xác thực
+    environment:
+      MODERATOR_TOKEN: "${MODERATOR_TOKEN:-}"   # để trống -> endpoint moderator bị tắt
+    volumes:
+      - ./models:/app/models:ro
+      - ./results:/app/results:ro   # file hiệu chỉnh
+      - moderation-db:/app/var      # chứa văn bản người dùng
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+    restart: unless-stopped
+volumes:
+  moderation-db:

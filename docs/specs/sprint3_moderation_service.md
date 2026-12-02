@@ -130,6 +130,8 @@ Fallback không bao giờ `REMOVE`. Bảng này nằm trong cấu hình, không 
 - Hệ số ưu tiên hàng đợi trong `configs/service.yaml` là bản nháp.
 - Giới hạn: một token chung, `moderator_id` do client tự khai; `/moderate` không xác thực nên service chỉ được mở trong mạng nội bộ; chưa giới hạn kích thước body hay tần suất.
 
+**3.3 xong (2026-12-02):** `services/moderation/Dockerfile`, `docker-compose.yml`, `.dockerignore`, `scripts/demo_e2e.py`, test `tests/test_service_deploy.py`. **Tiêu chí mục 1 đã đạt:** `python scripts/demo_e2e.py --up` build image, chạy compose và đi hết đăng → hành động → hàng đợi → moderator quyết định. Đã kiểm tra tay thêm: container chạy bằng user thường, không chứa `data/` hay `.git`, xác suất khớp scorer trên máy ở các câu thử, case còn nguyên sau `down` rồi `up`. Điều kiện: máy chủ phải có sẵn `models/` và `results/` (mount chỉ đọc).
+
 Mỗi slice: test đỏ → code → `python tasks.py test` xanh → commit nhỏ. Nếu 3.3 chưa xong cuối ngày 6/12: kích hoạt cổng cắt (bỏ newsfeed sâu).
 
 Ở lõi, job `rescore` được ghi vào bảng nhưng chỉ được xử lý từ slice 3.4.

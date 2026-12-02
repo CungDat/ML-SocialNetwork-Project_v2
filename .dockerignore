@@ -1,0 +1,9 @@
+# Mặc định loại hết: dữ liệu, mô hình, DB, .env, .git không được vào image.
+**
+!requirements.txt
+!requirements-service.txt
+!src/**
+!services/**
+!configs/**
+**/__pycache__
+**/*.pyc

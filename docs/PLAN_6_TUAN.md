@@ -35,7 +35,7 @@ Trước khi code: liệt kê kế hoạch và giả định, chờ tôi duyệt
 
 ## 3. Lộ trình
 
-> **Trạng thái 2026-12-02** (đang trong tuần 3): mã của tuần 1-2 đã có (dữ liệu ViHOS, TF-IDF, PhoBERT một seed, rule nháp, hiệu chỉnh, decision engine, adversarial, bảng so sánh). **Còn nợ tuần 1-2:** test vàng và ngưỡng cuối (việc tay). **Tuần 3 (service) đang làm: xong slice 3.1-3.2 (lõi quyết định + SQLite, API HTTP + hàng đợi; còn docker compose), xem `docs/specs/sprint3_moderation_service.md`; cổng cắt phạm vi là cuối tuần 3 (6/12):** nếu chưa có moderation end-to-end thì bỏ newsfeed sâu theo mục 1.
+> **Trạng thái 2026-12-02** (đang trong tuần 3): mã của tuần 1-2 đã có (dữ liệu ViHOS, TF-IDF, PhoBERT một seed, rule nháp, hiệu chỉnh, decision engine, adversarial, bảng so sánh). **Còn nợ tuần 1-2:** test vàng và ngưỡng cuối (việc tay). **Tuần 3 (service): xong phần lõi, slice 3.1-3.3, moderation end-to-end chạy bằng docker compose (còn worker, breaker, metrics, độ trễ: 3.4-3.5), xem `docs/specs/sprint3_moderation_service.md`; cổng cắt phạm vi là cuối tuần 3 (6/12):** nếu chưa có moderation end-to-end thì bỏ newsfeed sâu theo mục 1.
 
 ### Tuần 1 (16-22/11): Nền móng + dữ liệu thật + baseline
 - Ngày 1 - XONG: khung repo (CLAUDE.md, Makefile, configs, preprocess, split chống rò rỉ, evaluate, policy).
