@@ -31,3 +31,11 @@ behaviour:
   w_comment_interest: 0.5
   mean_click_delay_s: 30
   mean_react_delay_s: 60
+# Feature point-in-time + chia theo thời gian (slice 4.5)
+features:
+  label_window_s: 3600         # nhãn = phản ứng trong 1 giờ sau khi hiển thị; cũng là vùng đệm giữa các split
+  warmup_days: 5               # đầu kỳ chỉ dùng làm lịch sử, không làm mẫu train
+  val_days: 4
+  test_days: 4
+  prior_ctr: 0.1               # làm trơn CTR (hằng số đặt trước, không tính từ dữ liệu)
+  prior_strength: 10

@@ -105,6 +105,8 @@ Test viết trước code:
 
 **4.4 xong (2026-12-02):** `src/newsfeed/simulate.py`, `scripts/build_newsfeed_data.py`, `configs/newsfeed.yaml`, `docs/data_cards/newsfeed_sim.md`, test `tests/test_newsfeed_sim.py`. Biến ẩn lưu riêng ở thư mục `latent/`; `newsfeed_sim` nằm trong `synthetic_datasets` nên `write_report` từ chối coi nó là dữ liệu thật. Mọi hệ số mô phỏng trong cấu hình là giả định tự đặt, cần người xem lại.
 
+**4.5 xong (2026-12-02):** `src/newsfeed/features.py`, `scripts/build_newsfeed_features.py`, test `tests/test_newsfeed_features.py` (cắt bỏ hoặc bịa thêm tương lai không đổi feature quá khứ; đối chiếu đếm lại bằng tay). **Mốc cắt 13/12 đã đạt:** có dữ liệu mô phỏng và feature. Chưa train mô hình xếp hạng nào (tuần 5).
+
 File sẽ tạo:
 ```
 src/moderation/{feedback.py, registry.py}   src/newsfeed/{simulate.py, features.py}

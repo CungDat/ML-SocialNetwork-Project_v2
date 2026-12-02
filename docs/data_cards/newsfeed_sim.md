@@ -38,6 +38,14 @@ P(comment|click) = sigmoid(comment_bias + w_comment_tie*tie + w_comment_interest
 ```
 Độ trễ click và phản ứng theo phân bố mũ.
 
+## Feature (point-in-time)
+`python scripts/build_newsfeed_features.py` ghi `train`, `val`, `test` vào thư mục `features/` cạnh dữ liệu. Danh sách feature: `FEATURES` trong `src/newsfeed/features.py`.
+- Feature của lượt hiển thị tại t chỉ dùng sự kiện và lượt hiển thị trước t. Nhãn: phản ứng trong `label_window_s` sau t.
+- Chia theo thời gian: khởi động (chỉ làm lịch sử), train, val, test; bỏ vùng đệm bằng cửa sổ nhãn trước mỗi mốc.
+- `position` có trong bảng để phân tích nhưng không phải feature.
+- Đồ thị bạn bè không có mốc thời gian nên coi như cố định suốt kỳ.
+- Nhãn bị thiên lệch vị trí; chưa hiệu chỉnh (cân nhắc ở tuần 5).
+
 ## Chống vòng tròn (REVIEW F-27) và giới hạn của cách chống
 - Mô hình xếp hạng chỉ thấy bảng quan sát; nó phải đoán biến ẩn qua lịch sử.
 - Ba luồng ngẫu nhiên tách rời: đổi tham số hành vi không đổi lượt hiển thị.
