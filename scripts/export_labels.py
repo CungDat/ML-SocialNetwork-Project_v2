@@ -21,7 +21,7 @@ from src.common.config import load_config  # noqa: E402
 from src.common.console import setup_utf8  # noqa: E402
 from src.data.load_vihos import build_vihos_splits  # noqa: E402
 from src.moderation.evaluate import write_report  # noqa: E402
-from src.moderation.feedback import build_feedback, forbidden_keys, validate_feedback_config  # noqa: E402
+from src.moderation.feedback import build_feedback, forbidden_keys, gold_files, validate_feedback_config  # noqa: E402
 from src.moderation.policy import load_policy  # noqa: E402
 
 SELECTION_BIAS = ("Chỉ nội dung từng vào hàng đợi moderator mới có nhãn (phần lớn do mô hình gắn cờ); "
@@ -30,11 +30,6 @@ SELECTION_BIAS = ("Chỉ nội dung từng vào hàng đợi moderator mới có
 
 class ExportFailed(RuntimeError):
     pass
-
-
-def gold_files() -> list[Path]:
-    paths = load_config("gold")["paths"]
-    return [ROOT / paths[k] for k in ("to_label", "dev", "test")]
 
 
 def fetch_reviews(client, token: str, page_size: int) -> list[dict]:

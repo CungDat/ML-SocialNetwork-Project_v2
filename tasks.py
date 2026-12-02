@@ -1,6 +1,6 @@
 """Lệnh dự án chạy được trên Windows/Colab/Linux (thay cho Makefile).
 
-Dùng: python tasks.py <install|test|smoke|lint|clean|results|serve> [tùy chọn]
+Dùng: python tasks.py <install|test|smoke|lint|clean|results|serve|retrain> [tùy chọn]
 Luôn đặt PYTHONUTF8=1 để print tiếng Việt không sập trên console Windows.
 """
 from __future__ import annotations
@@ -42,6 +42,13 @@ def cmd_test(a: argparse.Namespace) -> int:
 def cmd_serve(a: argparse.Namespace) -> int:
     return run("-m", "uvicorn", "services.moderation.app:create_default_app", "--factory",
                "--host", a.host, "--port", a.port)
+
+
+def cmd_retrain(a: argparse.Namespace) -> int:
+    extra = ["--demo"] if a.demo else []
+    if a.feedback is not None:
+        extra += ["--feedback", *a.feedback]
+    return run("scripts/retrain.py", *extra)
 
 
 def cmd_smoke(_: argparse.Namespace) -> int:
@@ -130,6 +137,10 @@ def main() -> int:
     p.add_argument("--cov", action="store_true", help="đo coverage (cần requirements-dev.txt)")
     p.add_argument("pytest_args", nargs="*")
     p.set_defaults(fn=cmd_test)
+    p = sub.add_parser("retrain", help="train ứng viên từ ViHOS + nhãn phản hồi")
+    p.add_argument("--demo", action="store_true")
+    p.add_argument("--feedback", nargs="*")
+    p.set_defaults(fn=cmd_retrain)
     sub.add_parser("smoke").set_defaults(fn=cmd_smoke)
     sub.add_parser("lint").set_defaults(fn=cmd_lint)
     sub.add_parser("clean").set_defaults(fn=cmd_clean)

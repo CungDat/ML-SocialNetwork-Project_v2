@@ -50,6 +50,7 @@ results/   *.json do script ghi; smoke/ cho kết quả không dùng báo cáo
 - Huấn luyện: `python -m src.moderation.train_tfidf`; `python -m src.moderation.train_phobert [--smoke]` (đầy đủ chạy trên Colab T4).
 - `python tasks.py install --service` rồi `python tasks.py serve`: chạy moderation service cục bộ (token moderator đọc từ biến môi trường, không đọc `.env`).
 - `python scripts/demo_e2e.py --up` (demo trong Docker); `python scripts/bench_latency.py [--url ... --label docker]` (đo độ trễ, không nằm trong `tasks.py results` vì số đo đổi theo lần chạy).
+- `python scripts/export_labels.py` rồi `python tasks.py retrain`: vòng phản hồi; phản hồi chỉ vào train, ứng viên không tự thành bản đang dùng.
 - `python tasks.py results [--voz]`: tái tạo mọi `results/` chạy được trên máy; chỉ chạy khi mã đã commit, rồi commit `results/` riêng.
 - `python scripts/make_colab_bundle.py`: gói mã cho `notebooks/colab_train_phobert.ipynb` khi chưa có remote.
 

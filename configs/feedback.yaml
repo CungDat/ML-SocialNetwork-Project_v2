@@ -7,3 +7,8 @@ max_page_size: 500
 excluded_moderators: [demo, smoke, bench, test]
 # Nhãn moderator -> nhãn nhị phân của mô hình. Phải đủ mọi nhãn trong policy.yaml.
 binary_label: {CLEAN: 0, OFFENSIVE: 1, HATE: 1}
+# Retrain (slice 4.2)
+registry_dir: models/registry          # git-ignore
+# Nhãn phản hồi trái với nhãn ViHOS train của cùng một câu:
+#   feedback_wins = thay bằng nhãn moderator; drop_both = bỏ cả hai
+on_train_conflict: feedback_wins

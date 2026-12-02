@@ -88,6 +88,12 @@ Test viết trước code:
 
 **4.1 xong (2026-12-02):** `GET /export/labels`, `src/moderation/feedback.py`, `scripts/export_labels.py`, `configs/feedback.yaml`, `docs/data_cards/feedback.md`, test `tests/test_feedback.py`. Đã thử trên server thật với câu giả. Retrain (4.2) còn phải kiểm lại việc loại khóa val/test/gold trên dữ liệu ghép, vì gold có thể được thêm sau lần xuất.
 
+**4.2 xong (2026-12-02):** `src/moderation/retrain.py`, `src/moderation/registry.py`, `scripts/retrain.py`, `python tasks.py retrain`, test `tests/test_retrain.py`. Chi tiết:
+- Gói ở `models/registry/<id>/`; id suy từ dữ liệu train, val, cấu hình, seed và commit, nên chạy lại cùng đầu vào dùng lại gói cũ. Mã chưa commit thì luôn tạo gói mới.
+- Chỉ chấm trên **val** (kết quả `retrain_<id>` trong `results/`, `--demo` vào `results/smoke/`); test ViHOS không được chấm.
+- Câu phản hồi trái nhãn với đúng câu đó trong ViHOS train: mặc định **nhãn moderator thay nhãn ViHOS** (`on_train_conflict` trong `configs/feedback.yaml`; lựa chọn khác `drop_both`).
+- Chưa có gì chuyển ứng viên thành bản đang dùng (4.3).
+
 File sẽ tạo:
 ```
 src/moderation/{feedback.py, registry.py}   src/newsfeed/{simulate.py, features.py}

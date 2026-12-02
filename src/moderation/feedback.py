@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from src.common.config import ROOT, load_config
 from src.data.preprocess import dedup_key, loose_key, normalize_text
 
 REQUIRED = ("case_id", "text", "label", "action", "moderator_id", "reviewed_at", "machine_action",
@@ -26,6 +27,14 @@ def validate_feedback_config(cfg: dict, policy: dict) -> None:
         raise ValueError(f"feedback.binary_label: {neutral} phải là 0, các nhãn còn lại là 1")
     if not 1 <= cfg["page_size"] <= cfg["max_page_size"]:
         raise ValueError("feedback: cần 1 <= page_size <= max_page_size")
+    if cfg["on_train_conflict"] not in ("feedback_wins", "drop_both"):
+        raise ValueError("feedback.on_train_conflict phải là feedback_wins hoặc drop_both")
+
+
+def gold_files() -> list[Path]:
+    """Mọi file gold có thể đang có trên máy (theo configs/gold.yaml)."""
+    paths = load_config("gold")["paths"]
+    return [ROOT / paths[k] for k in ("to_label", "dev", "test")]
 
 
 def forbidden_keys(splits: dict[str, pd.DataFrame], gold_paths: list[Path], text_col: str,
