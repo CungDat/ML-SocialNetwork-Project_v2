@@ -1,0 +1,53 @@
+{
+  "meta": {
+    "dataset": "vihos",
+    "split": "test",
+    "synthetic": false,
+    "target": "local",
+    "concurrency": 1,
+    "text_source": "ViHOS test sau làm sạch",
+    "client_note": "client HTTP tuần tự trên cùng máy, qua loopback; môi trường dưới đây là của client",
+    "server_note": "tiến trình python trên máy client",
+    "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "cpu_count": 16,
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "libraries": {
+      "fastapi": "0.135.1",
+      "uvicorn": "0.46.0",
+      "httpx": "0.29.0",
+      "scikit-learn": "1.6.1",
+      "numpy": "2.2.6"
+    },
+    "model_version": "tfidf_char_word_lr",
+    "seed": 42,
+    "created_at": "2026-12-02T15:31:16.308089+00:00",
+    "reportable": true,
+    "git_commit": "4cefeaf90eff6b862195f43727847f816433ff57",
+    "git_dirty": false,
+    "config_sha256": "eb4206b587337ea3907cfc2952107caa0cb480621b4ba15df23f61336b325ded"
+  },
+  "metrics": {
+    "n": 1633,
+    "warmup": 50,
+    "degraded": 0,
+    "latency_ms": {
+      "min": 13.194300001487136,
+      "mean": 33.00023704410211,
+      "p50": 21.714199800044298,
+      "p95": 41.5028198622167,
+      "p99": 104.5278000831611,
+      "max": 2360.096300020814
+    },
+    "text_chars": {
+      "p50": 36.0,
+      "p95": 161.79999999999973,
+      "max": 502
+    },
+    "actions": {
+      "ALLOW": 840,
+      "DEMOTE": 324,
+      "REVIEW": 469
+    }
+  }
+}
