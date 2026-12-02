@@ -67,6 +67,8 @@ Trần tham chiếu là chỗ duy nhất được đọc `latent/`, nằm trong 
 | 5.4 | Recommendation Service, đồng nhất feature, fallback, tín hiệu kiểm duyệt | tiếp theo |
 | 5.5 | đưa vào docker compose, đo độ trễ `/rank` | tùy chọn |
 
+**5.1 xong phần mã (2026-12-02), CHƯA có số:** ghi kết quả mô phỏng trong `src/moderation/evaluate.py`; `src/newsfeed/metrics.py`, `src/newsfeed/baselines.py`, `src/newsfeed/evaluate.py`, `scripts/eval_newsfeed.py`; test `tests/test_newsfeed_eval.py`. Đóng băng (mục 3) được thực thi: script từ chối chạy cho đến khi `evaluation.approved_sha256` trong `configs/newsfeed.yaml` khớp hash của bộ sinh, feature, chỉ số, heuristic và seed; đổi bất kỳ mục nào thì phải duyệt lại. Bước newsfeed trong `python tasks.py results` thêm ở 5.3, sau khi đã duyệt.
+
 File sẽ tạo:
 ```
 src/newsfeed/{metrics.py, baselines.py, ranker.py, oracle.py, evaluate.py}

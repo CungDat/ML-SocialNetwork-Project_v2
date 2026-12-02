@@ -20,6 +20,7 @@ python tasks.py retrain               # ViHOS train + nhãn đã xuất -> gói 
 python tasks.py promote <id>          # so sánh với bản đang dùng; thêm --yes để promote, --rollback --yes để quay lại
 python scripts/build_newsfeed_data.py # sinh dữ liệu newsfeed MÔ PHỎNG (không dùng làm số liệu thật)
 python scripts/build_newsfeed_features.py   # feature point-in-time + chia theo thời gian trên dữ liệu đó
+python scripts/eval_newsfeed.py       # baseline -> results/simulated/ (MÔ PHỎNG; cần cấu hình đã được duyệt)
 ```
 Service cần đã chạy `python tasks.py results` (mô hình TF-IDF); thiếu mô hình thì chạy chế độ chỉ dùng rule.
 Endpoint moderator chỉ bật khi đặt biến môi trường `MODERATOR_TOKEN` (ít nhất 16 ký tự). Chỉ mở service trong mạng nội bộ.

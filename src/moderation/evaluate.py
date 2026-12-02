@@ -129,6 +129,9 @@ def _config_sha256() -> str:
 def write_report(name: str, metrics: dict, meta: dict) -> Path:
     """meta bắt buộc: dataset (str), split (str), synthetic (bool). Ghi kèm seed, thời gian, commit, hash config.
 
+    synthetic=True vào results/smoke/. Ngoại lệ (CLAUDE.md quy tắc 2): meta["simulated_report"]=True, dataset
+    thuộc `simulation_datasets`, có sim_seed và mã đã commit -> results/simulated/, gắn nhãn MÔ PHỎNG.
+
     Bảo vệ ở phía code (không chỉ dựa vào người gọi): synthetic phải là bool; dataset thuộc
     `synthetic_datasets` trong base.yaml không được khai synthetic=False; tên file không được thoát thư mục.
     """
@@ -149,6 +152,19 @@ def write_report(name: str, metrics: dict, meta: dict) -> Path:
         )
     paths = base["paths"]
     folder = paths["smoke_results"] if meta["synthetic"] else paths["results"]
+    code = git_info()
+    extra: dict = {}
+    if "simulated_report" in meta:
+        if meta["simulated_report"] is not True or not meta["synthetic"]:
+            raise ValueError("simulated_report chỉ nhận True và chỉ cho dữ liệu synthetic=True")
+        if meta["dataset"] not in base.get("simulation_datasets", []):
+            raise ValueError(f"Dataset {meta['dataset']!r} không nằm trong simulation_datasets")
+        if type(meta.get("sim_seed")) is not int:
+            raise ValueError("báo cáo mô phỏng cần sim_seed (số nguyên)")
+        if code["git_dirty"] is not False:
+            raise ValueError("báo cáo mô phỏng cần mã đã commit sạch")
+        folder = paths["simulated_results"]
+        extra = {"label": "MÔ PHỎNG"}
     out_dir = ROOT / folder
     out_dir.mkdir(parents=True, exist_ok=True)
     payload = {
@@ -157,7 +173,8 @@ def write_report(name: str, metrics: dict, meta: dict) -> Path:
             "seed": base["seed"],
             "created_at": datetime.now(timezone.utc).isoformat(),
             "reportable": not meta["synthetic"],
-            **git_info(),
+            **code,
+            **extra,
             "config_sha256": _config_sha256(),
         },
         "metrics": metrics,

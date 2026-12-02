@@ -39,3 +39,19 @@ features:
   test_days: 4
   prior_ctr: 0.1               # làm trơn CTR (hằng số đặt trước, không tính từ dữ liệu)
   prior_strength: 10
+# --- Đánh giá (slice 5.1) ------------------------------------------------------
+metrics:
+  ndcg_k: 10                   # chỉ số chính
+  recall_ks: [1, 3, 5]
+# Baseline heuristic: tổng có trọng số. BẢN NHÁP, người dùng duyệt TRƯỚC khi xem kết quả.
+heuristic:
+  freshness_halflife_h: 12
+  weights:
+    freshness: 1.0             # 0.5^(tuổi_giờ / halflife)
+    log_post_clicks: 0.3       # log(1 + số click bài đã nhận)
+    is_friend: 0.5
+    viewer_topic_share: 2.0    # tỉ lệ click trước đây của người xem vào chủ đề này
+    viewer_author_ctr: 1.0     # CTR trước đây của người xem với tác giả
+# Đóng băng: chỉ người dùng ghi giá trị này (scripts/eval_newsfeed.py in ra hash cần ghi). null = chưa duyệt.
+evaluation:
+  approved_sha256: null
