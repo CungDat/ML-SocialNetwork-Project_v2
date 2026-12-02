@@ -6,7 +6,7 @@ Kế hoạch tổng: `docs/PLAN_6_TUAN.md` (bản sao của project Claude `clau
 
 ## Quy tắc bất di bất dịch
 1. **Số liệu chỉ đến từ script** ghi vào `results/*.json` qua `src.moderation.evaluate.write_report`. Không tự gõ số vào báo cáo/README.
-2. **Cấm dữ liệu tổng hợp trong kết quả báo cáo.** Dữ liệu tổng hợp chỉ ở `data/_synthetic_do_not_report/` hoặc `data/sample/` (smoke test). `write_report` tự chuyển kết quả `synthetic=True` sang `results/smoke/`.
+2. **Cấm dữ liệu tổng hợp trong kết quả báo cáo.** Dữ liệu tổng hợp chỉ ở `data/_synthetic_do_not_report/` hoặc `data/sample/` (smoke test). `write_report` tự chuyển kết quả `synthetic=True` sang `results/smoke/`. **Ngoại lệ duy nhất (người dùng chốt 2026-12-02, phương án A):** đánh giá newsfeed trên dữ liệu mô phỏng được vào báo cáo qua thư mục riêng `results/simulated/`, mọi file và bảng gắn nhãn "MÔ PHỎNG", không trộn vào bảng nào của dữ liệu thật. Moderation không có ngoại lệ. Cơ chế ghi thư mục này làm ở slice 5.1; trước đó mọi kết quả tổng hợp vẫn vào `results/smoke/`.
 3. **Không rò rỉ**: mọi split phải qua `src.data.split.make_splits`, và `assert_no_leakage` phải xanh (có trong `python tasks.py test`).
 4. **Seed cố định** (`configs/base.yaml: seed`), mọi hàm ngẫu nhiên nhận seed.
 5. **Không hard-code đường dẫn/ngưỡng**: dùng `configs/*.yaml` qua `src.common.config.load_config`.

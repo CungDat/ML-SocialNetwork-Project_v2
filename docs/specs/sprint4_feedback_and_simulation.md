@@ -1,6 +1,6 @@
 # Spec Sprint 4 - Vòng phản hồi, retrain, giao diện duyệt, dữ liệu newsfeed mô phỏng
 
-Trạng thái (2026-12-02): **đã duyệt** với các đề xuất ở mục 10 (câu 2-6). **Câu 1 (mục 2) chưa chốt**, phải quyết trước tuần 5; CLAUDE.md chưa đổi.
+Trạng thái (2026-12-02): **đã duyệt** với các đề xuất ở mục 10 (câu 2-6). **Câu 1 (mục 2) đã chốt 2026-12-02: phương án A**; CLAUDE.md quy tắc 2 đã sửa.
 
 ## 1. Mục tiêu và mốc cắt
 Xong khi: (a) đăng bài → ẩn hoặc vào hàng đợi → moderator duyệt → nhãn vào tập phản hồi → `retrain` một lệnh chạy được; (b) có dataset newsfeed mô phỏng và bảng feature không rò rỉ tương lai.
