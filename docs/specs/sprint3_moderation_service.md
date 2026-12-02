@@ -140,7 +140,7 @@ Fallback không bao giờ `REMOVE`. Bảng này nằm trong cấu hình, không 
 - `/health` thêm `breaker` và `jobs: {pending, dead}`. Job `moderate` bị `dead` thì case nằm ở `pending`, **chưa được kiểm duyệt**: cần theo dõi `jobs.dead`; chưa có cách đưa lại vào hàng.
 - Schema DB lên phiên bản 2. DB tạo bởi bản cũ bị từ chối khi khởi động (đổi tên file hoặc xóa volume).
 
-**3.5 mã xong (2026-12-02):** `GET /metrics` (văn bản Prometheus, chỉ số đếm lấy từ DB, không xác thực, `services/moderation/metrics.py`); `scripts/bench_latency.py` đo `/moderate` tuần tự qua HTTP, từ chối ghi nếu có quyết định degraded; kết quả ghi vào `results/` theo tên đích đo; test `tests/test_service_metrics.py`. Điều kiện đo và nhận định: **việc tay, chưa viết**.
+**3.5 mã xong (2026-12-02):** `GET /metrics` (văn bản Prometheus, chỉ số đếm lấy từ DB, không xác thực, `services/moderation/metrics.py`); `scripts/bench_latency.py` đo `/moderate` tuần tự qua HTTP, từ chối ghi nếu có quyết định degraded; kết quả ghi vào `results/` theo tên đích đo; test `tests/test_service_metrics.py`. Đã đo một lần mỗi đích: `results/latency_service_local.json` và `results/latency_service_docker.json` (không chép số vào tài liệu). Điều kiện đo và nhận định: **việc tay, chưa viết**.
 
 Mỗi slice: test đỏ → code → `python tasks.py test` xanh → commit nhỏ. Nếu 3.3 chưa xong cuối ngày 6/12: kích hoạt cổng cắt (bỏ newsfeed sâu).
 
