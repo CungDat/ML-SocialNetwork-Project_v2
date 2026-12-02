@@ -1,0 +1,61 @@
+{
+  "meta": {
+    "dataset": "vihos+feedback",
+    "split": "val",
+    "synthetic": false,
+    "model": "tfidf-7d40ef7ce8f4",
+    "seed": 42,
+    "created_at": "2026-12-02T16:08:01.142524+00:00",
+    "reportable": true,
+    "git_commit": "b90536d01738d16d439be61eeeaa1c22ec2f4af9",
+    "git_dirty": false,
+    "config_sha256": "4edaab88d7077bd22d4d08a8db04854be308d94f520add77ae02c6d8dca28c0d"
+  },
+  "metrics": {
+    "val": {
+      "n": 1633,
+      "accuracy": 0.8677281077770974,
+      "macro_f1": 0.8674915324531692,
+      "n_absent_classes": 0,
+      "per_class": {
+        "clean": {
+          "precision": 0.8569780853517878,
+          "recall": 0.8898203592814371,
+          "f1": 0.8730904817861339,
+          "support": 835
+        },
+        "toxic": {
+          "precision": 0.8798955613577023,
+          "recall": 0.8446115288220551,
+          "f1": 0.8618925831202046,
+          "support": 798
+        }
+      },
+      "ece": 0.01782789481799379,
+      "pr_auc": 0.9469751173793854
+    },
+    "temperature": 0.5467788829017832,
+    "temperature_at_bound": false,
+    "data": {
+      "n_vihos_train": 7619,
+      "n_feedback_input": 0,
+      "n_feedback_dropped_length": 0,
+      "n_feedback_dropped_eval_overlap": 0,
+      "n_feedback_dropped_conflict_rows": 0,
+      "n_feedback_dropped_duplicates": 0,
+      "n_train_conflicts": 0,
+      "n_feedback_dropped_already_in_train": 0,
+      "n_feedback_dropped_train_conflict": 0,
+      "n_vihos_train_removed": 0,
+      "n_feedback_added": 0,
+      "n_train": 7619,
+      "train_toxic": 3726
+    },
+    "feedback_files": [],
+    "excluded_eval_sources": [
+      "vihos_val",
+      "vihos_test"
+    ],
+    "bundle_id": "tfidf-7d40ef7ce8f4"
+  }
+}
