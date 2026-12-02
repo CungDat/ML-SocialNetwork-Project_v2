@@ -77,6 +77,8 @@ Trần tham chiếu là chỗ duy nhất được đọc `latent/`, nằm trong 
 
 **5.3 mã (2026-12-02):** `src/newsfeed/robustness.py`, `python scripts/eval_newsfeed.py --robustness`, mục `robustness` trong `configs/newsfeed.yaml` (seed 42-46, sáu nhóm ablation phủ hết feature: thêm nhóm hoạt động của người xem so với mục 5), test `tests/test_newsfeed_robustness.py`. `python tasks.py results` chạy cả các bước newsfeed khi mã sạch. Bootstrap theo phiên không tính tương quan giữa các phiên cùng người dùng.
 
+**5.3 xong (2026-12-02):** kết quả 5 seed từ mã `1e87813`: `results/simulated/newsfeed_robustness.json` và `results/simulated/newsfeed_robustness.md` (MÔ PHỎNG). Khi viết báo cáo, dùng bảng nhiều seed này, không dùng riêng bảng một seed.
+
 File sẽ tạo:
 ```
 src/newsfeed/{metrics.py, baselines.py, ranker.py, oracle.py, evaluate.py}
