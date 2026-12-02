@@ -61,6 +61,19 @@ ranker:
     min_data_in_leaf: [50, 200]
   max_rounds: 500
   early_stopping_rounds: 30
+# Độ tin cậy (slice 5.3). Khai báo trước khi chạy; không thuộc phần đóng băng.
+robustness:
+  seeds: [42, 43, 44, 45, 46]      # mỗi seed một thế giới mô phỏng mới, cùng cấu hình
+  bootstrap_samples: 2000          # lấy lại theo phiên
+  confidence: 0.95
+  ablation_groups:                 # bỏ lần lượt từng nhóm; các nhóm phủ hết feature và không chồng nhau
+    friendship: [is_friend, common_friends, friends_clicked_post]
+    author_history: [viewer_author_impressions, viewer_author_clicks, viewer_author_likes, viewer_author_comments,
+                     viewer_author_ctr, author_impressions, author_ctr]
+    topic: [viewer_topic_share, viewer_topic_ctr]
+    popularity: [post_impressions, post_clicks, post_likes, post_comments, post_ctr]
+    freshness: [post_age_h]
+    viewer_activity: [viewer_impressions, viewer_clicks, viewer_ctr]
 # Đóng băng: chỉ người dùng ghi giá trị này (scripts/eval_newsfeed.py in ra hash cần ghi). null = chưa duyệt.
 evaluation:
   # Người dùng duyệt 2026-12-02 trong phiên làm việc; AI ghi hộ giá trị theo yêu cầu đó.

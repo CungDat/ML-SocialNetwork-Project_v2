@@ -97,6 +97,14 @@ RESULT_STEPS = [
     ("scripts/compare.py",),
 ]
 VOZ_STEP = ("scripts/analyze_voz.py",)
+# Newsfeed trên dữ liệu MÔ PHỎNG (cần requirements-newsfeed.txt và cấu hình đã được duyệt).
+# Chỉ chạy từ mã sạch: results/simulated/ từ chối mã chưa commit.
+NEWSFEED_STEPS = [
+    ("scripts/build_newsfeed_data.py",),
+    ("scripts/build_newsfeed_features.py",),
+    ("scripts/eval_newsfeed.py",),
+    ("scripts/eval_newsfeed.py", "--robustness"),
+]
 
 
 def code_state() -> dict:
@@ -123,6 +131,10 @@ def cmd_results(a: argparse.Namespace) -> int:
         print("Thiếu ViHOS trong data/raw/vihos (xem docs/data_cards/vihos.md).", file=sys.stderr)
         return 3
     steps = ([VOZ_STEP] if a.voz else []) + RESULT_STEPS
+    if state["git_dirty"] is False:
+        steps = steps + NEWSFEED_STEPS
+    else:
+        print("Bỏ qua các bước newsfeed: kết quả mô phỏng chỉ ghi từ mã đã commit.")
     for step in steps:
         print(f"== {' '.join(step)}", flush=True)
         code = run(*step)

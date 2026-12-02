@@ -22,6 +22,7 @@ python scripts/build_newsfeed_data.py # sinh dữ liệu newsfeed MÔ PHỎNG (k
 python scripts/build_newsfeed_features.py   # feature point-in-time + chia theo thời gian trên dữ liệu đó
 python tasks.py install --newsfeed    # LightGBM
 python scripts/eval_newsfeed.py       # baseline + LambdaMART -> results/simulated/ (MÔ PHỎNG; cần cấu hình đã được duyệt)
+python scripts/eval_newsfeed.py --robustness   # 5 seed, bootstrap, ablation (MÔ PHỎNG)
 ```
 Service cần đã chạy `python tasks.py results` (mô hình TF-IDF); thiếu mô hình thì chạy chế độ chỉ dùng rule.
 Endpoint moderator chỉ bật khi đặt biến môi trường `MODERATOR_TOKEN` (ít nhất 16 ký tự). Chỉ mở service trong mạng nội bộ.

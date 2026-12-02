@@ -29,7 +29,7 @@ def test_runs_every_step_in_dependency_order(calls):
     order = names(calls)
     assert order == ["scripts/build_vihos_splits.py", "src.moderation.train_tfidf", "scripts/calibrate.py",
                      "scripts/rule_evidence.py", "scripts/eval_adversarial.py", "scripts/eval_pipeline.py",
-                     "scripts/compare.py"]
+                     "scripts/compare.py", *[step[0] for step in tasks.NEWSFEED_STEPS]]
     assert calls[2] == ("scripts/calibrate.py", "tfidf")
 
 
@@ -64,6 +64,6 @@ def test_stops_at_the_first_failing_step(monkeypatch, calls):
 
 
 def test_every_step_points_to_an_existing_file():
-    for step in [tasks.VOZ_STEP, *tasks.RESULT_STEPS]:
+    for step in [tasks.VOZ_STEP, *tasks.RESULT_STEPS, *tasks.NEWSFEED_STEPS]:
         path = step[1].replace(".", "/") + ".py" if step[0] == "-m" else step[0]
         assert (ROOT / path).exists(), step

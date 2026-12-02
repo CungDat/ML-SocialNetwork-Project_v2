@@ -49,12 +49,13 @@ def _grouped(table: pd.DataFrame, seed: int) -> tuple[pd.DataFrame, np.ndarray]:
 @dataclass
 class Ranker:
     model: lgb.Booster
+    features: list
     params: dict
     rounds: int
     trials: list
 
     def predict(self, table: pd.DataFrame) -> np.ndarray:
-        return self.model.predict(table[list(FEATURES)])
+        return self.model.predict(table[self.features])
 
     def importance(self) -> dict:
         gain = self.model.feature_importance(importance_type="gain").astype(float)
@@ -62,13 +63,16 @@ class Ranker:
         return {name: float(g / total) for name, g in zip(self.model.feature_name(), gain)}
 
 
-def train_ranker(train: pd.DataFrame, val: pd.DataFrame, cfg: dict, seed: int) -> Ranker:
+def train_ranker(train: pd.DataFrame, val: pd.DataFrame, cfg: dict, seed: int,
+                 features: list | tuple = FEATURES) -> Ranker:
     validate_ranker_config(cfg)
+    if not features or set(features) - set(FEATURES):
+        raise ValueError("features phải là tập con không rỗng của FEATURES")
     if not train["shown_at"].max() < val["shown_at"].min():
         raise ValueError("train phải kết thúc trước khi val bắt đầu (thời gian)")
     r, k = cfg["ranker"], cfg["metrics"]["ndcg_k"]
     (tr, tr_groups), (va, va_groups) = _grouped(train, seed), _grouped(val, seed)
-    columns = list(FEATURES)
+    columns = list(features)
     best, trials = None, []
     for point in grid_points(cfg):
         params = {"objective": "lambdarank", "metric": "ndcg", "eval_at": [k], "verbosity": -1, "seed": seed,
@@ -85,4 +89,4 @@ def train_ranker(train: pd.DataFrame, val: pd.DataFrame, cfg: dict, seed: int) -
         trials.append({"params": point, "rounds": int(rounds), "val_ndcg": ndcg})
         if best is None or ndcg > best[0]:
             best = (ndcg, model, point, int(rounds))
-    return Ranker(model=best[1], params=best[2], rounds=best[3], trials=trials)
+    return Ranker(model=best[1], features=columns, params=best[2], rounds=best[3], trials=trials)
