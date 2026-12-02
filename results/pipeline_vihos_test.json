@@ -8,11 +8,11 @@
     "n_rules": 3,
     "temperature": 0.5467788832118725,
     "seed": 42,
-    "created_at": "2026-11-15T06:58:03.002992+00:00",
+    "created_at": "2026-12-02T14:33:00.389737+00:00",
     "reportable": true,
-    "git_commit": "7bfb40d6762cf7cc2a6f6b537431196bf4b476ca",
-    "git_dirty": true,
-    "config_sha256": "f4e1814b5efe9d8b2ee9ab9d92110dccb1c42b760a559fc0f7c3d6d6ce6fcf6f"
+    "git_commit": "7f4d396e4012b1ed4b3bca6ecd6d73232f22b8e9",
+    "git_dirty": false,
+    "config_sha256": "1eb9b8f26cc74c29f8c082ba120e04777f7fd60a0c434e71670f84838a561712"
   },
   "metrics": {
     "evaluated": true,
