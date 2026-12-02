@@ -27,6 +27,10 @@ bench:
   warmup: 50                       # số request đầu không tính
   n: null                          # null = toàn bộ test
   timeout_s: 30
+# Giao diện duyệt (python tasks.py ui). Đổi địa chỉ bằng biến môi trường MODERATION_URL.
+ui:
+  url: http://127.0.0.1:8000
+  page_size: 20
 queue_actions: [REVIEW, REMOVE]    # hành động đưa case vào hàng đợi moderator
 # Ưu tiên = severity[label] * max(p_toxic, p_floor) * (1 + tuổi_giờ / age_scale_hours). Hệ số là BẢN NHÁP.
 queue:

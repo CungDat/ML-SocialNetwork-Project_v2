@@ -124,6 +124,10 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
               offset: int = Query(default=0, ge=0, le=MAX_ID)) -> dict:
         return service.queue(limit, offset)
 
+    @app.post("/jobs/requeue", dependencies=[Depends(moderator)])
+    def requeue() -> dict:
+        return service.requeue_dead_jobs()
+
     @app.get("/export/labels", dependencies=[Depends(moderator)])
     def export_labels(after: int = Query(default=0, ge=0, le=MAX_ID),
                       limit: int = Query(default=export_cfg["page_size"], ge=1,

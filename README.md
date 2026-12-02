@@ -11,6 +11,8 @@ python tasks.py results   # tái tạo mọi results/ chạy được trên máy
 python scripts/make_colab_bundle.py   # gói mã cho notebooks/colab_train_phobert.ipynb (train PhoBERT trên Colab)
 python tasks.py install --service     # thư viện cho moderation service
 python tasks.py serve                 # chạy service ở http://127.0.0.1:8000 (tài liệu API: /docs)
+python tasks.py install --ui          # thư viện giao diện duyệt
+python tasks.py ui                    # giao diện duyệt ở http://127.0.0.1:8501 (service phải đang chạy)
 python scripts/demo_e2e.py --up       # demo end-to-end bằng docker compose (cần Docker Desktop)
 python scripts/bench_latency.py       # đo độ trễ /moderate -> results/ (mã phải commit trước)
 python scripts/export_labels.py       # xuất nhãn moderator từ service đang chạy (cần MODERATOR_TOKEN)

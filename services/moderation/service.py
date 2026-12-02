@@ -226,6 +226,9 @@ class ModerationService:
         items = self.store.reviewed_cases(after, limit)
         return {"items": items, "next_after": items[-1]["review_id"] if len(items) == limit else None}
 
+    def requeue_dead_jobs(self) -> dict:
+        return {"requeued": self.store.requeue_dead_jobs()}
+
     def metrics_text(self) -> str:
         return metrics.render(self.store.metric_counts(), self.engine.policy["actions"],
                               self.cfg["review"]["actions"], self.scorer is not None, self.breaker.state)

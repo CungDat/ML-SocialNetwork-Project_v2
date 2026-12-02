@@ -62,7 +62,7 @@ Trước khi code: liệt kê kế hoạch và giả định, chờ tôi duyệt
 - Tay: ghi rõ dữ liệu newsfeed là mô phỏng; bắt đầu viết chương thiết kế moderation.
 - Xong khi: demo đăng bài -> ẩn/vào hàng đợi -> moderator duyệt -> nhãn vào dataset -> retrain chạy; dataset mô phỏng + feature sẵn sàng.
 
-> **Trạng thái 2026-12-02:** xong slice 4.1-4.5 (xuất nhãn, retrain, promote/rollback, dữ liệu mô phỏng, feature); mốc cắt tuần 4 đã đạt. Còn: UI moderator (4.6), strike (4.7, tùy chọn). Xem `docs/specs/sprint4_feedback_and_simulation.md`.
+> **Trạng thái 2026-12-02:** xong slice 4.1-4.5 (xuất nhãn, retrain, promote/rollback, dữ liệu mô phỏng, feature); mốc cắt tuần 4 đã đạt. UI moderator (4.6) đã xong. Còn: strike (4.7, tùy chọn). Xem `docs/specs/sprint4_feedback_and_simulation.md`.
 
 ### Tuần 5 (14-20/12): Newsfeed LTR
 - Vibecode: baseline không học (mới nhất, phổ biến, chỉ bạn bè); LightGBM LambdaMART chia theo thời gian; NDCG@10, MRR, Recall@K; ablation; Recommendation Service FastAPI + cache Redis + fallback theo thời gian; điểm độc hại làm tín hiệu demote.

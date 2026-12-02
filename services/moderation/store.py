@@ -292,6 +292,12 @@ class Store:
             self._add_decision(con, case["id"], decision, rescore=False)
             con.execute("UPDATE moderation_cases SET status=? WHERE id=?", (status, case["id"]))
 
+    def requeue_dead_jobs(self) -> int:
+        """Đưa mọi job dead về hàng chờ, đếm lại lần thử từ đầu. last_error giữ để tra cứu."""
+        with self._transaction(write=True) as con:
+            return con.execute("UPDATE jobs SET status='pending', attempts=0, next_attempt_at=? "
+                               "WHERE status='dead'", (self.clock(),)).rowcount
+
     def job_counts(self) -> dict:
         with self._transaction(write=False) as con:
             rows = dict(tuple(r) for r in con.execute("SELECT status, COUNT(*) FROM jobs GROUP BY status"))

@@ -1,6 +1,6 @@
 """Lệnh dự án chạy được trên Windows/Colab/Linux (thay cho Makefile).
 
-Dùng: python tasks.py <install|test|smoke|lint|clean|results|serve|retrain|promote> [tùy chọn]
+Dùng: python tasks.py <install|test|smoke|lint|clean|results|serve|retrain|promote|ui> [tùy chọn]
 Luôn đặt PYTHONUTF8=1 để print tiếng Việt không sập trên console Windows.
 """
 from __future__ import annotations
@@ -28,6 +28,8 @@ def cmd_install(a: argparse.Namespace) -> int:
         files.append("requirements-dev.txt")
     if a.service:
         files.append("requirements-service.txt")
+    if a.ui:
+        files.append("requirements-ui.txt")
     code = 0
     for f in files:
         code = code or run("-m", "pip", "install", "-r", f)
@@ -55,6 +57,11 @@ def cmd_promote(a: argparse.Namespace) -> int:
     extra = [a.bundle_id] if a.bundle_id else []
     extra += [flag for flag, on in (("--yes", a.yes), ("--rollback", a.rollback), ("--allow-demo", a.allow_demo)) if on]
     return run("scripts/promote.py", *extra)
+
+
+def cmd_ui(a: argparse.Namespace) -> int:
+    return run("-m", "streamlit", "run", "services/moderation_ui/app.py", "--server.address", "127.0.0.1",
+               "--server.port", a.port, "--browser.gatherUsageStats", "false")
 
 
 def cmd_smoke(_: argparse.Namespace) -> int:
@@ -134,6 +141,7 @@ def main() -> int:
     p.add_argument("--train", action="store_true", help="thêm requirements-train.txt")
     p.add_argument("--dev", action="store_true", help="thêm requirements-dev.txt")
     p.add_argument("--service", action="store_true", help="thêm requirements-service.txt")
+    p.add_argument("--ui", action="store_true", help="thêm requirements-ui.txt (giao diện duyệt)")
     p.set_defaults(fn=cmd_install)
     p = sub.add_parser("serve", help="chạy moderation service ở máy cục bộ")
     p.add_argument("--host", default="127.0.0.1")
@@ -153,6 +161,9 @@ def main() -> int:
     p.add_argument("--rollback", action="store_true")
     p.add_argument("--allow-demo", action="store_true")
     p.set_defaults(fn=cmd_promote)
+    p = sub.add_parser("ui", help="giao diện duyệt cho moderator (chỉ máy cục bộ)")
+    p.add_argument("--port", default="8501")
+    p.set_defaults(fn=cmd_ui)
     sub.add_parser("smoke").set_defaults(fn=cmd_smoke)
     sub.add_parser("lint").set_defaults(fn=cmd_lint)
     sub.add_parser("clean").set_defaults(fn=cmd_clean)

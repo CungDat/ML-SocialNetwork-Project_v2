@@ -107,6 +107,8 @@ Test viết trước code:
 
 **4.5 xong (2026-12-02):** `src/newsfeed/features.py`, `scripts/build_newsfeed_features.py`, test `tests/test_newsfeed_features.py` (cắt bỏ hoặc bịa thêm tương lai không đổi feature quá khứ; đối chiếu đếm lại bằng tay). **Mốc cắt 13/12 đã đạt:** có dữ liệu mô phỏng và feature. Chưa train mô hình xếp hạng nào (tuần 5).
 
+**4.6 xong (2026-12-02):** `services/moderation_ui/{client.py, app.py}`, `python tasks.py ui`, `POST /jobs/requeue`, test `tests/test_moderation_ui.py` (gồm AppTest của Streamlit). Đã thử tay trên trình duyệt với câu giả: duyệt được case; văn bản chứa markdown, link và ảnh hiện nguyên dạng chữ, không phát sinh yêu cầu tải. Giới hạn: một token chung, tên moderator tự khai; ai mở được trang ở máy này đều duyệt được nếu token đặt trong biến môi trường; chưa đóng gói Docker.
+
 File sẽ tạo:
 ```
 src/moderation/{feedback.py, registry.py}   src/newsfeed/{simulate.py, features.py}

@@ -1,0 +1,3 @@
+# Giao diện duyệt (Sprint 4). Kiểm chứng ngày 2026-12-02 trên Python 3.12.
+-r requirements-service.txt
+streamlit==1.57.0
