@@ -31,6 +31,7 @@ def test_tasks_py_works_without_make():
 
 def test_entrypoints_call_setup_utf8():
     files = list((ROOT / "scripts").glob("*.py")) + list((ROOT / "src/moderation").glob("train_*.py"))
+    files.append(ROOT / "tasks.py")
     missing = [f.name for f in files
                if 'if __name__ == "__main__"' in f.read_text(encoding="utf-8")
                and "setup_utf8" not in f.read_text(encoding="utf-8")]

@@ -1,6 +1,6 @@
 """Lệnh dự án chạy được trên Windows/Colab/Linux (thay cho Makefile).
 
-Dùng: python tasks.py <install|test|smoke|lint|clean> [tùy chọn]
+Dùng: python tasks.py <install|test|smoke|lint|clean|results> [tùy chọn]
 Luôn đặt PYTHONUTF8=1 để print tiếng Việt không sập trên console Windows.
 """
 from __future__ import annotations
@@ -56,7 +56,58 @@ def cmd_clean(_: argparse.Namespace) -> int:
     return 0
 
 
+# Thứ tự theo phụ thuộc: calibrate cần mô hình TF-IDF; pipeline cần nhiệt độ hiệu chỉnh; compare đọc tất cả.
+# Kết quả PhoBERT sinh trên Colab (notebooks/colab_train_phobert.ipynb), không tái tạo ở đây.
+RESULT_STEPS = [
+    ("scripts/build_vihos_splits.py",),
+    ("-m", "src.moderation.train_tfidf"),
+    ("scripts/calibrate.py", "tfidf"),
+    ("scripts/rule_evidence.py",),
+    ("scripts/eval_adversarial.py",),
+    ("scripts/eval_pipeline.py",),
+    ("scripts/compare.py",),
+]
+VOZ_STEP = ("scripts/analyze_voz.py",)
+
+
+def code_state() -> dict:
+    from src.moderation.evaluate import git_info
+
+    return git_info()
+
+
+def vihos_available() -> bool:
+    from src.common.config import load_config
+
+    cfg = load_config("data")["vihos"]
+    return all((ROOT / cfg["root"] / f).exists() for f in cfg["files"])
+
+
+def cmd_results(a: argparse.Namespace) -> int:
+    """Tái tạo mọi kết quả chạy được trên máy. Mặc định từ chối khi mã chưa commit để mỗi file truy về đúng commit."""
+    state = code_state()
+    if state["git_dirty"] is not False and not a.allow_dirty:
+        print("Từ chối: mã chưa commit sạch (src, scripts, configs, tasks.py, requirements) hoặc không có git. "
+              "Hãy commit trước, hoặc dùng --allow-dirty (file kết quả sẽ ghi git_dirty).", file=sys.stderr)
+        return 2
+    if not vihos_available():
+        print("Thiếu ViHOS trong data/raw/vihos (xem docs/data_cards/vihos.md).", file=sys.stderr)
+        return 3
+    steps = ([VOZ_STEP] if a.voz else []) + RESULT_STEPS
+    for step in steps:
+        print(f"== {' '.join(step)}", flush=True)
+        code = run(*step)
+        if code:
+            print(f"Dừng: bước {' '.join(step)} lỗi (mã {code}).", file=sys.stderr)
+            return code
+    print(f"Xong. Kết quả sinh từ commit {state['git_commit'][:7]}; hãy commit thư mục results/.")
+    return 0
+
+
 def main() -> int:
+    from src.common.console import setup_utf8
+
+    setup_utf8()
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("install")
@@ -70,6 +121,10 @@ def main() -> int:
     sub.add_parser("smoke").set_defaults(fn=cmd_smoke)
     sub.add_parser("lint").set_defaults(fn=cmd_lint)
     sub.add_parser("clean").set_defaults(fn=cmd_clean)
+    p = sub.add_parser("results", help="tái tạo mọi results/ từ mã đã commit")
+    p.add_argument("--voz", action="store_true", help="chạy thêm phân tích VOZ (chậm, cần data/raw/voz_hsd)")
+    p.add_argument("--allow-dirty", action="store_true")
+    p.set_defaults(fn=cmd_results)
     args = parser.parse_args()
     return args.fn(args)
 
