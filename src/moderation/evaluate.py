@@ -89,8 +89,16 @@ def _json_default(o):
     raise TypeError(f"Không serialize được {type(o).__name__}")
 
 
-def _git_info() -> dict:
-    """Commit hiện tại + cây làm việc có thay đổi không. Không có git thì ghi 'unknown'."""
+# Những đường dẫn quyết định ra số liệu. Thay đổi ở results/ hay docs/ không làm mã "bẩn".
+CODE_PATHS = ("src", "scripts", "configs", "tasks.py", "requirements*.txt")
+PROVENANCE_FILE = "PROVENANCE.json"  # đi kèm gói mã gửi lên Colab (không có git ở đó)
+
+
+def git_info() -> dict:
+    """Commit của mã đã sinh số liệu + mã có thay đổi chưa commit không (kể cả file chưa theo dõi).
+
+    Không có git: dùng PROVENANCE.json của gói mã (scripts/make_colab_bundle.py); không có nữa thì 'unknown'.
+    """
     def run(*args: str) -> str | None:
         try:
             out = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, timeout=10)
@@ -100,9 +108,13 @@ def _git_info() -> dict:
 
     top = run("rev-parse", "--show-toplevel")
     if top is None or Path(top).resolve() != ROOT.resolve():
+        bundle = ROOT / PROVENANCE_FILE
+        if bundle.exists():
+            data = json.loads(bundle.read_text(encoding="utf-8"))
+            return {"git_commit": data["git_commit"], "git_dirty": data["git_dirty"], "provenance": "bundle"}
         return {"git_commit": "unknown", "git_dirty": None}
     commit = run("rev-parse", "HEAD") or "unknown"
-    status = run("status", "--porcelain", "--untracked-files=no")
+    status = run("status", "--porcelain", "--untracked-files=all", "--", *CODE_PATHS)
     return {"git_commit": commit, "git_dirty": bool(status) if status is not None else None}
 
 
@@ -145,7 +157,7 @@ def write_report(name: str, metrics: dict, meta: dict) -> Path:
             "seed": base["seed"],
             "created_at": datetime.now(timezone.utc).isoformat(),
             "reportable": not meta["synthetic"],
-            **_git_info(),
+            **git_info(),
             "config_sha256": _config_sha256(),
         },
         "metrics": metrics,
