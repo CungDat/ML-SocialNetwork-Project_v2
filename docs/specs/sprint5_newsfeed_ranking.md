@@ -69,6 +69,8 @@ Trần tham chiếu là chỗ duy nhất được đọc `latent/`, nằm trong 
 
 **5.1 xong (2026-12-02).** Người dùng duyệt cấu hình trước khi có số nào; lần chạy baseline đầu tiên (một seed): `results/simulated/newsfeed_baselines.json` và `results/simulated/newsfeed_comparison.md` (MÔ PHỎNG; không chép số vào tài liệu). Mã: ghi kết quả mô phỏng trong `src/moderation/evaluate.py`; `src/newsfeed/metrics.py`, `src/newsfeed/baselines.py`, `src/newsfeed/evaluate.py`, `scripts/eval_newsfeed.py`; test `tests/test_newsfeed_eval.py`. Đóng băng (mục 3) được thực thi: script từ chối chạy cho đến khi `evaluation.approved_sha256` trong `configs/newsfeed.yaml` khớp hash của bộ sinh, feature, chỉ số, heuristic và seed; đổi bất kỳ mục nào thì phải duyệt lại. Bước newsfeed trong `python tasks.py results` thêm ở 5.3, sau khi đã duyệt.
 
+**5.2 mã (2026-12-02):** `src/newsfeed/ranker.py` (LambdaMART, lưới chọn theo NDCG trên val), `src/newsfeed/oracle.py` (trần tham chiếu; chỉ script đánh giá được import, có test), `scripts/eval_newsfeed.py` ghi một kết quả chung và lưu mô hình cạnh dữ liệu. Không tách script train riêng. Mục `ranker` không thuộc phần đóng băng.
+
 File sẽ tạo:
 ```
 src/newsfeed/{metrics.py, baselines.py, ranker.py, oracle.py, evaluate.py}

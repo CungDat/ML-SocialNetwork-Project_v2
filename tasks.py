@@ -30,6 +30,8 @@ def cmd_install(a: argparse.Namespace) -> int:
         files.append("requirements-service.txt")
     if a.ui:
         files.append("requirements-ui.txt")
+    if a.newsfeed:
+        files.append("requirements-newsfeed.txt")
     code = 0
     for f in files:
         code = code or run("-m", "pip", "install", "-r", f)
@@ -142,6 +144,7 @@ def main() -> int:
     p.add_argument("--dev", action="store_true", help="thêm requirements-dev.txt")
     p.add_argument("--service", action="store_true", help="thêm requirements-service.txt")
     p.add_argument("--ui", action="store_true", help="thêm requirements-ui.txt (giao diện duyệt)")
+    p.add_argument("--newsfeed", action="store_true", help="thêm requirements-newsfeed.txt (LightGBM)")
     p.set_defaults(fn=cmd_install)
     p = sub.add_parser("serve", help="chạy moderation service ở máy cục bộ")
     p.add_argument("--host", default="127.0.0.1")

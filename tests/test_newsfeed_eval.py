@@ -225,6 +225,7 @@ def small():
     cfg = copy.deepcopy(CFG)
     cfg["sim"].update(n_users=150, n_posts=1500, days=10, mean_friends=8)
     cfg["features"].update(warmup_days=3, val_days=2, test_days=2)
+    cfg["ranker"].update(grid={"num_leaves": [7], "learning_rate": [0.1]}, max_rounds=30, early_stopping_rounds=5)
     return cfg
 
 
@@ -241,9 +242,12 @@ def test_script_evaluates_val_and_test_and_writes_a_labelled_table(tmp_path, mon
     root, _ = sandbox
     data = prepared(tmp_path, monkeypatch, approved(small()))
     assert eval_newsfeed.main(["--data", str(data)]) == 0
-    payload = json.loads((root / "simulated" / "newsfeed_baselines.json").read_text(encoding="utf-8"))
+    payload = json.loads((root / "simulated" / "newsfeed_ranking.json").read_text(encoding="utf-8"))
     m = payload["metrics"]
-    assert set(m["splits"]) == {"val", "test"} and set(m["splits"]["test"]) == set(SYSTEMS)
+    assert set(m["splits"]) == {"val", "test"}
+    assert set(m["splits"]["test"]) == set(SYSTEMS) | {"lambdamart", "oracle_reference"}
+    assert m["ranker"]["train_rows"] > 0 and set(m["lambdamart_minus_best_baseline"]) == {"val", "test"}
+    assert (data / "models" / "ranker.txt").exists()
     assert m["best_baseline_on_val"] == max(
         (s for s in SYSTEMS if s != "random"), key=lambda s: m["splits"]["val"][s]["ndcg@10"])
     assert payload["meta"]["frozen_sha256"] and payload["meta"]["sim_seed"] == 42

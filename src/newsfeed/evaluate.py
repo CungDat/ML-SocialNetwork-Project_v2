@@ -47,7 +47,8 @@ def render_table(result: dict, meta: dict) -> str:
              "Không nói gì về người dùng thật. Xem docs/data_cards/newsfeed_sim.md.",
              f"Seed bộ sinh: {meta['sim_seed']}. Mã: {str(meta['git_commit'])[:7]}. "
              f"Cấu hình đóng băng: {meta['frozen_sha256'][:12]}.",
-             f"Baseline tốt nhất chọn trên val: {result['best_baseline_on_val']}.", ""]
+             f"Baseline tốt nhất chọn trên val: {result['best_baseline_on_val']}.",
+             "oracle_reference không phải hệ thống: nó đọc biến ẩn của bộ sinh, chỉ là trần tham chiếu.", ""]
     for split, systems in result["splits"].items():
         first = next(iter(systems.values()))
         columns = [c for c in first if not c.startswith("n_")]

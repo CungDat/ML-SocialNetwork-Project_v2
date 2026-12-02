@@ -1,0 +1,3 @@
+# Newsfeed ranking (Sprint 5). Kiểm chứng ngày 2026-12-02 trên Python 3.12.
+-r requirements.txt
+lightgbm==4.7.0

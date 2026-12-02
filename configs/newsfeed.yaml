@@ -52,6 +52,15 @@ heuristic:
     is_friend: 0.5
     viewer_topic_share: 2.0    # tỉ lệ click trước đây của người xem vào chủ đề này
     viewer_author_ctr: 1.0     # CTR trước đây của người xem với tác giả
+# LambdaMART (slice 5.2). Lưới nhỏ, chọn theo NDCG trên VAL. Không thuộc phần đóng băng (không đổi dữ liệu,
+# feature, chỉ số hay baseline).
+ranker:
+  grid:
+    num_leaves: [15, 31]
+    learning_rate: [0.05, 0.1]
+    min_data_in_leaf: [50, 200]
+  max_rounds: 500
+  early_stopping_rounds: 30
 # Đóng băng: chỉ người dùng ghi giá trị này (scripts/eval_newsfeed.py in ra hash cần ghi). null = chưa duyệt.
 evaluation:
   # Người dùng duyệt 2026-12-02 trong phiên làm việc; AI ghi hộ giá trị theo yêu cầu đó.

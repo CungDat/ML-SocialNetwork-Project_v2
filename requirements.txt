@@ -9,4 +9,4 @@ pyyaml==6.0.2
 pyarrow==24.0.0
 pytest==9.2.0
 # Sprint 3 (service): requirements-service.txt. Sau này nếu cần: onnxruntime, optimum
-# Sprint 5: lightgbm
+# Newsfeed ranking: requirements-newsfeed.txt
