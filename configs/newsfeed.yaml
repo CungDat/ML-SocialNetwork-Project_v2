@@ -1,0 +1,33 @@
+# Bộ sinh dữ liệu newsfeed MÔ PHỎNG (Sprint 4). Công thức: docs/data_cards/newsfeed_sim.md.
+# Mọi giá trị là giả định tự đặt, không ước lượng từ dữ liệu thật.
+output_dir: data/_synthetic_do_not_report/newsfeed   # git-ignore
+sim:
+  n_users: 1000
+  n_topics: 12
+  n_posts: 12000
+  days: 28
+  mean_friends: 20
+  homophily: 4.0               # >0: bạn bè có sở thích (ẩn) giống nhau hơn
+  interest_concentration: 0.3  # Dirichlet: nhỏ -> mỗi người thích ít chủ đề
+  sessions_per_day: 0.8        # trung bình; mỗi người một nhịp riêng
+  feed_size: 10
+  friend_share: 0.5            # phần feed ưu tiên lấy từ bài của bạn
+  max_post_age_h: 48
+behaviour:
+  bias: -2.2
+  w_interest: 2.0              # biến ẩn
+  w_quality: 0.8               # biến ẩn
+  w_tie: 1.0                   # biến ẩn
+  w_friend: 0.3
+  w_fresh: 0.6
+  fresh_halflife_h: 12
+  noise_sd: 0.5
+  position_decay: 0.7          # P(xem vị trí k) = (k+1)^-position_decay
+  like_bias: -1.2
+  w_like_quality: 0.9
+  w_like_interest: 0.8
+  comment_bias: -3.0
+  w_comment_tie: 2.0
+  w_comment_interest: 0.5
+  mean_click_delay_s: 30
+  mean_react_delay_s: 60

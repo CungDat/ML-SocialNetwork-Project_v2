@@ -8,6 +8,7 @@ __pycache__/
 data/raw/
 data/gold/
 data/processed/
+data/_synthetic_do_not_report/
 *.parquet
 !data/sample/*
 results/smoke/*.json

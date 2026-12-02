@@ -103,6 +103,8 @@ Test viết trước code:
 - `/health` thêm `model_version`. Service phải khởi động lại mới nạp bản mới.
 - Biên cổng trong `configs/feedback.yaml` là bản nháp.
 
+**4.4 xong (2026-12-02):** `src/newsfeed/simulate.py`, `scripts/build_newsfeed_data.py`, `configs/newsfeed.yaml`, `docs/data_cards/newsfeed_sim.md`, test `tests/test_newsfeed_sim.py`. Biến ẩn lưu riêng ở thư mục `latent/`; `newsfeed_sim` nằm trong `synthetic_datasets` nên `write_report` từ chối coi nó là dữ liệu thật. Mọi hệ số mô phỏng trong cấu hình là giả định tự đặt, cần người xem lại.
+
 File sẽ tạo:
 ```
 src/moderation/{feedback.py, registry.py}   src/newsfeed/{simulate.py, features.py}
