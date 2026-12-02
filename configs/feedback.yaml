@@ -12,3 +12,6 @@ registry_dir: models/registry          # git-ignore
 # Nhãn phản hồi trái với nhãn ViHOS train của cùng một câu:
 #   feedback_wins = thay bằng nhãn moderator; drop_both = bỏ cả hai
 on_train_conflict: feedback_wins
+# Promote (slice 4.3). Biên là BẢN NHÁP, người dùng duyệt.
+promotion:
+  max_macro_f1_drop: 0.005             # macro-F1 trên tập cổng (gold_dev, chưa có thì ViHOS val)

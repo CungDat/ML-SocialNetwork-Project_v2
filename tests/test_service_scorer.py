@@ -96,7 +96,9 @@ def test_service_matches_offline_pipeline_on_vihos_test(tmp_path):
     from src.data.load_vihos import build_vihos_splits
 
     texts = build_vihos_splits()[0]["test"]["text"].tolist()
-    real = build_service(db_path=tmp_path / "unused.sqlite3")
+    # chỉ định mô hình mặc định: máy có thể đã promote bản khác
+    real = build_service(db_path=tmp_path / "unused.sqlite3",
+                         model_path=ROOT / load_config("tfidf")["output"]["model_path"])
     assert real.scorer is not None
     p_off = offline(joblib.load(ROOT / load_config("tfidf")["output"]["model_path"]), real.scorer.temperature, texts)
     np.testing.assert_allclose([real.scorer.score(t) for t in texts], p_off, rtol=0, atol=1e-12)

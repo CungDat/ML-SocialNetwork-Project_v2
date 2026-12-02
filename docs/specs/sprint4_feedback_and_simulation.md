@@ -94,6 +94,15 @@ Test viết trước code:
 - Câu phản hồi trái nhãn với đúng câu đó trong ViHOS train: mặc định **nhãn moderator thay nhãn ViHOS** (`on_train_conflict` trong `configs/feedback.yaml`; lựa chọn khác `drop_both`).
 - Chưa có gì chuyển ứng viên thành bản đang dùng (4.3).
 
+**4.3 xong (2026-12-02):** `src/moderation/promotion.py`, `scripts/promote.py`, `python tasks.py promote`, con trỏ `active.json` trong registry, service nạp theo con trỏ; test `tests/test_promotion.py`. Chi tiết:
+- Không có `--yes` thì chỉ so sánh. Trượt cổng thì không promote (không có cờ ép).
+- Rollback bỏ qua cổng nhưng vẫn kiểm checksum; quay được về mô hình mặc định.
+- Ứng viên train bằng nhãn demo chỉ promote được với `--allow-demo`.
+- Con trỏ hoặc gói đang dùng bị hỏng → service chạy rule-only, **không** tự quay về mô hình mặc định.
+- Ứng viên train có phản hồi từ trước khi có gold_dev thì không được xét cổng trên gold; phải retrain.
+- `/health` thêm `model_version`. Service phải khởi động lại mới nạp bản mới.
+- Biên cổng trong `configs/feedback.yaml` là bản nháp.
+
 File sẽ tạo:
 ```
 src/moderation/{feedback.py, registry.py}   src/newsfeed/{simulate.py, features.py}

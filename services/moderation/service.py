@@ -217,6 +217,7 @@ class ModerationService:
         breaker = self.breaker.state
         degraded = self.scorer is None or self._last_score_failed or breaker != "closed"
         return {"status": "ok", "model": "degraded" if degraded else "ok", "breaker": breaker,
+                "model_version": None if self.scorer is None else self.scorer.model_version,
                 "jobs": self.store.job_counts(),
                 "thresholds_status": self.engine.thresholds["status"], "n_rules": len(self.ruleset.rules)}
 

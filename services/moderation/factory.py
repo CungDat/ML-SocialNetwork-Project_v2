@@ -5,6 +5,7 @@ import logging
 from pathlib import Path
 
 from src.common.config import ROOT, load_config
+from src.moderation import registry
 from src.moderation.decision import DecisionEngine
 from src.moderation.rules import load_rules
 from services.moderation.scorer import TfidfScorer
@@ -14,24 +15,43 @@ from services.moderation.store import Store
 log = logging.getLogger(__name__)
 
 
-def load_scorer(cfg: dict, model_path: Path | None = None) -> TfidfScorer | None:
+def _load(model_path: Path, calibration_path: Path, version: str) -> TfidfScorer:
     cal = load_config("calibration")
-    path = Path(model_path) if model_path else ROOT / load_config("tfidf")["output"]["model_path"]
-    calibration = ROOT / "results" / f"{cal['models']['tfidf']['report_name']}.json"
+    return TfidfScorer.load(model_path, calibration_path, version, load_config("data")["preprocess"],
+                            tuple(cal["temperature"]["bounds"]), cal["logit_eps"])
+
+
+def load_bundle_scorer(cfg: dict, path: Path) -> TfidfScorer:
+    """Scorer từ một gói trong registry; kiểm checksum trước khi nạp."""
+    manifest = registry.verify_bundle(path)
+    return _load(Path(path) / registry.MODEL_FILE, Path(path) / registry.CALIBRATION_FILE, manifest["id"])
+
+
+def load_scorer(cfg: dict, model_path: Path | None = None, registry_dir: Path | None = None) -> TfidfScorer | None:
+    """model_path chỉ định thẳng; nếu không thì theo con trỏ registry; không có con trỏ thì mô hình mặc định.
+    Con trỏ hoặc gói hỏng -> None (rule-only), KHÔNG lặng lẽ quay về mô hình mặc định."""
+    reg = Path(registry_dir) if registry_dir else ROOT / load_config("feedback")["registry_dir"]
     try:
-        return TfidfScorer.load(path, calibration, cfg["scorer"]["model_version"],
-                                load_config("data")["preprocess"], tuple(cal["temperature"]["bounds"]),
-                                cal["logit_eps"])
+        if model_path is None:
+            active = registry.active_id(reg)
+            if active:
+                return load_bundle_scorer(cfg, registry.bundle_path(reg, active))
+        cal = load_config("calibration")
+        path = Path(model_path) if model_path else ROOT / load_config("tfidf")["output"]["model_path"]
+        calibration = ROOT / "results" / f"{cal['models']['tfidf']['report_name']}.json"
+        return _load(path, calibration, cfg["scorer"]["model_version"])
     except Exception:  # file thiếu/hỏng/khác phiên bản: không để service chết
         log.exception("Không nạp được mô hình; service chạy rule-only")
         return None
 
 
-def build_service(db_path: Path | None = None, model_path: Path | None = None) -> ModerationService:
+def build_service(db_path: Path | None = None, model_path: Path | None = None,
+                  registry_dir: Path | None = None) -> ModerationService:
     cfg = load_config("service")
     engine = DecisionEngine.from_config()
     store = Store(Path(db_path) if db_path else ROOT / cfg["db"]["path"],
                   busy_timeout_s=cfg["db"]["busy_timeout_s"])
     ruleset_text = (ROOT / "configs" / "rules.yaml").read_text(encoding="utf-8")
-    return ModerationService(engine, load_rules(engine.policy), ruleset_text, load_scorer(cfg, model_path),
+    return ModerationService(engine, load_rules(engine.policy), ruleset_text,
+                             load_scorer(cfg, model_path, registry_dir),
                              store, cfg)

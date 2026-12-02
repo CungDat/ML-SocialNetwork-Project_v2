@@ -1,6 +1,6 @@
 """Lệnh dự án chạy được trên Windows/Colab/Linux (thay cho Makefile).
 
-Dùng: python tasks.py <install|test|smoke|lint|clean|results|serve|retrain> [tùy chọn]
+Dùng: python tasks.py <install|test|smoke|lint|clean|results|serve|retrain|promote> [tùy chọn]
 Luôn đặt PYTHONUTF8=1 để print tiếng Việt không sập trên console Windows.
 """
 from __future__ import annotations
@@ -49,6 +49,12 @@ def cmd_retrain(a: argparse.Namespace) -> int:
     if a.feedback is not None:
         extra += ["--feedback", *a.feedback]
     return run("scripts/retrain.py", *extra)
+
+
+def cmd_promote(a: argparse.Namespace) -> int:
+    extra = [a.bundle_id] if a.bundle_id else []
+    extra += [flag for flag, on in (("--yes", a.yes), ("--rollback", a.rollback), ("--allow-demo", a.allow_demo)) if on]
+    return run("scripts/promote.py", *extra)
 
 
 def cmd_smoke(_: argparse.Namespace) -> int:
@@ -141,6 +147,12 @@ def main() -> int:
     p.add_argument("--demo", action="store_true")
     p.add_argument("--feedback", nargs="*")
     p.set_defaults(fn=cmd_retrain)
+    p = sub.add_parser("promote", help="so sánh và chuyển ứng viên thành bản đang dùng")
+    p.add_argument("bundle_id", nargs="?")
+    p.add_argument("--yes", action="store_true")
+    p.add_argument("--rollback", action="store_true")
+    p.add_argument("--allow-demo", action="store_true")
+    p.set_defaults(fn=cmd_promote)
     sub.add_parser("smoke").set_defaults(fn=cmd_smoke)
     sub.add_parser("lint").set_defaults(fn=cmd_lint)
     sub.add_parser("clean").set_defaults(fn=cmd_clean)

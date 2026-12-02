@@ -15,6 +15,7 @@ python scripts/demo_e2e.py --up       # demo end-to-end bằng docker compose (c
 python scripts/bench_latency.py       # đo độ trễ /moderate -> results/ (mã phải commit trước)
 python scripts/export_labels.py       # xuất nhãn moderator từ service đang chạy (cần MODERATOR_TOKEN)
 python tasks.py retrain               # ViHOS train + nhãn đã xuất -> gói ứng viên (không tự thay mô hình đang dùng)
+python tasks.py promote <id>          # so sánh với bản đang dùng; thêm --yes để promote, --rollback --yes để quay lại
 ```
 Service cần đã chạy `python tasks.py results` (mô hình TF-IDF); thiếu mô hình thì chạy chế độ chỉ dùng rule.
 Endpoint moderator chỉ bật khi đặt biến môi trường `MODERATOR_TOKEN` (ít nhất 16 ký tự). Chỉ mở service trong mạng nội bộ.
