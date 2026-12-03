@@ -1,6 +1,6 @@
 """Lệnh dự án chạy được trên Windows/Colab/Linux (thay cho Makefile).
 
-Dùng: python tasks.py <install|test|smoke|lint|clean|results|serve|retrain|promote|ui> [tùy chọn]
+Dùng: python tasks.py <install|test|smoke|lint|clean|results|serve|retrain|promote|ui|serve-rec> [tùy chọn]
 Luôn đặt PYTHONUTF8=1 để print tiếng Việt không sập trên console Windows.
 """
 from __future__ import annotations
@@ -64,6 +64,11 @@ def cmd_promote(a: argparse.Namespace) -> int:
 def cmd_ui(a: argparse.Namespace) -> int:
     return run("-m", "streamlit", "run", "services/moderation_ui/app.py", "--server.address", "127.0.0.1",
                "--server.port", a.port, "--browser.gatherUsageStats", "false")
+
+
+def cmd_serve_rec(a: argparse.Namespace) -> int:
+    return run("-m", "uvicorn", "services.recommendation.app:create_default_app", "--factory",
+               "--host", a.host, "--port", a.port)
 
 
 def cmd_smoke(_: argparse.Namespace) -> int:
@@ -179,6 +184,10 @@ def main() -> int:
     p = sub.add_parser("ui", help="giao diện duyệt cho moderator (chỉ máy cục bộ)")
     p.add_argument("--port", default="8501")
     p.set_defaults(fn=cmd_ui)
+    p = sub.add_parser("serve-rec", help="chạy recommendation service (dữ liệu MÔ PHỎNG) ở máy cục bộ")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", default="8100")
+    p.set_defaults(fn=cmd_serve_rec)
     sub.add_parser("smoke").set_defaults(fn=cmd_smoke)
     sub.add_parser("lint").set_defaults(fn=cmd_lint)
     sub.add_parser("clean").set_defaults(fn=cmd_clean)

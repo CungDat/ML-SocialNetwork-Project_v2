@@ -2,6 +2,7 @@
 **
 !requirements.txt
 !requirements-service.txt
+!requirements-newsfeed.txt
 !src/**
 !services/**
 !configs/**

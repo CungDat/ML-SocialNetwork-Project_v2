@@ -56,17 +56,71 @@ def load_observable(data_dir: Path) -> tuple[dict, dict]:
     return tables, manifest
 
 
-def build_features(data: dict, cfg: dict) -> pd.DataFrame:
-    f = cfg["features"]
-    n_topics = cfg["sim"]["n_topics"]
-    prior, strength, window = f["prior_ctr"], f["prior_strength"], f["label_window_s"]
+class FeatureState:
+    """Bộ đếm lịch sử và cách tính một dòng feature. Dùng chung cho offline (build_features) và service online.
 
-    posts = data["posts"].set_index("post_id")
-    author_of, topic_of, created_of = (posts[c].to_dict() for c in ("author_id", "topic", "created_at"))
-    friends: dict[int, set] = defaultdict(set)
-    for a, b in data["friendships"][["user_a", "user_b"]].itertuples(index=False):
-        friends[a].add(b)
-        friends[b].add(a)
+    Người gọi chịu trách nhiệm chỉ nạp (add_*) những gì xảy ra TRƯỚC thời điểm sẽ tính feature.
+    """
+
+    def __init__(self, posts: pd.DataFrame, friendships: pd.DataFrame, cfg: dict):
+        f = cfg["features"]
+        self.n_topics = cfg["sim"]["n_topics"]
+        self.prior, self.strength = f["prior_ctr"], f["prior_strength"]
+        indexed = posts.set_index("post_id")
+        self.author_of, self.topic_of, self.created_of = (
+            indexed[c].to_dict() for c in ("author_id", "topic", "created_at"))
+        self.friends: dict[int, set] = defaultdict(set)
+        for a, b in friendships[["user_a", "user_b"]].itertuples(index=False):
+            self.friends[a].add(b)
+            self.friends[b].add(a)
+        # Khóa là người xem, (người xem, chủ đề), (người xem, tác giả), bài, tác giả.
+        self.count: dict[str, defaultdict] = defaultdict(lambda: defaultdict(int))
+        self.clickers: dict[int, set] = defaultdict(set)
+
+    def _add(self, kind: str, user: int, post: int) -> None:
+        author, topic = self.author_of[post], self.topic_of[post]
+        for name, key in (("viewer", user), ("viewer_topic", (user, topic)), ("viewer_author", (user, author)),
+                          ("post", post), ("author", author)):
+            self.count[f"{name}_{kind}"][key] += 1
+
+    def add_impression(self, user: int, post: int) -> None:
+        self._add("impression", user, post)
+
+    def add_event(self, kind: str, user: int, post: int) -> None:
+        self._add(kind, user, post)
+        if kind == "click":
+            self.clickers[post].add(user)
+
+    def _get(self, name: str, key) -> int:
+        table = self.count.get(name)
+        return 0 if table is None else table.get(key, 0)  # đọc không tạo khóa mới
+
+    def _ctr(self, name: str, key) -> float:
+        return (self._get(f"{name}_click", key) + self.prior * self.strength) / (
+            self._get(f"{name}_impression", key) + self.strength)
+
+    def row(self, u: int, p: int, t: int) -> tuple:
+        """Giá trị theo đúng thứ tự FEATURES."""
+        author, topic = self.author_of[p], self.topic_of[p]
+        va, vt = (u, author), (u, topic)
+        mine, theirs = self.friends.get(u, set()), self.friends.get(author, set())
+        get = self._get
+        return (
+            int(author in mine), len(mine & theirs), (t - self.created_of[p]) / 3600,
+            get("viewer_impression", u), get("viewer_click", u), self._ctr("viewer", u),
+            (get("viewer_topic_click", vt) + self.strength / self.n_topics) / (get("viewer_click", u) + self.strength),
+            self._ctr("viewer_topic", vt),
+            get("viewer_author_impression", va), get("viewer_author_click", va),
+            get("viewer_author_like", va), get("viewer_author_comment", va), self._ctr("viewer_author", va),
+            get("post_impression", p), get("post_click", p), get("post_like", p), get("post_comment", p),
+            self._ctr("post", p), len(mine & self.clickers.get(p, set())),
+            get("author_impression", author), self._ctr("author", author),
+        )
+
+
+def build_features(data: dict, cfg: dict) -> pd.DataFrame:
+    window = cfg["features"]["label_window_s"]
+    state = FeatureState(data["posts"], data["friendships"], cfg)
 
     imp = data["impressions"].sort_values(["shown_at", "impression_id"], kind="mergesort")
     ev = data["events"].sort_values(["at", "impression_id", "type"], kind="mergesort")
@@ -74,46 +128,18 @@ def build_features(data: dict, cfg: dict) -> pd.DataFrame:
                       .itertuples(index=False, name=None))
     event_rows = list(ev[["at", "type", "user_id", "post_id"]].itertuples(index=False, name=None))
 
-    # Bộ đếm lịch sử; khóa là người xem, (người xem, chủ đề), (người xem, tác giả), bài, tác giả.
-    count: dict[str, defaultdict] = defaultdict(lambda: defaultdict(int))
-    clickers: dict[int, set] = defaultdict(set)
-
-    def add(kind: str, user: int, post: int) -> None:
-        author, topic = author_of[post], topic_of[post]
-        for name, key in (("viewer", user), ("viewer_topic", (user, topic)), ("viewer_author", (user, author)),
-                          ("post", post), ("author", author)):
-            count[f"{name}_{kind}"][key] += 1
-
-    def ctr(name: str, key) -> float:
-        return (count[f"{name}_click"][key] + prior * strength) / (count[f"{name}_impression"][key] + strength)
-
     rows, i_seen, e_seen, current = [], 0, 0, None
     for impression_id, session_id, u, p, t, position in shown_rows:
         if t != current:  # nạp mọi thứ xảy ra TRƯỚC t
             current = t
             while i_seen < len(shown_rows) and shown_rows[i_seen][4] < t:
-                add("impression", shown_rows[i_seen][2], shown_rows[i_seen][3])
+                state.add_impression(shown_rows[i_seen][2], shown_rows[i_seen][3])
                 i_seen += 1
             while e_seen < len(event_rows) and event_rows[e_seen][0] < t:
                 _, kind, user, post = event_rows[e_seen]
-                add(kind, user, post)
-                if kind == "click":
-                    clickers[post].add(user)
+                state.add_event(kind, user, post)
                 e_seen += 1
-        author, topic = author_of[p], topic_of[p]
-        va, vt = (u, author), (u, topic)
-        rows.append((
-            impression_id, session_id, u, p, t, position,
-            int(author in friends[u]), len(friends[u] & friends[author]), (t - created_of[p]) / 3600,
-            count["viewer_impression"][u], count["viewer_click"][u], ctr("viewer", u),
-            (count["viewer_topic_click"][vt] + strength / n_topics) / (count["viewer_click"][u] + strength),
-            ctr("viewer_topic", vt),
-            count["viewer_author_impression"][va], count["viewer_author_click"][va],
-            count["viewer_author_like"][va], count["viewer_author_comment"][va], ctr("viewer_author", va),
-            count["post_impression"][p], count["post_click"][p], count["post_like"][p], count["post_comment"][p],
-            ctr("post", p), len(friends[u] & clickers[p]),
-            count["author_impression"][author], ctr("author", author),
-        ))
+        rows.append((impression_id, session_id, u, p, t, position, *state.row(u, p, t)))
     columns = ["impression_id", "session_id", "user_id", "post_id", "shown_at", "position", *FEATURES]
     table = pd.DataFrame(rows, columns=columns).sort_values("impression_id", kind="mergesort").reset_index(drop=True)
 

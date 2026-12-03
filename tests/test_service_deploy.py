@@ -78,7 +78,8 @@ def test_build_context_is_an_allowlist():
              if l.strip() and not l.startswith("#")]
     assert lines[0] == "**", "mặc định loại mọi thứ để dữ liệu và bí mật không lọt vào image"
     allowed = {l[1:] for l in lines if l.startswith("!")}
-    assert allowed == {"requirements.txt", "requirements-service.txt", "src/**", "services/**", "configs/**"}
+    assert allowed == {"requirements.txt", "requirements-service.txt", "requirements-newsfeed.txt",
+                       "src/**", "services/**", "configs/**"}
     assert "**/__pycache__" in lines
 
 

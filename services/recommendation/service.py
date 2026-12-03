@@ -1,0 +1,159 @@
+"""Xếp hạng online trên dữ liệu MÔ PHỎNG. Python thuần, không phụ thuộc HTTP.
+
+Lịch sử được nạp đến mốc as_of (mọi thứ có thời gian < as_of) bằng đúng FeatureState mà offline dùng, nên
+feature online trùng feature offline tại cùng thời điểm. Yêu cầu tại thời điểm trước mốc nạp bị từ chối.
+Mô hình thiếu, lỗi hoặc trả điểm không hữu hạn -> xếp theo mới nhất, degraded=true.
+"""
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from collections import OrderedDict, defaultdict
+from typing import Callable
+
+import numpy as np
+import pandas as pd
+
+from src.newsfeed.features import FEATURES, FeatureState
+
+log = logging.getLogger(__name__)
+
+
+class InvalidRequest(ValueError):
+    """API: 422."""
+
+
+class UnknownUser(LookupError):
+    """API: 404."""
+
+
+def validate_recommendation_config(cfg: dict, policy: dict) -> None:
+    actions = set(policy["actions"])
+    excluded, demoted = set(cfg["exclude_actions"]), set(cfg["demote_actions"])
+    if (excluded | demoted) - actions or excluded & demoted:
+        raise ValueError("exclude_actions/demote_actions phải là hành động của policy và không trùng nhau")
+    if not cfg["demote_penalty"] >= 0 or not cfg["cache_ttl_s"] >= 0 or not cfg["cache_max_entries"] >= 1:
+        raise ValueError("demote_penalty, cache_ttl_s phải >= 0 và cache_max_entries >= 1")
+    if not 1 <= cfg["default_limit"] <= cfg["max_limit"] or not cfg["max_candidates"] >= 1:
+        raise ValueError("cần 1 <= default_limit <= max_limit và max_candidates >= 1")
+
+
+class RecommendationService:
+    def __init__(self, data: dict, newsfeed_cfg: dict, cfg: dict, model, as_of: int | None = None,
+                 clock: Callable[[], float] = time.monotonic, actions: tuple | None = None):
+        from src.moderation.policy import load_policy
+
+        policy = load_policy()
+        validate_recommendation_config(cfg, policy)
+        self.cfg, self.model, self.clock = cfg, model, clock
+        self.actions = tuple(policy["actions"])
+        last = int(max(data["impressions"]["shown_at"].max(), data["events"]["at"].max()))
+        self.as_of = last + 1 if as_of is None else int(as_of)
+        self.window_s = int(newsfeed_cfg["sim"]["max_post_age_h"] * 3600)
+        self.users = set(data["users"]["user_id"].tolist()) if "users" in data else None
+        self.state = FeatureState(data["posts"], data["friendships"], newsfeed_cfg)
+        self.seen: dict[int, set] = defaultdict(set)
+        past = data["impressions"][data["impressions"]["shown_at"] < self.as_of]
+        for u, p in past[["user_id", "post_id"]].itertuples(index=False, name=None):
+            self.state.add_impression(u, p)
+            self.seen[u].add(p)
+        events = data["events"][data["events"]["at"] < self.as_of]
+        for kind, u, p in events[["type", "user_id", "post_id"]].itertuples(index=False, name=None):
+            self.state.add_event(kind, u, p)
+        posts = data["posts"].sort_values("created_at", kind="mergesort")
+        self._post_ids = posts["post_id"].to_numpy()
+        self._created = posts["created_at"].to_numpy()
+        self._cache: OrderedDict = OrderedDict()
+        self._lock = threading.Lock()
+        self._last_failed = False
+
+    def health(self) -> dict:
+        degraded = self.model is None or self._last_failed
+        return {"status": "ok", "model": "degraded" if degraded else "ok", "simulated": True, "as_of": self.as_of}
+
+    def features(self, user_id: int, post_ids: list[int], now: int) -> pd.DataFrame:
+        return pd.DataFrame([self.state.row(user_id, p, now) for p in post_ids], columns=list(FEATURES))
+
+    def _generated(self, user_id: int, now: int) -> list[int]:
+        lo = np.searchsorted(self._created, now - self.window_s, side="left")
+        hi = np.searchsorted(self._created, now, side="left")
+        seen = self.seen.get(user_id, set())
+        return [int(p) for p in self._post_ids[lo:hi] if p not in seen and self.state.author_of[p] != user_id]
+
+    def _explicit(self, candidates: list[dict], now: int) -> tuple[list[int], dict]:
+        if not 1 <= len(candidates) <= self.cfg["max_candidates"]:
+            raise InvalidRequest(f"candidates phải có 1..{self.cfg['max_candidates']} bài")
+        ids, flags = [], {}
+        for c in candidates:
+            post, action = c.get("post_id"), c.get("moderation_action")
+            if type(post) is not int or post not in self.state.created_of:
+                raise InvalidRequest("post_id không tồn tại")
+            if self.state.created_of[post] >= now:
+                raise InvalidRequest(f"bài {post} chưa tồn tại tại thời điểm xếp hạng")
+            if action is not None and action not in self.actions:
+                raise InvalidRequest(f"moderation_action phải thuộc {list(self.actions)}")
+            if post in flags:
+                raise InvalidRequest(f"bài {post} bị lặp trong candidates")
+            ids.append(post)
+            flags[post] = action
+        return ids, flags
+
+    def _scores(self, user_id: int, ids: list[int], now: int) -> tuple[np.ndarray, bool]:
+        if self.model is not None:
+            try:
+                scores = np.asarray(self.model.predict(self.features(user_id, ids, now)), dtype=float)
+                if scores.shape == (len(ids),) and np.isfinite(scores).all():
+                    self._last_failed = False
+                    return scores, False
+                log.warning("mô hình trả điểm không hợp lệ")
+            except Exception as e:
+                log.warning("mô hình lỗi: %s", type(e).__name__)
+        self._last_failed = True
+        return np.array([self.state.created_of[p] for p in ids], dtype=float), True
+
+    def rank(self, user_id: int, now: int | None = None, candidates: list[dict] | None = None,
+             limit: int | None = None) -> dict:
+        if type(user_id) is not int or (self.users is not None and user_id not in self.users):
+            raise UnknownUser(user_id)
+        limit = self.cfg["default_limit"] if limit is None else limit
+        if type(limit) is not int or not 1 <= limit <= self.cfg["max_limit"]:
+            raise InvalidRequest(f"limit phải trong 1..{self.cfg['max_limit']}")
+        now = self.as_of if now is None else now
+        if type(now) is not int or not self.as_of <= now < 2**53:
+            raise InvalidRequest(f"now phải >= mốc nạp lịch sử {self.as_of}")
+        key = (user_id, now, limit, None if candidates is None else
+               tuple((c.get("post_id"), c.get("moderation_action")) for c in candidates))
+        with self._lock:
+            hit = self._cache.get(key)
+            if hit and self.clock() - hit[0] <= self.cfg["cache_ttl_s"]:
+                return {**hit[1], "cached": True}
+        if candidates is None:
+            ids, flags = self._generated(user_id, now), {}
+        else:
+            ids, flags = self._explicit(candidates, now)
+        kept = [p for p in ids if flags.get(p) not in self.cfg["exclude_actions"]]
+        items, degraded = [], self.model is None
+        if kept:
+            scores, degraded = self._scores(user_id, kept, now)
+            for post, score in zip(kept, scores):
+                demoted = flags.get(post) in self.cfg["demote_actions"]
+                value = float(score)
+                if demoted and not degraded:
+                    value -= self.cfg["demote_penalty"]
+                # Khi fallback điểm là thời gian tạo (đơn vị khác), nên bài bị hạ xếp sau mọi bài thường
+                items.append(((demoted and degraded), -value, post, value, demoted))
+            items.sort()
+        result = {
+            "user_id": user_id, "degraded": degraded, "cached": False, "as_of": self.as_of, "simulated": True,
+            "n_removed_by_moderation": len(ids) - len(kept),
+            "items": [{"post_id": int(post), "score": value, "demoted": demoted}
+                      for _, _, post, value, demoted in items[:limit]],
+        }
+        if not degraded:
+            with self._lock:
+                self._cache[key] = (self.clock(), result)
+                self._cache.move_to_end(key)
+                while len(self._cache) > self.cfg["cache_max_entries"]:
+                    self._cache.popitem(last=False)
+        return result

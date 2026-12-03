@@ -21,5 +21,22 @@ services:
       retries: 20
       start_period: 5s
     restart: unless-stopped
+  # Newsfeed trên dữ liệu MÔ PHỎNG: chỉ chạy khi gọi  docker compose --profile newsfeed up
+  recommendation:
+    profiles: ["newsfeed"]
+    build:
+      context: .
+      dockerfile: services/recommendation/Dockerfile
+    ports:
+      - "127.0.0.1:8100:8100"       # chỉ máy cục bộ: không xác thực
+    volumes:
+      - ./data/_synthetic_do_not_report/newsfeed:/app/data/_synthetic_do_not_report/newsfeed:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 15s
+    restart: unless-stopped
 volumes:
   moderation-db:

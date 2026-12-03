@@ -1,0 +1,15 @@
+# Recommendation Service (slice 5.4), phục vụ trên dữ liệu newsfeed MÔ PHỎNG (configs/newsfeed.yaml: output_dir).
+default_limit: 10
+max_limit: 100
+max_candidates: 2000
+cache_ttl_s: 30
+cache_max_entries: 1000
+# Hành động kiểm duyệt đi kèm từng bài ứng viên
+exclude_actions: [REMOVE, REVIEW]    # không đưa vào feed
+demote_actions: [DEMOTE]             # trừ điểm
+demote_penalty: 1.0                  # trừ vào điểm LambdaMART. BẢN NHÁP, người dùng duyệt; không đo được tác động
+# Đo độ trễ (scripts/bench_rank.py)
+bench:
+  warmup: 50
+  n_users: 1000
+  timeout_s: 60
