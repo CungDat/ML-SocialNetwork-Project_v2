@@ -1,6 +1,6 @@
 """Lệnh dự án chạy được trên Windows/Colab/Linux (thay cho Makefile).
 
-Dùng: python tasks.py <install|test|smoke|lint|clean|results|serve|retrain|promote|ui|serve-rec> [tùy chọn]
+Dùng: python tasks.py <install|test|smoke|lint|clean|results|serve|retrain|promote|ui|serve-rec|report> [tùy chọn]
 Luôn đặt PYTHONUTF8=1 để print tiếng Việt không sập trên console Windows.
 """
 from __future__ import annotations
@@ -32,6 +32,8 @@ def cmd_install(a: argparse.Namespace) -> int:
         files.append("requirements-ui.txt")
     if a.newsfeed:
         files.append("requirements-newsfeed.txt")
+    if a.report:
+        files.append("requirements-report.txt")
     code = 0
     for f in files:
         code = code or run("-m", "pip", "install", "-r", f)
@@ -69,6 +71,10 @@ def cmd_ui(a: argparse.Namespace) -> int:
 def cmd_serve_rec(a: argparse.Namespace) -> int:
     return run("-m", "uvicorn", "services.recommendation.app:create_default_app", "--factory",
                "--host", a.host, "--port", a.port)
+
+
+def cmd_report(_: argparse.Namespace) -> int:
+    return run("scripts/build_report.py")
 
 
 def cmd_smoke(_: argparse.Namespace) -> int:
@@ -162,6 +168,7 @@ def main() -> int:
     p.add_argument("--service", action="store_true", help="thêm requirements-service.txt")
     p.add_argument("--ui", action="store_true", help="thêm requirements-ui.txt (giao diện duyệt)")
     p.add_argument("--newsfeed", action="store_true", help="thêm requirements-newsfeed.txt (LightGBM)")
+    p.add_argument("--report", action="store_true", help="thêm requirements-report.txt (matplotlib)")
     p.set_defaults(fn=cmd_install)
     p = sub.add_parser("serve", help="chạy moderation service ở máy cục bộ")
     p.add_argument("--host", default="127.0.0.1")
@@ -188,6 +195,7 @@ def main() -> int:
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", default="8100")
     p.set_defaults(fn=cmd_serve_rec)
+    sub.add_parser("report", help="bảng và biểu đồ báo cáo từ results/").set_defaults(fn=cmd_report)
     sub.add_parser("smoke").set_defaults(fn=cmd_smoke)
     sub.add_parser("lint").set_defaults(fn=cmd_lint)
     sub.add_parser("clean").set_defaults(fn=cmd_clean)

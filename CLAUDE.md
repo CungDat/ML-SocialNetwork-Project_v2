@@ -6,7 +6,7 @@ Kế hoạch tổng: `docs/PLAN_6_TUAN.md` (bản sao của project Claude `clau
 
 ## Quy tắc bất di bất dịch
 1. **Số liệu chỉ đến từ script** ghi vào `results/*.json` qua `src.moderation.evaluate.write_report`. Không tự gõ số vào báo cáo/README.
-2. **Cấm dữ liệu tổng hợp trong kết quả báo cáo.** Dữ liệu tổng hợp chỉ ở `data/_synthetic_do_not_report/` hoặc `data/sample/` (smoke test). `write_report` tự chuyển kết quả `synthetic=True` sang `results/smoke/`. **Ngoại lệ duy nhất (người dùng chốt 2026-12-02, phương án A):** đánh giá newsfeed trên dữ liệu mô phỏng được vào báo cáo qua thư mục riêng `results/simulated/`, mọi file và bảng gắn nhãn "MÔ PHỎNG", không trộn vào bảng nào của dữ liệu thật. Moderation không có ngoại lệ. Cơ chế ghi thư mục này làm ở slice 5.1; trước đó mọi kết quả tổng hợp vẫn vào `results/smoke/`.
+2. **Cấm dữ liệu tổng hợp trong kết quả báo cáo.** Dữ liệu tổng hợp chỉ ở `data/_synthetic_do_not_report/` hoặc `data/sample/` (smoke test). `write_report` tự chuyển kết quả `synthetic=True` sang `results/smoke/`. **Ngoại lệ duy nhất (người dùng chốt 2026-12-02, phương án A):** đánh giá newsfeed trên dữ liệu mô phỏng được vào báo cáo qua thư mục riêng `results/simulated/`, mọi file và bảng gắn nhãn "MÔ PHỎNG", không trộn vào bảng nào của dữ liệu thật. Moderation không có ngoại lệ. Chỉ vào thư mục đó khi `write_report` nhận `simulated_report=True`, dataset thuộc `simulation_datasets` và mã đã commit; mọi kết quả tổng hợp khác vẫn vào `results/smoke/`.
 3. **Không rò rỉ**: mọi split phải qua `src.data.split.make_splits`, và `assert_no_leakage` phải xanh (có trong `python tasks.py test`).
 4. **Seed cố định** (`configs/base.yaml: seed`), mọi hàm ngẫu nhiên nhận seed.
 5. **Không hard-code đường dẫn/ngưỡng**: dùng `configs/*.yaml` qua `src.common.config.load_config`.
@@ -37,8 +37,8 @@ Kế hoạch tổng: `docs/PLAN_6_TUAN.md` (bản sao của project Claude `clau
 ```
 configs/   base.yaml, policy.yaml (nhãn + thang hành động), thresholds.yaml, data.yaml, rules.yaml (từ điển rule: người dùng duyệt, không tự điền), calibration.yaml, adversarial.yaml, gold.yaml, tfidf.yaml, phobert.yaml, compare.yaml (thresholds.yaml có `status`: đổi sang chosen_on_gold chỉ sau khi người dùng chọn ngưỡng trên gold)
 data/      raw/ processed/ (git-ignore), sample/ (smoke), _synthetic_do_not_report/
-src/       common/ data/ moderation/   (newsfeed/ sẽ thêm ở Sprint 5)
-services/  FastAPI (Sprint 3+)
+src/       common/ data/ moderation/ newsfeed/
+services/  moderation/ moderation_ui/ recommendation/
 tests/     pytest
 docs/      specs/, community_standards.md, data_cards/, model_cards/
 scripts/   sinh số liệu, công cụ gold, gói Colab
@@ -52,6 +52,7 @@ results/   *.json do script ghi; smoke/ cho kết quả không dùng báo cáo
 - `python scripts/demo_e2e.py --up` (demo trong Docker); `python scripts/bench_latency.py [--url ... --label docker]` (đo độ trễ, không nằm trong `tasks.py results` vì số đo đổi theo lần chạy).
 - `python scripts/export_labels.py` rồi `python tasks.py retrain`: vòng phản hồi; phản hồi chỉ vào train, ứng viên không tự thành bản đang dùng.
 - `python tasks.py promote <id> [--yes]` / `promote --rollback --yes`: đổi mô hình đang dùng là **việc của người dùng**; không tự chạy với `--yes` trên registry thật.
+- `python tasks.py report`: bảng và biểu đồ báo cáo từ `results/`. Quy trình gold: `docs/gold_workflow.md`.
 - `python tasks.py results [--voz]`: tái tạo mọi `results/` chạy được trên máy; chỉ chạy khi mã đã commit, rồi commit `results/` riêng.
 - `python scripts/make_colab_bundle.py`: gói mã cho `notebooks/colab_train_phobert.ipynb` khi chưa có remote.
 

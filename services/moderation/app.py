@@ -144,6 +144,18 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
     def appeal(body: AppealIn, case_id: int = Path(ge=1, le=MAX_ID)) -> dict:
         return service.appeal(case_id, body.reason)
 
+    @app.post("/cases/{case_id}/report", status_code=201)
+    def report_content(body: AppealIn, case_id: int = Path(ge=1, le=MAX_ID)) -> dict:
+        return service.report_content(case_id, body.reason)
+
+    @app.get("/export/sample", dependencies=[Depends(moderator)])
+    def sample(n: int = Query(ge=1, le=10000), seed: int = Query(default=0, ge=0, le=MAX_ID)) -> dict:
+        return service.sample_content(n, seed)
+
+    @app.get("/export/ops", dependencies=[Depends(moderator)])
+    def ops() -> dict:
+        return service.ops_summary()
+
     @app.get("/appeals", dependencies=[Depends(moderator)])
     def appeals() -> dict:
         return {"items": service.open_appeals()}

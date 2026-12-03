@@ -12,9 +12,9 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Callable
 
-TABLES = ("moderation_cases", "decisions", "reviews", "model_versions", "rulesets", "jobs", "strikes", "appeals")
+TABLES = ("moderation_cases", "decisions", "reviews", "model_versions", "rulesets", "jobs", "strikes", "appeals", "user_reports")
 
-SCHEMA_VERSION = 3  # tăng khi đổi cột/ràng buộc; DB khác phiên bản bị từ chối, không tự sửa
+SCHEMA_VERSION = 4  # tăng khi đổi cột/ràng buộc; DB khác phiên bản bị từ chối, không tự sửa
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS moderation_cases (
@@ -92,6 +92,12 @@ CREATE TABLE IF NOT EXISTS appeals (
     resolver_id TEXT,
     resolution TEXT,
     resolved_at REAL
+);
+CREATE TABLE IF NOT EXISTS user_reports (
+    id INTEGER PRIMARY KEY,
+    case_id INTEGER NOT NULL REFERENCES moderation_cases(id),
+    reason TEXT NOT NULL,
+    created_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_strikes_author ON strikes(author_id);
 CREATE TRIGGER IF NOT EXISTS strikes_no_delete BEFORE DELETE ON strikes
@@ -393,6 +399,37 @@ class Store:
         with self._transaction(write=False) as con:
             return [{**dict(r), "machine_degraded": bool(r["machine_degraded"])}
                     for r in con.execute(sql, (after, limit))]
+
+    # --- báo cáo của người dùng, mẫu prevalence, proactive ------------------------
+    def add_report(self, case_id: int, reason: str) -> dict | None:
+        """Ghi báo cáo; case đang closed được đưa vào hàng đợi."""
+        with self._transaction(write=True) as con:
+            row = con.execute("SELECT status FROM moderation_cases WHERE id=?", (case_id,)).fetchone()
+            if row is None:
+                return None
+            con.execute("INSERT INTO user_reports (case_id, reason, created_at) VALUES (?, ?, ?)",
+                        (case_id, reason, self.clock()))
+            status = "open" if row["status"] == "closed" else row["status"]
+            con.execute("UPDATE moderation_cases SET status=? WHERE id=?", (status, case_id))
+            return {"case_id": case_id, "status": status}
+
+    def all_case_ids(self) -> list[int]:
+        with self._transaction(write=False) as con:
+            return [r[0] for r in con.execute("SELECT id FROM moderation_cases ORDER BY id")]
+
+    def case_texts(self, ids: list[int]) -> list[dict]:
+        with self._transaction(write=False) as con:
+            return [dict(con.execute("SELECT id AS case_id, text FROM moderation_cases WHERE id=?", (i,)).fetchone())
+                    for i in ids]
+
+    def proactive_counts(self) -> tuple[int, int, int]:
+        """(case moderator đã hạn chế, trong đó máy hạn chế ngay từ quyết định đầu, tổng báo cáo)."""
+        with self._transaction(write=False) as con:
+            restricted, found = con.execute(
+                "SELECT COUNT(*), COALESCE(SUM(d.action != 'ALLOW'), 0) FROM reviews r "
+                "JOIN decisions d ON d.id = (SELECT MIN(id) FROM decisions WHERE case_id = r.case_id) "
+                "WHERE r.action != 'ALLOW'").fetchone()
+            return restricted, found, con.execute("SELECT COUNT(*) FROM user_reports").fetchone()[0]
 
     def metric_counts(self) -> dict:
         """Chỉ số đếm, đọc trong một giao dịch để nhất quán với nhau."""

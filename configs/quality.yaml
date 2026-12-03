@@ -1,0 +1,15 @@
+# Cổng chất lượng và đường ngưỡng (tuần 6).
+gate:
+  split: gold_test              # đọc results/<model>_<split>.json
+  model: tfidf
+  # Mức tối thiểu do NGƯỜI quyết sau khi có số gold; null = chưa đặt (cổng báo BỎ QUA)
+  min_macro_f1: null
+  min_recall_toxic: null
+  max_fpr: null
+curve:                          # scripts/threshold_report.py, chỉ trên gold_dev
+  thresholds: [0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95]
+  prevalences: [0.01, 0.05, 0.10]
+prevalence:
+  sample_size: 300
+  confidence: 0.95
+  dir: data/processed/prevalence   # git-ignore: chứa văn bản người dùng

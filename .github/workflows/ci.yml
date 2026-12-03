@@ -1,0 +1,31 @@
+# CI: lint, test, cổng chất lượng, build image. Không cần dữ liệu hay bí mật: test cần ViHOS/mô hình tự bỏ qua.
+# Chưa chạy trên GitHub (repo chưa có remote) cho đến khi được đẩy lên.
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cài thư viện
+        run: python tasks.py install --service --ui --newsfeed --report
+      - name: Lint
+        run: python tasks.py lint
+      - name: Test
+        run: python tasks.py test
+      - name: Cổng chất lượng trên test vàng
+        run: python scripts/quality_gate.py
+  image:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image kiểm duyệt
+        run: docker compose build moderation

@@ -10,9 +10,11 @@ import json
 import logging
 import math
 import numbers
+import random
 import threading
 
 from src.moderation.decision import DecisionEngine
+from src.moderation.ops import proactive_summary
 from src.moderation.rules import RuleSet, top_label
 from services.moderation import metrics
 from services.moderation.breaker import CircuitBreaker
@@ -260,6 +262,23 @@ class ModerationService:
         if appeal is None:
             raise CaseNotFound(appeal_id)
         return appeal
+
+    # --- báo cáo người dùng, prevalence, proactive ---------------------------------
+    def report_content(self, case_id: int, reason: str) -> dict:
+        self._text_field("reason", reason, self.cfg["review"]["max_reason_chars"])
+        result = self.store.add_report(case_id, reason)
+        if result is None:
+            raise CaseNotFound(case_id)
+        return result
+
+    def sample_content(self, n: int, seed: int) -> dict:
+        """Mẫu ngẫu nhiên đều trên MỌI case (không chỉ hàng đợi), để người gán nhãn ước lượng prevalence."""
+        ids = self.store.all_case_ids()
+        picked = sorted(random.Random(seed).sample(ids, min(n, len(ids))))
+        return {"population": len(ids), "items": self.store.case_texts(picked)}
+
+    def ops_summary(self) -> dict:
+        return proactive_summary(*self.store.proactive_counts())
 
     def export_labels(self, after: int, limit: int) -> dict:
         """Trang review để dựng tập phản hồi. Không kèm lý do tự do của moderator."""
