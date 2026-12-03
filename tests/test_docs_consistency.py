@@ -19,8 +19,9 @@ def rel(p):
 
 @pytest.mark.parametrize("doc", DOCS, ids=rel)
 def test_referenced_paths_exist(doc):
+    # results/smoke/ bị git-ignore nên không có trong bản clone sạch (CI)
     missing = sorted({m for m in PATH_RE.findall(doc.read_text(encoding="utf-8"))
-                      if m not in PLANNED and not (ROOT / m).exists()})
+                      if m not in PLANNED and not m.startswith("results/smoke/") and not (ROOT / m).exists()})
     assert not missing, missing
 
 
