@@ -109,7 +109,7 @@ class ModerationService:
         self.breaker = CircuitBreaker(**cfg["breaker"])
 
     # --- đầu vào ---------------------------------------------------------------
-    def _validate(self, content_id, text, content_version, is_new_account) -> str:
+    def _validate(self, content_id, text, content_version, is_new_account, author_id) -> str:
         lim = self.cfg["limits"]
         if not isinstance(content_id, str) or not 0 < len(content_id) <= lim["max_content_id_chars"]:
             raise InvalidContent(f"content_id phải là chuỗi 1..{lim['max_content_id_chars']} ký tự")
@@ -120,7 +120,15 @@ class ModerationService:
             raise InvalidContent("content_version phải là số nguyên >= 1")
         if not isinstance(is_new_account, bool):
             raise InvalidContent("is_new_account phải là bool")
+        if author_id is not None:
+            self._text_field("author_id", author_id, lim["max_author_id_chars"])
         return hashlib.sha256(_utf8("text", text)).hexdigest()
+
+    @staticmethod
+    def _text_field(name: str, value: object, limit: int) -> None:
+        if not isinstance(value, str) or not value.strip() or len(value) > limit:
+            raise InvalidContent(f"{name} phải là chuỗi không rỗng, tối đa {limit} ký tự")
+        _utf8(name, value)
 
     # --- chấm điểm -------------------------------------------------------------
     def _score(self, text: str) -> tuple[float | None, str | None]:
@@ -202,13 +210,14 @@ class ModerationService:
     @staticmethod
     def _result(case: dict, replayed: bool) -> dict:
         d, rv = case["decisions"][-1], case["review"]
+        overturned = bool(case["appeal"]) and case["appeal"]["status"] == "overturned"
         return {
             "case_id": case["id"], "action": d["action"], "label": d["label"], "zone": d["zone"],
             "p_toxic": d["p_toxic"], "degraded": d["degraded"], "queued": case["status"] == "open",
             "replayed": replayed, "trace": d["trace"],
             # action là quyết định máy; final_action là điều backend phải áp dụng (moderator thắng)
             "review": {"action": rv["action"], "label": rv["label"]} if rv else None,
-            "final_action": rv["action"] if rv else d["action"],
+            "final_action": "ALLOW" if overturned else (rv["action"] if rv else d["action"]),
         }
 
     # --- hàng đợi + review -------------------------------------------------------
@@ -220,6 +229,37 @@ class ModerationService:
                 "model_version": None if self.scorer is None else self.scorer.model_version,
                 "jobs": self.store.job_counts(),
                 "thresholds_status": self.engine.thresholds["status"], "n_rules": len(self.ruleset.rules)}
+
+    # --- strike + kháng nghị -----------------------------------------------------
+    def author_standing(self, author_id: str) -> dict:
+        self._text_field("author_id", author_id, self.cfg["limits"]["max_author_id_chars"])
+        n, s = self.store.active_strikes(author_id), self.engine.policy["strikes"]
+        status = "none"
+        for name, key in (("warning", "warn_at"), ("restrict_posting", "restrict_posting_at"),
+                          ("temp_ban", "temp_ban_at")):
+            if n >= s[key]:
+                status = name
+        return {"author_id": author_id, "active_strikes": n, "status": status}
+
+    def appeal(self, case_id: int, reason: str) -> dict:
+        self._text_field("reason", reason, self.cfg["review"]["max_reason_chars"])
+        appeal = self.store.add_appeal(case_id, reason)
+        if appeal is None:
+            raise CaseNotFound(case_id)
+        return appeal
+
+    def open_appeals(self) -> list[dict]:
+        return self.store.open_appeals()
+
+    def resolve_appeal(self, appeal_id: int, outcome: str, moderator_id: str, reason: str) -> dict:
+        if outcome not in ("upheld", "overturned"):
+            raise InvalidContent("outcome phải là upheld hoặc overturned")
+        self._text_field("moderator_id", moderator_id, self.cfg["review"]["max_moderator_id_chars"])
+        self._text_field("reason", reason, self.cfg["review"]["max_reason_chars"])
+        appeal = self.store.resolve_appeal(appeal_id, outcome, moderator_id, reason)
+        if appeal is None:
+            raise CaseNotFound(appeal_id)
+        return appeal
 
     def export_labels(self, after: int, limit: int) -> dict:
         """Trang review để dựng tập phản hồi. Không kèm lý do tự do của moderator."""
@@ -263,12 +303,11 @@ class ModerationService:
             raise InvalidContent(f"label phải thuộc {self.engine.policy['labels']}")
         if label == self.engine.neutral and action != "ALLOW":
             raise InvalidContent(f"nội dung {label} chỉ được ALLOW")
-        for name, value, limit in (("reason", reason, r["max_reason_chars"]),
-                                   ("moderator_id", moderator_id, r["max_moderator_id_chars"])):
-            if not isinstance(value, str) or not value.strip() or len(value) > limit:
-                raise InvalidContent(f"{name} phải là chuỗi không rỗng, tối đa {limit} ký tự")
-            _utf8(name, value)
-        case = self.store.add_review(case_id, moderator_id, action, label, reason)
+        self._text_field("reason", reason, r["max_reason_chars"])
+        self._text_field("moderator_id", moderator_id, r["max_moderator_id_chars"])
+        # Strike chỉ đến từ quyết định gỡ của con người, không từ máy
+        ttl = self.engine.policy["strikes"]["expire_days"] * 86400 if action == "REMOVE" else None
+        case = self.store.add_review(case_id, moderator_id, action, label, reason, strike_ttl_s=ttl)
         if case is None:
             raise CaseNotFound(case_id)
         return case
@@ -293,14 +332,14 @@ class ModerationService:
                                         self._wants_rescore(decision))
 
     def moderate(self, content_id: str, text: str, content_version: int = 1,
-                 is_new_account: bool = False) -> dict:
-        sha = self._validate(content_id, text, content_version, is_new_account)
+                 is_new_account: bool = False, author_id: str | None = None) -> dict:
+        sha = self._validate(content_id, text, content_version, is_new_account, author_id)
         case = self.store.find_case(content_id, content_version)
         if case is None:
             decision = self.evaluate(text, is_new_account)
             case, created = self.store.insert_case(
                 content_id, content_version, text, sha, is_new_account, self.status_for(decision), decision,
-                rescore=self._wants_rescore(decision))
+                rescore=self._wants_rescore(decision), author_id=author_id)
             if created:
                 return self._result(case, replayed=False)
         self._same_text(case, sha)
@@ -310,11 +349,11 @@ class ModerationService:
         return self._result(case, replayed=True)
 
     def enqueue(self, content_id: str, text: str, content_version: int = 1,
-                is_new_account: bool = False) -> dict:
+                is_new_account: bool = False, author_id: str | None = None) -> dict:
         """Nhận bất đồng bộ: lưu case + job rồi trả ngay. Gửi lại cùng khóa để xem trạng thái."""
-        sha = self._validate(content_id, text, content_version, is_new_account)
-        case, created = self.store.insert_case(content_id, content_version, text, sha, is_new_account)
+        sha = self._validate(content_id, text, content_version, is_new_account, author_id)
+        case, created = self.store.insert_case(content_id, content_version, text, sha, is_new_account,
+                                               author_id=author_id)
         self._same_text(case, sha)
-        final = case["review"] or (case["decisions"][-1] if case["decisions"] else None)
-        return {"case_id": case["id"], "status": case["status"], "replayed": not created,
-                "final_action": final["action"] if final else None}
+        final = self._result(case, replayed=True)["final_action"] if case["decisions"] else None
+        return {"case_id": case["id"], "status": case["status"], "replayed": not created, "final_action": final}

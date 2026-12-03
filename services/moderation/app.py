@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt, StrictStr
 from src.common.config import load_config
 from services.moderation.factory import build_service
 from services.moderation.service import CaseNotFound, IdempotencyConflict, InvalidContent, ModerationService
-from services.moderation.store import CaseNotOpen, StoreError
+from services.moderation.store import AppealNotAllowed, CaseNotOpen, StoreError
 from services.moderation.worker import Worker
 
 log = logging.getLogger(__name__)
@@ -33,6 +33,19 @@ class ModerateIn(BaseModel):
     text: StrictStr
     content_version: StrictInt = 1
     is_new_account: StrictBool = False
+    author_id: StrictStr | None = None
+
+
+class AppealIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: StrictStr
+
+
+class ResolveIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    outcome: StrictStr
+    moderator_id: StrictStr
+    reason: StrictStr
 
 
 class ReviewIn(BaseModel):
@@ -96,6 +109,7 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
     app.add_exception_handler(InvalidContent, handler(422))
     app.add_exception_handler(IdempotencyConflict, handler(409))
     app.add_exception_handler(CaseNotOpen, handler(409))
+    app.add_exception_handler(AppealNotAllowed, handler(409))
     app.add_exception_handler(CaseNotFound, handler(404, "không có case"))
 
     @app.exception_handler(StoreError)
@@ -105,11 +119,13 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
 
     @app.post("/moderate")
     def moderate(body: ModerateIn) -> dict:
-        return service.moderate(body.content_id, body.text, body.content_version, body.is_new_account)
+        return service.moderate(body.content_id, body.text, body.content_version, body.is_new_account,
+                                body.author_id)
 
     @app.post("/events", status_code=202)
     def events(body: ModerateIn) -> dict:
-        return service.enqueue(body.content_id, body.text, body.content_version, body.is_new_account)
+        return service.enqueue(body.content_id, body.text, body.content_version, body.is_new_account,
+                               body.author_id)
 
     @app.get("/metrics", response_class=PlainTextResponse)
     def metrics() -> str:
@@ -123,6 +139,22 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
     def queue(limit: int | None = Query(default=None, ge=1, le=service.cfg["queue"]["max_limit"]),
               offset: int = Query(default=0, ge=0, le=MAX_ID)) -> dict:
         return service.queue(limit, offset)
+
+    @app.post("/cases/{case_id}/appeal", status_code=201)
+    def appeal(body: AppealIn, case_id: int = Path(ge=1, le=MAX_ID)) -> dict:
+        return service.appeal(case_id, body.reason)
+
+    @app.get("/appeals", dependencies=[Depends(moderator)])
+    def appeals() -> dict:
+        return {"items": service.open_appeals()}
+
+    @app.post("/appeals/{appeal_id}/resolve", dependencies=[Depends(moderator)])
+    def resolve(body: ResolveIn, appeal_id: int = Path(ge=1, le=MAX_ID)) -> dict:
+        return service.resolve_appeal(appeal_id, body.outcome, body.moderator_id, body.reason)
+
+    @app.get("/authors/{author_id}/strikes", dependencies=[Depends(moderator)])
+    def strikes(author_id: str) -> dict:
+        return service.author_standing(author_id)
 
     @app.post("/jobs/requeue", dependencies=[Depends(moderator)])
     def requeue() -> dict:

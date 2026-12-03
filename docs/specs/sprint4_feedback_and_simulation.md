@@ -109,6 +109,8 @@ Test viết trước code:
 
 **4.6 xong (2026-12-02):** `services/moderation_ui/{client.py, app.py}`, `python tasks.py ui`, `POST /jobs/requeue`, test `tests/test_moderation_ui.py` (gồm AppTest của Streamlit). Đã thử tay trên trình duyệt với câu giả: duyệt được case; văn bản chứa markdown, link và ảnh hiện nguyên dạng chữ, không phát sinh yêu cầu tải. Giới hạn: một token chung, tên moderator tự khai; ai mở được trang ở máy này đều duyệt được nếu token đặt trong biến môi trường; chưa đóng gói Docker.
 
+**4.7 xong (2026-12-03), bản tối thiểu:** `author_id` tùy chọn ở `/moderate` và `/events`; strike chỉ sinh khi **moderator** chọn `REMOVE` (máy không tự tạo), hết hạn theo `strikes` trong `configs/policy.yaml`; `GET /authors/{id}/strikes`; `POST /cases/{id}/appeal` (đi qua backend như `/moderate`, mỗi case một lần), `GET /appeals`, `POST /appeals/{id}/resolve`. Kháng nghị được chấp nhận thì strike mất hiệu lực, `final_action` thành `ALLOW` và nhãn đó không vào tập phản hồi. Không ép người xử lý kháng nghị khác người duyệt đầu. Schema DB lên phiên bản 3 (DB cũ bị từ chối). Test `tests/test_strikes.py`.
+
 File sẽ tạo:
 ```
 src/moderation/{feedback.py, registry.py}   src/newsfeed/{simulate.py, features.py}

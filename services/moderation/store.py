@@ -12,9 +12,9 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Callable
 
-TABLES = ("moderation_cases", "decisions", "reviews", "model_versions", "rulesets", "jobs")
+TABLES = ("moderation_cases", "decisions", "reviews", "model_versions", "rulesets", "jobs", "strikes", "appeals")
 
-SCHEMA_VERSION = 2  # tăng khi đổi cột/ràng buộc; DB khác phiên bản bị từ chối, không tự sửa
+SCHEMA_VERSION = 3  # tăng khi đổi cột/ràng buộc; DB khác phiên bản bị từ chối, không tự sửa
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS moderation_cases (
@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS moderation_cases (
     text TEXT NOT NULL,
     text_sha256 TEXT NOT NULL,
     is_new_account INTEGER NOT NULL,
+    author_id TEXT,
     status TEXT NOT NULL CHECK (status IN ('pending', 'closed', 'open', 'resolved')),
     created_at REAL NOT NULL,
     UNIQUE (content_id, content_version)
@@ -74,6 +75,29 @@ CREATE TABLE IF NOT EXISTS jobs (
     lease_token TEXT,
     last_error TEXT
 );
+CREATE TABLE IF NOT EXISTS strikes (
+    id INTEGER PRIMARY KEY,
+    author_id TEXT NOT NULL,
+    case_id INTEGER NOT NULL UNIQUE REFERENCES moderation_cases(id),
+    created_at REAL NOT NULL,
+    expires_at REAL NOT NULL,
+    voided_at REAL
+);
+CREATE TABLE IF NOT EXISTS appeals (
+    id INTEGER PRIMARY KEY,
+    case_id INTEGER NOT NULL UNIQUE REFERENCES moderation_cases(id),
+    reason TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('open', 'upheld', 'overturned')),
+    created_at REAL NOT NULL,
+    resolver_id TEXT,
+    resolution TEXT,
+    resolved_at REAL
+);
+CREATE INDEX IF NOT EXISTS ix_strikes_author ON strikes(author_id);
+CREATE TRIGGER IF NOT EXISTS strikes_no_delete BEFORE DELETE ON strikes
+    BEGIN SELECT RAISE(ABORT, 'strikes không được xóa'); END;
+CREATE TRIGGER IF NOT EXISTS appeals_no_delete BEFORE DELETE ON appeals
+    BEGIN SELECT RAISE(ABORT, 'appeals không được xóa'); END;
 CREATE INDEX IF NOT EXISTS ix_decisions_case ON decisions(case_id);
 CREATE TRIGGER IF NOT EXISTS decisions_no_update BEFORE UPDATE ON decisions
     BEGIN SELECT RAISE(ABORT, 'decisions chỉ được thêm'); END;
@@ -88,6 +112,10 @@ CREATE TRIGGER IF NOT EXISTS reviews_no_delete BEFORE DELETE ON reviews
 
 class StoreError(RuntimeError):
     """Không đọc/ghi được DB. Service không được trả quyết định chưa lưu."""
+
+
+class AppealNotAllowed(RuntimeError):
+    """Không được kháng nghị hoặc kháng nghị đã đóng (API: 409)."""
 
 
 class CaseNotOpen(RuntimeError):
@@ -158,6 +186,8 @@ class Store:
             case["decisions"].append(d)
         review = con.execute("SELECT * FROM reviews WHERE case_id=?", (case["id"],)).fetchone()
         case["review"] = dict(review) if review else None
+        appeal = con.execute("SELECT * FROM appeals WHERE case_id=?", (case["id"],)).fetchone()
+        case["appeal"] = dict(appeal) if appeal else None
         return case
 
     def find_case(self, content_id: str, content_version: int) -> dict | None:
@@ -184,7 +214,7 @@ class Store:
 
     def insert_case(self, content_id: str, content_version: int, text: str, text_sha256: str,
                     is_new_account: bool, status: str = "pending", decision: dict | None = None,
-                    rescore: bool = False) -> tuple[dict, bool]:
+                    rescore: bool = False, author_id: str | None = None) -> tuple[dict, bool]:
         """Tạo case trong một giao dịch: kèm quyết định (+ job chấm lại), hoặc chờ worker (+ job moderate).
         Khóa đã có -> trả case cũ, False."""
         key = ("content_id=? AND content_version=?", (content_id, content_version))
@@ -194,8 +224,8 @@ class Store:
                 return existing, False
             case_id = con.execute(
                 "INSERT INTO moderation_cases (content_id, content_version, text, text_sha256, is_new_account, "
-                "status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (content_id, content_version, text, text_sha256, int(is_new_account), status,
+                "author_id, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (content_id, content_version, text, text_sha256, int(is_new_account), author_id, status,
                  self.clock())).lastrowid
             if decision is None:
                 self._add_job(con, case_id, "moderate")
@@ -225,10 +255,11 @@ class Store:
         with self._transaction(write=False) as con:
             return [{**dict(r), "degraded": bool(r["degraded"])} for r in con.execute(sql)]
 
-    def add_review(self, case_id: int, moderator_id: str, action: str, label: str, reason: str) -> dict | None:
+    def add_review(self, case_id: int, moderator_id: str, action: str, label: str, reason: str,
+                   strike_ttl_s: float | None = None) -> dict | None:
         """Ghi review và đóng case trong một giao dịch. Không có case -> None; case không open -> CaseNotOpen."""
         with self._transaction(write=True) as con:
-            row = con.execute("SELECT status FROM moderation_cases WHERE id=?", (case_id,)).fetchone()
+            row = con.execute("SELECT status, author_id FROM moderation_cases WHERE id=?", (case_id,)).fetchone()
             if row is None:
                 return None
             if row["status"] != "open":
@@ -236,7 +267,53 @@ class Store:
             con.execute("INSERT INTO reviews (case_id, moderator_id, action, label, reason, created_at) "
                         "VALUES (?, ?, ?, ?, ?, ?)", (case_id, moderator_id, action, label, reason, self.clock()))
             con.execute("UPDATE moderation_cases SET status='resolved' WHERE id=?", (case_id,))
+            if strike_ttl_s is not None and row["author_id"] is not None:
+                now = self.clock()
+                con.execute("INSERT INTO strikes (author_id, case_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+                            (row["author_id"], case_id, now, now + strike_ttl_s))
             return self._case(con, "id=?", (case_id,))
+
+    # --- strike + kháng nghị -----------------------------------------------------
+    def active_strikes(self, author_id: str) -> int:
+        with self._transaction(write=False) as con:
+            return con.execute("SELECT COUNT(*) FROM strikes WHERE author_id=? AND voided_at IS NULL "
+                               "AND expires_at > ?", (author_id, self.clock())).fetchone()[0]
+
+    def add_appeal(self, case_id: int, reason: str) -> dict | None:
+        """Chỉ kháng nghị được quyết định hạn chế của moderator, một lần."""
+        with self._transaction(write=True) as con:
+            case = self._case(con, "id=?", (case_id,))
+            if case is None:
+                return None
+            if not case["review"] or case["review"]["action"] == "ALLOW":
+                raise AppealNotAllowed("chỉ kháng nghị được case moderator đã hạn chế")
+            if case["appeal"]:
+                raise AppealNotAllowed("case này đã được kháng nghị")
+            con.execute("INSERT INTO appeals (case_id, reason, status, created_at) VALUES (?, ?, 'open', ?)",
+                        (case_id, reason, self.clock()))
+            return dict(con.execute("SELECT * FROM appeals WHERE case_id=?", (case_id,)).fetchone())
+
+    def open_appeals(self) -> list[dict]:
+        sql = ("SELECT a.*, c.text, r.action AS review_action, r.label AS review_label, r.reason AS review_reason, "
+               "r.moderator_id AS reviewer_id FROM appeals a JOIN moderation_cases c ON c.id = a.case_id "
+               "JOIN reviews r ON r.case_id = a.case_id WHERE a.status='open' ORDER BY a.id")
+        with self._transaction(write=False) as con:
+            return [dict(r) for r in con.execute(sql)]
+
+    def resolve_appeal(self, appeal_id: int, outcome: str, resolver_id: str, resolution: str) -> dict | None:
+        with self._transaction(write=True) as con:
+            row = con.execute("SELECT * FROM appeals WHERE id=?", (appeal_id,)).fetchone()
+            if row is None:
+                return None
+            if row["status"] != "open":
+                raise AppealNotAllowed("kháng nghị đã được xử lý")
+            now = self.clock()
+            con.execute("UPDATE appeals SET status=?, resolver_id=?, resolution=?, resolved_at=? WHERE id=?",
+                        (outcome, resolver_id, resolution, now, appeal_id))
+            if outcome == "overturned":
+                con.execute("UPDATE strikes SET voided_at=? WHERE case_id=? AND voided_at IS NULL",
+                            (now, row["case_id"]))
+            return dict(con.execute("SELECT * FROM appeals WHERE id=?", (appeal_id,)).fetchone())
 
     # --- job -------------------------------------------------------------------
     def claim_job(self, lease_s: float, max_attempts: int) -> dict | None:
@@ -311,7 +388,8 @@ class Store:
                "FROM reviews r JOIN moderation_cases c ON c.id = r.case_id "
                "JOIN decisions d ON d.id = (SELECT MAX(id) FROM decisions "
                "WHERE case_id = c.id AND created_at <= r.created_at) "
-               "WHERE r.id > ? ORDER BY r.id LIMIT ?")
+               "WHERE r.id > ? AND NOT EXISTS (SELECT 1 FROM appeals a WHERE a.case_id = c.id "
+               "AND a.status = 'overturned') ORDER BY r.id LIMIT ?")
         with self._transaction(write=False) as con:
             return [{**dict(r), "machine_degraded": bool(r["machine_degraded"])}
                     for r in con.execute(sql, (after, limit))]

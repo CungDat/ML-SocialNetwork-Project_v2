@@ -5,6 +5,7 @@ db:
 limits:
   max_chars: 2000                  # khớp preprocess.max_chars của configs/data.yaml
   max_content_id_chars: 200
+  max_author_id_chars: 200
 scorer:
   model_version: tfidf_char_word_lr
   timeout_s: 2.0                   # quá hạn -> fallback rule-only
