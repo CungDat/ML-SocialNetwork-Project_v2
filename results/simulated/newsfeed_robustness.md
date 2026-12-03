@@ -1,7 +1,7 @@
 # Newsfeed - độ tin cậy trên dữ liệu MÔ PHỎNG
 
 Không nói gì về người dùng thật. Xem docs/data_cards/newsfeed_sim.md.
-Mã: 1e87813. Cấu hình đóng băng: 895eddfd8544. Số seed: 5. oracle_reference chỉ là trần tham chiếu.
+Mã: cb65698. Cấu hình đóng băng: 895eddfd8544. Số seed: 5. oracle_reference chỉ là trần tham chiếu.
 
 ## MÔ PHỎNG - test, trung bình ± độ lệch chuẩn qua 5 seed
 

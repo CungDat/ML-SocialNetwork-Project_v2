@@ -14,12 +14,12 @@
     ],
     "frozen_sha256": "895eddfd8544e53c85cf5170d98460914d669e5151e5145d250f1db4a27cdf85",
     "seed": 42,
-    "created_at": "2026-12-02T16:58:59.769027+00:00",
+    "created_at": "2026-12-03T16:34:26.422341+00:00",
     "reportable": false,
-    "git_commit": "1e87813ae4ce80ac2657222fe6fa964ad8f97e73",
+    "git_commit": "cb656981b353650221831c631f6d3465043b0355",
     "git_dirty": false,
     "label": "MÔ PHỎNG",
-    "config_sha256": "aea7c71a40739e62234ff13c2b557921c785b08e21a93c9cc2f7344b844f5e9b"
+    "config_sha256": "0f31ab52a07ca23e3ec0e6fe90ad25df846ae58d02927c3ee8cc5c053c9812aa"
   },
   "metrics": {
     "summary": {
