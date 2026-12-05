@@ -1,7 +1,7 @@
 # Newsfeed - kết quả trên dữ liệu MÔ PHỎNG
 
 Không nói gì về người dùng thật. Xem docs/data_cards/newsfeed_sim.md.
-Seed bộ sinh: 42. Mã: cb65698. Cấu hình đóng băng: 895eddfd8544.
+Seed bộ sinh: 42. Mã: 4844f70. Cấu hình đóng băng: 895eddfd8544.
 Baseline tốt nhất chọn trên val: heuristic.
 oracle_reference không phải hệ thống: nó đọc biến ẩn của bộ sinh, chỉ là trần tham chiếu.
 

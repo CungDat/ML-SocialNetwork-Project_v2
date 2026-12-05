@@ -6,11 +6,11 @@
     "model": "tfidf+calibration",
     "caveat": "val cũng là tập fit nhiệt độ; không thay cho test vàng",
     "seed": 42,
-    "created_at": "2026-12-05T09:11:16.584956+00:00",
+    "created_at": "2026-12-05T09:24:18.085473+00:00",
     "reportable": true,
-    "git_commit": "c282cd4ffa39c875636925730db30ebfe3ffa3a8",
+    "git_commit": "4844f703394697bf81b04db524fdb2ef343dc993",
     "git_dirty": false,
-    "config_sha256": "fd43ed4cf98a6c6ce969b117aa605961aee690ed57a6c38203754c5859c8b1e8"
+    "config_sha256": "8ae36f0300b86aeecdd74a32cc614d12a5eef0c674e5803656eecf0bbda4cb54"
   },
   "metrics": {
     "criteria": {
@@ -55,8 +55,8 @@
       }
     ],
     "previous": {
-      "low": 0.5,
-      "high": 0.9
+      "low": 0.26,
+      "high": 0.77
     },
     "n": 1633,
     "n_val_rows_with_rule_hit": 5,

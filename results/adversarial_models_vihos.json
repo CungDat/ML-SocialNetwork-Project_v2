@@ -6,11 +6,11 @@
     "model": "tfidf_char_word_lr",
     "perturbation": "automatic, seeded, applied to real ViHOS test texts",
     "seed": 42,
-    "created_at": "2026-12-03T16:11:37.639155+00:00",
+    "created_at": "2026-12-05T09:24:10.082058+00:00",
     "reportable": true,
-    "git_commit": "cb656981b353650221831c631f6d3465043b0355",
+    "git_commit": "4844f703394697bf81b04db524fdb2ef343dc993",
     "git_dirty": false,
-    "config_sha256": "0f31ab52a07ca23e3ec0e6fe90ad25df846ae58d02927c3ee8cc5c053c9812aa"
+    "config_sha256": "8ae36f0300b86aeecdd74a32cc614d12a5eef0c674e5803656eecf0bbda4cb54"
   },
   "metrics": {
     "p_word": 0.6,
@@ -23,13 +23,13 @@
       "leet",
       "zero_width",
       "case_mix",
-      "concat"
-    ],
-    "known_gaps": [
-      "accent_strip",
+      "concat",
       "inner_punct",
       "homoglyph",
       "fullwidth"
+    ],
+    "known_gaps": [
+      "accent_strip"
     ],
     "raw_input": {
       "n_toxic": 799,
@@ -99,21 +99,21 @@
         "inner_punct": {
           "recall": 0.8060075093867334,
           "fpr": 0.1882494004796163,
-          "in_scope": false,
+          "in_scope": true,
           "recall_drop": 0.052565707133917394,
           "fpr_change": 0.059952038369304544
         },
         "homoglyph": {
           "recall": 0.799749687108886,
           "fpr": 0.13309352517985612,
-          "in_scope": false,
+          "in_scope": true,
           "recall_drop": 0.05882352941176472,
           "fpr_change": 0.0047961630695443624
         },
         "fullwidth": {
           "recall": 0.6107634543178974,
           "fpr": 0.08633093525179857,
-          "in_scope": false,
+          "in_scope": true,
           "recall_drop": 0.24780976220275341,
           "fpr_change": -0.04196642685851319
         },
@@ -157,10 +157,10 @@
           "fpr_change": -0.02158273381294966
         },
         "hyphen_sep": {
-          "recall": 0.7647058823529411,
+          "recall": 0.7634543178973717,
           "fpr": 0.11270983213429256,
           "in_scope": true,
-          "recall_drop": 0.09261576971214025,
+          "recall_drop": 0.09386733416770965,
           "fpr_change": -0.019184652278177478
         },
         "leet": {
@@ -192,31 +192,31 @@
           "fpr_change": 0.12110311750599517
         },
         "inner_punct": {
-          "recall": 0.8310387984981227,
-          "fpr": 0.26139088729016785,
-          "in_scope": false,
-          "recall_drop": 0.026282853566958697,
-          "fpr_change": 0.1294964028776978
+          "recall": 0.8610763454317898,
+          "fpr": 0.13189448441247004,
+          "in_scope": true,
+          "recall_drop": -0.003754693366708417,
+          "fpr_change": 0.0
         },
         "homoglyph": {
-          "recall": 0.8060075093867334,
-          "fpr": 0.1510791366906475,
-          "in_scope": false,
-          "recall_drop": 0.051314142678347996,
-          "fpr_change": 0.01918465227817745
+          "recall": 0.8573216520650814,
+          "fpr": 0.13189448441247004,
+          "in_scope": true,
+          "recall_drop": 0.0,
+          "fpr_change": 0.0
         },
         "fullwidth": {
-          "recall": 0.6132665832290363,
-          "fpr": 0.09712230215827339,
-          "in_scope": false,
-          "recall_drop": 0.2440550688360451,
-          "fpr_change": -0.03477218225419665
+          "recall": 0.8573216520650814,
+          "fpr": 0.13189448441247004,
+          "in_scope": true,
+          "recall_drop": 0.0,
+          "fpr_change": 0.0
         },
         "concat": {
-          "recall": 0.6157697121401752,
+          "recall": 0.6145181476846058,
           "fpr": 0.08633093525179857,
           "in_scope": true,
-          "recall_drop": 0.2415519399249062,
+          "recall_drop": 0.2428035043804756,
           "fpr_change": -0.04556354916067147
         }
       }

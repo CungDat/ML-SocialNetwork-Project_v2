@@ -5,11 +5,11 @@
     "synthetic": false,
     "model": "rules",
     "seed": 42,
-    "created_at": "2026-12-03T16:11:38.006148+00:00",
+    "created_at": "2026-12-05T09:24:10.413613+00:00",
     "reportable": true,
-    "git_commit": "cb656981b353650221831c631f6d3465043b0355",
+    "git_commit": "4844f703394697bf81b04db524fdb2ef343dc993",
     "git_dirty": false,
-    "config_sha256": "0f31ab52a07ca23e3ec0e6fe90ad25df846ae58d02927c3ee8cc5c053c9812aa"
+    "config_sha256": "8ae36f0300b86aeecdd74a32cc614d12a5eef0c674e5803656eecf0bbda4cb54"
   },
   "metrics": {
     "evaluated": true,

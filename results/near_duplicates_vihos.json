@@ -1,0 +1,92 @@
+{
+  "meta": {
+    "dataset": "vihos",
+    "split": "test",
+    "synthetic": false,
+    "model": "tfidf+calibration",
+    "purpose": "near_duplicate_sensitivity",
+    "seed": 42,
+    "created_at": "2026-12-05T09:24:22.754522+00:00",
+    "reportable": true,
+    "git_commit": "4844f703394697bf81b04db524fdb2ef343dc993",
+    "git_dirty": false,
+    "config_sha256": "8ae36f0300b86aeecdd74a32cc614d12a5eef0c674e5803656eecf0bbda4cb54"
+  },
+  "metrics": {
+    "criteria": {
+      "analyzer": "char_wb",
+      "ngram_range": [
+        3,
+        5
+      ],
+      "cosine": 0.9
+    },
+    "n_near_duplicates": 25,
+    "all": {
+      "n": 1633,
+      "accuracy": 0.865278628291488,
+      "macro_f1": 0.8651936504505803,
+      "n_absent_classes": 0,
+      "per_class": {
+        "clean": {
+          "precision": 0.8654761904761905,
+          "recall": 0.8717026378896883,
+          "f1": 0.8685782556750299,
+          "support": 834
+        },
+        "toxic": {
+          "precision": 0.8650693568726355,
+          "recall": 0.8585732165206508,
+          "f1": 0.8618090452261307,
+          "support": 799
+        }
+      },
+      "ece": 0.017407103752500177,
+      "pr_auc": 0.9401097462384443
+    },
+    "without_near_duplicates": {
+      "n": 1608,
+      "accuracy": 0.8644278606965174,
+      "macro_f1": 0.8644024787442267,
+      "n_absent_classes": 0,
+      "per_class": {
+        "clean": {
+          "precision": 0.8641370869033048,
+          "recall": 0.8683886838868389,
+          "f1": 0.8662576687116564,
+          "support": 813
+        },
+        "toxic": {
+          "precision": 0.8647281921618205,
+          "recall": 0.8603773584905661,
+          "f1": 0.862547288776797,
+          "support": 795
+        }
+      },
+      "ece": 0.01788443420782248,
+      "pr_auc": 0.9403804299728634
+    },
+    "only_near_duplicates": {
+      "n": 25,
+      "accuracy": 0.92,
+      "macro_f1": 0.8106060606060606,
+      "n_absent_classes": 0,
+      "per_class": {
+        "clean": {
+          "precision": 0.9130434782608695,
+          "recall": 1.0,
+          "f1": 0.9545454545454546,
+          "support": 21
+        },
+        "toxic": {
+          "precision": 1.0,
+          "recall": 0.5,
+          "f1": 0.6666666666666666,
+          "support": 4
+        }
+      },
+      "ece": 0.081235268617659,
+      "pr_auc": 0.95
+    }
+  }
+}
