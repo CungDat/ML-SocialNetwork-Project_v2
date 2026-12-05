@@ -81,6 +81,8 @@ Trần tham chiếu là chỗ duy nhất được đọc `latent/`, nằm trong 
 
 **5.4 xong, 5.5 viết mã (2026-12-03):** `services/recommendation/`, `configs/recommendation.yaml`, `python tasks.py serve-rec`, dịch vụ `recommendation` trong `docker-compose.yml` (profile `newsfeed`), `scripts/bench_rank.py`, test `tests/test_recommendation.py`. `FeatureState` trong `src/newsfeed/features.py` dùng chung cho offline và online; sau khi tách, bảng feature trùng từng bit với bản trước. Service nạp lịch sử đến mốc nạp và từ chối xếp hạng trước mốc đó; không cập nhật lịch sử khi đang chạy. Bài `DEMOTE` ở chế độ fallback xếp sau mọi bài thường. Hệ số trừ điểm là bản nháp.
 
+**5.5 xong (2026-12-05):** đã build và chạy container `recommendation`; thứ tự xếp và điểm trùng service chạy trên máy ở 100 người dùng thử; độ trễ trong `results/simulated/latency_rank_docker.json` (MÔ PHỎNG).
+
 File sẽ tạo:
 ```
 src/newsfeed/{metrics.py, baselines.py, ranker.py, oracle.py, evaluate.py}

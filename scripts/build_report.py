@@ -151,12 +151,16 @@ class Report:
             ax.set_xticks(range(len(labels)), labels, rotation=30, ha="right")
             ax.set_title(title)
             self.save(fig, file)
-        rank = _load(folder, "latency_rank_local")
-        if rank:
-            ms = rank["metrics"]["latency_ms"]
-            self.section("MÔ PHỎNG - độ trễ /rank (máy cục bộ)", _table(
-                ["n", "p50 (ms)", "p95 (ms)", "p99 (ms)"], [[rank["metrics"]["n"], ms["p50"], ms["p95"], ms["p99"]]])
-                + "\n\n" + _source(("simulated/latency_rank_local", rank)))
+        ranks, used = [], []
+        for label, title in (("local", "máy cục bộ"), ("docker", "Docker")):
+            r = _load(folder, f"latency_rank_{label}")
+            if r:
+                ms = r["metrics"]["latency_ms"]
+                ranks.append([title, r["metrics"]["n"], ms["p50"], ms["p95"], ms["p99"]])
+                used.append((f"simulated/latency_rank_{label}", r))
+        if ranks:
+            self.section("MÔ PHỎNG - độ trễ /rank (tải tuần tự)", _table(
+                ["Đích", "n", "p50 (ms)", "p95 (ms)", "p99 (ms)"], ranks) + "\n\n" + _source(*used))
 
     def write(self) -> Path:
         for build in (self.classification, self.calibration, self.adversarial, self.latency, self.newsfeed):

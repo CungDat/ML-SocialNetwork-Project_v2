@@ -22,5 +22,8 @@ Làm theo yêu cầu "hoàn thiện nốt" ngày 2026-12-03, không qua bước 
 ## Việc tay còn lại
 Gán test vàng; duyệt rule và tiêu chuẩn; chọn ngưỡng; đặt mức cổng; ghi điều kiện đo độ trễ; viết chương thực nghiệm và nhận định; quay video; tập trả lời câu hỏi.
 
+## Đã kiểm tra trong Docker (2026-12-05)
+Demo kiểm duyệt end-to-end, strike, kháng nghị và báo cáo người dùng trong container; container `/rank`. Container và volume thử đã xóa.
+
 ## Chưa làm
 PhoBERT trong service (slice 3.6): cần tải trọng số từ Drive và torch trong image.
