@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -20,6 +21,39 @@ from src.common.console import setup_utf8  # noqa: E402
 def _load(results: Path, name: str) -> dict | None:
     path = results / f"{name}.json"
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+FORMATS = {"f": lambda v: f"{v:.4f}", "d": lambda v: f"{v:d}", "ms": lambda v: f"{v:.1f}"}
+
+
+def _lookup(value, path: str):
+    """Đường dẫn chấm; khóa có thể chứa dấu chấm (vd "0.05"), nên thử khớp khóa dài nhất trước."""
+    parts = path.split(".")
+    while parts:
+        if isinstance(value, list):
+            value, parts = value[int(parts[0])], parts[1:]
+            continue
+        for n in range(len(parts), 0, -1):
+            key = ".".join(parts[:n])
+            if isinstance(value, dict) and key in value:
+                value, parts = value[key], parts[n:]
+                break
+        else:
+            raise KeyError(path)
+    return value
+
+
+def render_template(text: str, results: Path) -> str:
+    """Thay {{tên_file|đường.dẫn|định_dạng}} bằng số trong results/<tên_file>.json (metrics)."""
+    def fill(match: re.Match) -> str:
+        name, path, *fmt = match.group(1).split("|")
+        try:
+            payload = _load(results, name)
+            return FORMATS[fmt[0] if fmt else "f"](_lookup(payload["metrics"], path))
+        except (KeyError, IndexError, TypeError, ValueError) as e:
+            raise ValueError(f"không điền được {match.group(0)}: {type(e).__name__}") from e
+
+    return re.sub(r"\{\{([^{}]+)\}\}", fill, text)
 
 
 def _table(header: list[str], rows: list[list]) -> str:
@@ -178,6 +212,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", default=str(results / "report"))
     a = p.parse_args(argv)
     print(f"Written: {Report(Path(a.results), Path(a.out)).write()}")
+    template = ROOT / "docs" / "report" / "draft_template.md"
+    try:
+        draft = render_template(template.read_text(encoding="utf-8"), Path(a.results))
+    except ValueError as e:
+        print(f"Bỏ qua nháp báo cáo: {e}")
+    else:
+        target = Path(a.out) / "report_draft.md"
+        target.write_text(draft, encoding="utf-8")
+        print(f"Written: {target}")
     return 0
 
 

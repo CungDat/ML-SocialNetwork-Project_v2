@@ -1,6 +1,6 @@
 # Data card: test vàng (gold)
 
-**Trạng thái (2026-12-02): CHƯA CÓ DỮ LIỆU, CHƯA CÓ NHÃN.** Chỉ có công cụ và tiêu chuẩn nháp.
+**Trạng thái (2026-12-05): CHƯA CÓ DỮ LIỆU, CHƯA CÓ NHÃN.** Chỉ có công cụ và tiêu chuẩn nháp. AI được yêu cầu "tự đánh giá" nhưng không tạo văn bản và không gán nhãn vàng; ngưỡng tạm chọn trên ViHOS val.
 
 ## Mục đích
 Đo mô hình trên nguồn khác ViHOS (domain shift), chọn ngưỡng (gold_dev) và đánh giá cuối (gold_test).

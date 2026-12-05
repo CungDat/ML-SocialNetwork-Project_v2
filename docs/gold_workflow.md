@@ -29,4 +29,4 @@ python scripts/compare.py
 ```
 7. Đặt mức cổng chất lượng trong `configs/quality.yaml`, commit cả `results/`.
 
-AI không gán nhãn vàng và không chọn ngưỡng.
+AI không gán nhãn vàng. Ngưỡng hiện tại do AI chọn trên ViHOS val (`chosen_on_val`) khi bạn giao; hãy thay bằng ngưỡng chọn trên gold_dev.

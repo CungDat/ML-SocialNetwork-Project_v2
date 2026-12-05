@@ -19,6 +19,14 @@ Làm theo yêu cầu "hoàn thiện nốt" ngày 2026-12-03, không qua bước 
 - Proactive rate: trong nội dung moderator đã hạn chế (không tính quyết định đã bị đảo sau kháng nghị), phần quyết định đầu tiên của máy đã khác `ALLOW`. Để đo được phải thêm báo cáo của người dùng; báo cáo đưa nội dung đã cho qua vào hàng đợi.
 - Schema DB lên phiên bản 4 (DB cũ bị từ chối).
 
+## Bổ sung 2026-12-05 (theo mục tiêu "hoàn thiện nốt, tự đánh giá và tự sửa")
+- Ngưỡng default/OFFENSIVE chọn trên ViHOS val: `scripts/choose_thresholds.py`, `results/threshold_selection_val.json`.
+- Tự đánh giá cho thấy dải giữa (`DEMOTE`) trên test chỉ khoảng một nửa là độc hại; **không** chỉnh lại theo test.
+- Vá chuẩn hóa rule (fullwidth, chữ giống hệt, chèn ký tự); mô hình chưa được vá.
+- Đo gần-trùng: `results/near_duplicates_vihos.json`. Độ trễ lặp lại: `results/latency_service_local_repeats.json`; phát hiện và sửa worker giữ khóa ghi.
+- Nháp chương thực nghiệm: mẫu `docs/report/draft_template.md`, bản điền số `results/report/report_draft.md` (AI soạn).
+- Test vàng: **không làm.** Không có văn bản nguồn và AI không được gán nhãn vàng.
+
 ## Việc tay còn lại
 Gán test vàng; duyệt rule và tiêu chuẩn; chọn ngưỡng; đặt mức cổng; ghi điều kiện đo độ trễ; viết chương thực nghiệm và nhận định; quay video; tập trả lời câu hỏi.
 
@@ -26,4 +34,4 @@ Gán test vàng; duyệt rule và tiêu chuẩn; chọn ngưỡng; đặt mức 
 Demo kiểm duyệt end-to-end, strike, kháng nghị và báo cáo người dùng trong container; container `/rank`. Container và volume thử đã xóa.
 
 ## Chưa làm
-PhoBERT trong service (slice 3.6): cần tải trọng số từ Drive và torch trong image.
+PhoBERT trong service (slice 3.6): mã đã có (2026-12-05), chưa chạy với trọng số thật (cần tải từ Drive) và image chưa có torch.

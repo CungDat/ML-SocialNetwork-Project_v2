@@ -71,6 +71,8 @@ Trước khi code: liệt kê kế hoạch và giả định, chờ tôi duyệt
 
 > **Trạng thái 2026-12-03:** tuần 5 và phần mã tuần 6 đã xong (`docs/specs/sprint6_wrapup.md`). Còn việc tay: gold, duyệt rule, ngưỡng, nhận định, video.
 
+> **Trạng thái 2026-12-05:** ngưỡng chọn trên ViHOS val (chưa phải gold), vá chuẩn hóa rule, đo gần-trùng và độ trễ lặp lại, scorer PhoBERT, nháp chương thực nghiệm. Gold vẫn chưa có: AI không tạo và không gán.
+
 ### Tuần 6 (21-27/12): Hoàn thiện + báo cáo + demo (có đệm)
 - Vibecode: CI (lint + test + build + cổng chất lượng trên test vàng), model card + data card, sơ đồ Mermaid, script đo prevalence/proactive rate, script dựng bảng/biểu đồ từ `results/`.
 - Tay: chương thực nghiệm (phân tích lỗi, hạn chế: domain shift, nhãn bán tự động của VOZ-HSD, dữ liệu mô phỏng), video demo dự phòng, bộ câu hỏi hội đồng.

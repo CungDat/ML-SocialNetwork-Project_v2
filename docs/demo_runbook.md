@@ -24,7 +24,7 @@ Chỉ ra: nội dung lành được `ALLOW`; nội dung độc hại vào hàng 
 ```powershell
 python tasks.py ui
 ```
-Gửi thêm một bài qua `http://127.0.0.1:8000/docs`, duyệt trong giao diện, mở tab "Số đếm". Nói rõ: ngưỡng còn placeholder thì service không tự gỡ.
+Gửi thêm một bài qua `http://127.0.0.1:8000/docs`, duyệt trong giao diện, mở tab "Số đếm". Nói rõ: ngưỡng chưa chọn trên gold nên service không tự gỡ.
 
 ## 3. Vòng phản hồi (nhãn demo)
 ```powershell
