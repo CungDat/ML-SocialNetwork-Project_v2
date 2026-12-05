@@ -32,6 +32,22 @@ def test_report_compares_metrics_with_and_without_them():
     assert "accuracy" not in m, "không để bảng so sánh nhặt làm kết quả hệ thống"
 
 
+def test_idle_worker_does_not_take_the_write_lock(tmp_path):
+    """Hỏi việc mỗi poll_s mà giữ khóa ghi thì request của người dùng phải chờ (đuôi độ trễ)."""
+    import sqlite3
+
+    from services.moderation.store import Store
+
+    store = Store(tmp_path / "w.sqlite3", clock=lambda: 100.0, busy_timeout_s=0.05)
+    holder = sqlite3.connect(tmp_path / "w.sqlite3", isolation_level=None)
+    holder.execute("BEGIN IMMEDIATE")
+    try:
+        assert store.claim_job(30, 5) is None
+    finally:
+        holder.execute("ROLLBACK")
+        holder.close()
+
+
 def test_machine_conditions_are_recorded_without_personal_data():
     c = bench.machine_conditions()
     assert {"cpu", "cpu_count", "total_ram_gb", "on_ac_power", "platform", "python"} <= set(c)

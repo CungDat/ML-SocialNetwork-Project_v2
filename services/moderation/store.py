@@ -325,6 +325,12 @@ class Store:
     def claim_job(self, lease_s: float, max_attempts: int) -> dict | None:
         """Lấy một job tới hạn (hoặc hết lease). attempts tăng ngay khi lấy, nên job làm chết worker
         nhiều lần cũng sẽ thành dead."""
+        # Hỏi bằng giao dịch đọc trước: worker rảnh không được giữ khóa ghi mỗi lần thăm hàng đợi
+        with self._transaction(write=False) as con:
+            if not con.execute("SELECT 1 FROM jobs WHERE (status='pending' AND next_attempt_at<=?) "
+                               "OR (status='processing' AND lease_until<=?) LIMIT 1",
+                               (self.clock(), self.clock())).fetchone():
+                return None
         with self._transaction(write=True) as con:
             now = self.clock()
             con.execute("UPDATE jobs SET status='dead', last_error='lease_expired', lease_until=NULL, "
