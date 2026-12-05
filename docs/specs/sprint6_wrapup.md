@@ -16,7 +16,7 @@ Làm theo yêu cầu "hoàn thiện nốt" ngày 2026-12-03, không qua bước 
 ## Lựa chọn cần bạn xem
 - Cổng chất lượng đọc file kết quả đã commit, vì gold không được đưa lên CI.
 - Prevalence ước lượng trên mẫu ngẫu nhiên đều theo **nội dung** (không có dữ liệu lượt xem), khoảng Wilson.
-- Proactive rate: trong nội dung moderator đã hạn chế, phần quyết định đầu tiên của máy đã khác `ALLOW`. Để đo được phải thêm báo cáo của người dùng; báo cáo đưa nội dung đã cho qua vào hàng đợi.
+- Proactive rate: trong nội dung moderator đã hạn chế (không tính quyết định đã bị đảo sau kháng nghị), phần quyết định đầu tiên của máy đã khác `ALLOW`. Để đo được phải thêm báo cáo của người dùng; báo cáo đưa nội dung đã cho qua vào hàng đợi.
 - Schema DB lên phiên bản 4 (DB cũ bị từ chối).
 
 ## Việc tay còn lại

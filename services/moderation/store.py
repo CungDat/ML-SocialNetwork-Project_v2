@@ -428,7 +428,8 @@ class Store:
             restricted, found = con.execute(
                 "SELECT COUNT(*), COALESCE(SUM(d.action != 'ALLOW'), 0) FROM reviews r "
                 "JOIN decisions d ON d.id = (SELECT MIN(id) FROM decisions WHERE case_id = r.case_id) "
-                "WHERE r.action != 'ALLOW'").fetchone()
+                "WHERE r.action != 'ALLOW' AND NOT EXISTS (SELECT 1 FROM appeals a "
+                "WHERE a.case_id = r.case_id AND a.status = 'overturned')").fetchone()
             return restricted, found, con.execute("SELECT COUNT(*) FROM user_reports").fetchone()[0]
 
     def metric_counts(self) -> dict:

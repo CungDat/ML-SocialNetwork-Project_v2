@@ -186,6 +186,17 @@ def test_proactive_rate_counts_what_the_system_caught_before_any_user_report(tmp
     assert svc.report_content(fine, "lại báo")["status"] == "resolved"
 
 
+def test_overturned_removals_do_not_count_in_proactive_rate(tmp_path):
+    svc = make(tmp_path, FakeScorer(0.97))
+    kept = svc.moderate("a", "vi phạm thật")["case_id"]
+    wrong = svc.moderate("b", "gỡ nhầm")["case_id"]
+    for cid in (kept, wrong):
+        svc.review(cid, "REMOVE", "OFFENSIVE", "r", "m")
+    svc.resolve_appeal(svc.appeal(wrong, "nhầm")["id"], "overturned", "m2", "đúng là nhầm")
+    s = svc.ops_summary()
+    assert (s["restricted_by_moderator"], s["restricted_found_by_machine"]) == (1, 1)
+
+
 def test_proactive_rate_is_undefined_without_restrictions():
     assert proactive_summary(0, 0, 3)["proactive_rate"] is None
 
