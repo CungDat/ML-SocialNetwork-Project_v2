@@ -1,0 +1,37 @@
+{
+  "meta": {
+    "dataset": "newsfeed_sim",
+    "split": "serving",
+    "synthetic": true,
+    "simulated_report": true,
+    "sim_seed": 42,
+    "target": "docker",
+    "concurrency": 1,
+    "client_note": "client HTTP tuần tự trên cùng máy, qua loopback; môi trường dưới đây là của client",
+    "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "cpu_count": 16,
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "seed": 42,
+    "created_at": "2026-12-05T09:05:47.208072+00:00",
+    "reportable": false,
+    "git_commit": "eca3a19d42e9d965612c9ec20e90de5190dea672",
+    "git_dirty": false,
+    "label": "MÔ PHỎNG",
+    "config_sha256": "0f31ab52a07ca23e3ec0e6fe90ad25df846ae58d02927c3ee8cc5c053c9812aa"
+  },
+  "metrics": {
+    "n": 1000,
+    "warmup": 50,
+    "limit": 10,
+    "mean_items_returned": 10.0,
+    "latency_ms": {
+      "min": 12.691799999970499,
+      "mean": 17.038425799999573,
+      "p50": 16.54329999996662,
+      "p95": 21.56558999986941,
+      "p99": 26.624865000046608,
+      "max": 37.98810000000685
+    }
+  }
+}
