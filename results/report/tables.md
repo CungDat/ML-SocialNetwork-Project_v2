@@ -74,10 +74,11 @@ Nguồn: `simulated/newsfeed_robustness.json` (commit cb65698)
 | viewer_activity | -0.0003 | 0.0031 | 2 | 0 |
 | author_history | -0.0007 | 0.0030 | 3 | 0 |
 
-## MÔ PHỎNG - độ trễ /rank (máy cục bộ)
+## MÔ PHỎNG - độ trễ /rank (tải tuần tự)
 
-| n | p50 (ms) | p95 (ms) | p99 (ms) |
-|---|---|---|---|
-| 1000 | 20.2984 | 21.8485 | 23.6013 |
+| Đích | n | p50 (ms) | p95 (ms) | p99 (ms) |
+|---|---|---|---|---|
+| máy cục bộ | 1000 | 20.2984 | 21.8485 | 23.6013 |
+| Docker | 1000 | 16.5433 | 21.5656 | 26.6249 |
 
-Nguồn: `simulated/latency_rank_local.json` (commit 6ef5c40)
+Nguồn: `simulated/latency_rank_local.json` (commit 6ef5c40); `simulated/latency_rank_docker.json` (commit eca3a19)
