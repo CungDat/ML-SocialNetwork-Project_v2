@@ -1,0 +1,19 @@
+{
+  "meta": {
+    "dataset": "gold_source_ptit_facebook",
+    "split": "source",
+    "synthetic": false,
+    "seed": 42,
+    "created_at": "2026-12-05T10:52:41.852069+00:00",
+    "reportable": true,
+    "git_commit": "9178ff625cdd3900d378224b4d68557ae70910c7",
+    "git_dirty": false,
+    "config_sha256": "8ae36f0300b86aeecdd74a32cc614d12a5eef0c674e5803656eecf0bbda4cb54"
+  },
+  "metrics": {
+    "n_rows": 38233,
+    "n_empty": 0,
+    "n_kept": 38233,
+    "n_masked_rows": 7396
+  }
+}
