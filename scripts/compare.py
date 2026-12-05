@@ -28,6 +28,7 @@ COLUMNS = [
     ("ece", "ECE"),
 ]
 WARN = "⚠"
+UNCONFIRMED = ("placeholder", "chosen_on_val")  # chưa chọn trên gold
 
 
 # ----------------------------- bảng phẳng (phụ lục) -------------------------------
@@ -146,7 +147,7 @@ def _md(header: list[str], rows: list[list[str]]) -> str:
 
 
 def _label_with_warning(system: dict, cell: dict) -> str:
-    warn = f" {WARN}" if cell.get("thresholds_status") == "placeholder" else ""
+    warn = f" {WARN}" if cell.get("thresholds_status") in UNCONFIRMED else ""
     return system["label"] + warn
 
 
@@ -209,7 +210,7 @@ def build_missing_list(missing: list[tuple[str, str, str]]) -> str:
 
 def build_report(results: Path, cfg: dict) -> str:
     cells, missing = collect_cells(results, cfg)
-    placeholder = any(c.get("thresholds_status") == "placeholder" for c in cells.values())
+    statuses = {c.get("thresholds_status") for c in cells.values()} & set(UNCONFIRMED)
     rows = []
     for p in sorted(results.glob("*.json")):
         r = _row(p)
@@ -220,7 +221,10 @@ def build_report(results: Path, cfg: dict) -> str:
         "## 1. Hệ thống × tập đánh giá\n",
         build_main_table(cfg, cells),
     ]
-    if placeholder:
+    if "chosen_on_val" in statuses:
+        parts.append(f"{WARN} **Ngưỡng chọn trên ViHOS val** (`configs/thresholds.yaml: status: chosen_on_val`), "
+                     "chưa phải trên test vàng: hàng pipeline chưa phải kết quả cuối.\n")
+    if "placeholder" in statuses:
         parts.append(f"{WARN} **Ngưỡng chưa chọn trên gold** (`configs/thresholds.yaml: status: placeholder`): "
                      "hàng pipeline chỉ cho thấy hành vi của ngưỡng mặc định, chưa phải kết quả cuối.\n")
     parts += [

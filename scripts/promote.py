@@ -109,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
         print("Chưa đổi gì. Thêm --yes để promote.")
         return 0
     print(f"Đã promote {a.bundle_id}. Khởi động lại service để nạp.")
-    if engine.thresholds["status"] == "chosen_on_gold":
+    if engine.thresholds["status"] != "placeholder":
         print("CẢNH BÁO: ngưỡng được chọn cho mô hình cũ; hãy kiểm lại trên gold_dev.")
     return 0
 

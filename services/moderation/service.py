@@ -187,7 +187,7 @@ class ModerationService:
             trace = {**full["trace"], "rule_hits": full["rule_hits"], "thresholds_used": full["thresholds_used"]}
             cap = self.cfg["placeholder_cap"]
             if self.engine.thresholds["status"] != "chosen_on_gold" and action == cap["from"]:
-                trace.update(original_action=action, override_reason="thresholds_placeholder")
+                trace.update(original_action=action, override_reason="thresholds_not_from_gold")
                 action = cap["to"]
         else:
             fb = self.cfg["fallback"]

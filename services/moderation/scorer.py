@@ -45,6 +45,12 @@ class TfidfScorer:
         model = joblib.load(io.BytesIO(data))
         return cls(model, scaler, model_version, hashlib.sha256(data).hexdigest(), preprocess_cfg, logit_eps)
 
+    def score_many(self, texts) -> "np.ndarray":
+        """Chấm cả loạt (dùng cho đánh giá offline), cùng tiền xử lý và hiệu chỉnh như score."""
+        cleaned = pd.Series([normalize_text(t, self._preprocess_cfg) for t in texts])
+        raw = self._model.predict_proba_toxic(cleaned)
+        return self._scaler.transform(probs_to_logits(raw, self._eps))
+
     def score(self, text: str) -> float:
         cleaned = normalize_text(text, self._preprocess_cfg)
         raw = self._model.predict_proba_toxic(pd.Series([cleaned]))

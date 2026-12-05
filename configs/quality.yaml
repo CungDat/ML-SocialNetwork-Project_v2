@@ -6,6 +6,14 @@ gate:
   min_macro_f1: null
   min_recall_toxic: null
   max_fpr: null
+selection:                      # scripts/choose_thresholds.py (ViHOS val). Khai báo TRƯỚC khi chạy.
+  low_min_precision: 0.80       # vùng mid bắt đầu (DEMOTE)
+  high_min_precision: 0.95      # vùng high bắt đầu (REVIEW)
+  step: 0.01
+near_duplicate:                 # scripts/near_duplicates.py
+  analyzer: char_wb
+  ngram_range: [3, 5]
+  cosine: 0.9
 curve:                          # scripts/threshold_report.py, chỉ trên gold_dev
   thresholds: [0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95]
   prevalences: [0.01, 0.05, 0.10]

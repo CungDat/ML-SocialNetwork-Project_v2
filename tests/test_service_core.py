@@ -97,7 +97,7 @@ def test_placeholder_thresholds_cap_remove_to_review_and_say_so(tmp_path):
     r = make(tmp_path, FakeScorer(0.99)).moderate("c1", "đồ xyzzy")
     assert r["action"] == "REVIEW" and r["queued"] is True
     assert r["trace"]["original_action"] == "REMOVE"
-    assert r["trace"]["override_reason"] == "thresholds_placeholder"
+    assert r["trace"]["override_reason"] == "thresholds_not_from_gold"
     assert r["trace"]["thresholds_status"] == "placeholder"
 
 

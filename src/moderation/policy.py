@@ -5,7 +5,7 @@ from src.common.config import load_config
 
 ZONES = ("low", "mid", "high")
 REQUIRED = ("labels", "actions", "ladder", "strikes", "decision")
-THRESHOLD_STATUSES = ("placeholder", "chosen_on_gold")
+THRESHOLD_STATUSES = ("placeholder", "chosen_on_val", "chosen_on_gold")
 DECISION_KEYS =("model_output", "gate", "default_toxic_label", "rule_labels")
 STRIKE_KEYS = ("warn_at", "restrict_posting_at", "temp_ban_at")
 
