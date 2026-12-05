@@ -291,4 +291,5 @@ def test_decide_text_applies_rules_evasion_and_whitelist():
 
 def test_from_config_builds_engine_from_repo_files():
     eng = DecisionEngine.from_config()
-    assert eng.config_hash == ENGINE.config_hash
+    assert eng.config_hash == DecisionEngine(load_policy(), load_thresholds(load_policy())).config_hash
+    assert eng.thresholds["status"] == load_thresholds(load_policy())["status"]
