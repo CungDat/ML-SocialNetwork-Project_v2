@@ -1,23 +1,34 @@
 # Data card: test vàng (gold)
 
-**Trạng thái (2026-12-05): CHƯA CÓ DỮ LIỆU, CHƯA CÓ NHÃN.** Chỉ có công cụ và tiêu chuẩn nháp. AI được yêu cầu "tự đánh giá" nhưng không tạo văn bản và không gán nhãn vàng; ngưỡng tạm chọn trên ViHOS val.
+**Trạng thái (2026-12-05): đã có NGUỒN và bảng chờ gán. CHƯA CÓ NHÃN NÀO.** Ngưỡng tạm hiện chọn trên ViHOS val.
 
 ## Mục đích
 Đo mô hình trên nguồn khác ViHOS (domain shift), chọn ngưỡng (gold_dev) và đánh giá cuối (gold_test).
 
-## Cần người điền khi có dữ liệu
-- Nguồn và quyền sử dụng: (chưa chọn)
-- Thời gian thu thập, cách lấy mẫu: (chưa)
-- Người gán nhãn, số người: (chưa)
-- Kappa: lấy từ file do `scripts/kappa.py` ghi, không gõ tay
-- Kích thước và phân bố nhãn: lấy từ file do `scripts/split_gold.py` ghi
+## Nguồn
+- Hugging Face `p-storm/ptit-facebook-comments-spamham`, commit `5b904713bb2896ab8f6ff336545b9debd2489724`, file `labeled_v7.csv`, sha256 `7305d712996da3ff0dce1ea4142844b7629e9880bcac47ee38934f0b6e6cfbee`. Tải ngày 2026-12-05.
+- Theo trang dữ liệu: bình luận thu từ các nhóm Facebook công khai liên quan đến sinh viên PTIT.
+- Giấy phép ghi trên trang: **CC BY-NC 4.0** (phi thương mại, ghi nguồn). Người dùng chấp nhận ngày 2026-12-05 để dùng cho đồ án. Trích dẫn theo mục citation trên trang dữ liệu.
+- Trang mô tả nêu tên file và số dòng không khớp với kho; con số dùng ở đây là số đếm từ file đã tải (`results/gold_source_ptit_facebook.json`).
 
-## Quy trình
-1. `python scripts/make_gold_template.py --source <file.csv>`
-2. Hai người gán độc lập theo `docs/community_standards.md` (bản nháp, cần duyệt trước).
-3. `python scripts/kappa.py`, giải quyết bất đồng trong cột `final_label`.
-4. `python scripts/split_gold.py`
+## Xử lý
+- Chỉ giữ cột `text`. **Bỏ toàn bộ nhãn spam/ham** (có AI gợi ý) và các cột khác.
+- `scripts/prepare_gold_source.py` che số điện thoại, email, link và tên đứng đầu câu. Che theo mẫu: **còn có thể sót** tên giữa câu, biệt danh.
+- `scripts/make_gold_template.py` lấy mẫu ngẫu nhiên theo seed, loại câu trùng nhau và trùng ViHOS.
+- File dữ liệu nằm trong `data/gold/` (git-ignore). Không commit, không công bố lại nguyên văn.
+
+## Gán nhãn
+Hai người gán độc lập bằng `python tasks.py label --annotator a` và `--annotator b`, rồi `python tasks.py merge-gold`, `python scripts/kappa.py`, `python tasks.py label --annotator final`, `python scripts/split_gold.py`. Các bước sau đó: `docs/gold_workflow.md`.
+
+## Cần người điền
+- Ai gán, ngày gán.
+- Kappa và phân bố nhãn: lấy từ file do script ghi, không gõ tay.
+
+## Hạn chế
+- Một nguồn duy nhất: nhóm sinh viên một trường; không đại diện cho mạng xã hội Việt Nam.
+- Bộ gốc làm cho lọc spam; **tỉ lệ vi phạm có thể rất thấp**, khi đó recall đo được kém tin cậy.
+- Nếu nhãn HATE chỉ có đúng một câu thì `split_gold.py` từ chối chia (cần 0 hoặc ít nhất 2).
+- Câu trả lời được tách khỏi bài gốc nên người gán thiếu ngữ cảnh.
 
 ## Ràng buộc
-- Không lấy từ ViHOS hay VOZ-HSD. Không dùng AI gán nhãn vàng.
-- Dữ liệu thật chứa thông tin cá nhân: giữ trong `data/gold/` (git-ignore), ẩn danh trước khi công bố.
+- Không lấy từ ViHOS hay VOZ-HSD. Không dùng AI gán hoặc gợi ý nhãn vàng.

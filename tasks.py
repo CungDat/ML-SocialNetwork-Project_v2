@@ -77,6 +77,16 @@ def cmd_report(_: argparse.Namespace) -> int:
     return run("scripts/build_report.py")
 
 
+def cmd_label(a: argparse.Namespace) -> int:
+    ENV["GOLD_ANNOTATOR"] = a.annotator
+    return run("-m", "streamlit", "run", "scripts/label_app.py", "--server.address", "127.0.0.1",
+               "--server.port", a.port, "--browser.gatherUsageStats", "false")
+
+
+def cmd_merge_gold(a: argparse.Namespace) -> int:
+    return run("scripts/merge_gold.py", *(["--force"] if a.force else []))
+
+
 def cmd_smoke(_: argparse.Namespace) -> int:
     return run("scripts/smoke.py")
 
@@ -198,6 +208,13 @@ def main() -> int:
     p.add_argument("--port", default="8100")
     p.set_defaults(fn=cmd_serve_rec)
     sub.add_parser("report", help="bảng và biểu đồ báo cáo từ results/").set_defaults(fn=cmd_report)
+    p = sub.add_parser("label", help="giao diện gán nhãn vàng (chỉ máy cục bộ)")
+    p.add_argument("--annotator", required=True, choices=["a", "b", "final"])
+    p.add_argument("--port", default="8601")
+    p.set_defaults(fn=cmd_label)
+    p = sub.add_parser("merge-gold", help="ghép bảng của hai người gán")
+    p.add_argument("--force", action="store_true")
+    p.set_defaults(fn=cmd_merge_gold)
     sub.add_parser("smoke").set_defaults(fn=cmd_smoke)
     sub.add_parser("lint").set_defaults(fn=cmd_lint)
     sub.add_parser("clean").set_defaults(fn=cmd_clean)

@@ -5,7 +5,20 @@
 ```powershell
 python scripts/make_gold_template.py --source đường_dẫn_file.csv
 ```
-3. Hai người gán độc lập, rồi:
+3. Hai người gán độc lập bằng giao diện (mỗi người chỉ thấy bảng của mình), rồi ghép và chốt câu bất đồng:
+```powershell
+python tasks.py label --annotator a
+```
+```powershell
+python tasks.py label --annotator b
+```
+```powershell
+python tasks.py merge-gold
+```
+```powershell
+python tasks.py label --annotator final
+```
+Tính kappa (đo trên nhãn trước khi chốt) và chia:
 ```powershell
 python scripts/kappa.py
 ```
