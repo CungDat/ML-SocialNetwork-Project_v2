@@ -27,11 +27,23 @@ def load_bundle_scorer(cfg: dict, path: Path) -> TfidfScorer:
     return _load(Path(path) / registry.MODEL_FILE, Path(path) / registry.CALIBRATION_FILE, manifest["id"])
 
 
+def _load_phobert(cfg: dict):
+    from services.moderation.phobert_scorer import PhoBertScorer  # torch chỉ cần ở nhánh này
+
+    p, train_cfg = cfg["scorer"]["phobert"], load_config("phobert")
+    return PhoBertScorer.load(
+        ROOT / p["model_dir"], ROOT / p["calibration"], p["model_version"], load_config("data")["preprocess"],
+        tuple(load_config("calibration")["temperature"]["bounds"]), train_cfg["segmenter"],
+        train_cfg["train"]["max_len"], p["expected_sha256_prefix"])
+
+
 def load_scorer(cfg: dict, model_path: Path | None = None, registry_dir: Path | None = None) -> TfidfScorer | None:
     """model_path chỉ định thẳng; nếu không thì theo con trỏ registry; không có con trỏ thì mô hình mặc định.
     Con trỏ hoặc gói hỏng -> None (rule-only), KHÔNG lặng lẽ quay về mô hình mặc định."""
     reg = Path(registry_dir) if registry_dir else ROOT / load_config("feedback")["registry_dir"]
     try:
+        if model_path is None and cfg["scorer"]["kind"] == "phobert":
+            return _load_phobert(cfg)
         if model_path is None:
             active = registry.active_id(reg)
             if active:

@@ -65,6 +65,8 @@ def validate_service_config(cfg: dict, policy: dict) -> None:
     if not isinstance(fb["rescore"], bool):
         raise ValueError("fallback.rescore phải là bool")
     s = cfg["scorer"]
+    if s["kind"] not in ("tfidf", "phobert"):
+        raise ValueError("scorer.kind phải là tfidf hoặc phobert")
     if not s["timeout_s"] > 0 or not s["max_inflight"] >= 1:
         raise ValueError("scorer.timeout_s phải > 0 và scorer.max_inflight phải >= 1")
     b, w = cfg["breaker"], cfg["worker"]

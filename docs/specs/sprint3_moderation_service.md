@@ -142,6 +142,8 @@ Fallback không bao giờ `REMOVE`. Bảng này nằm trong cấu hình, không 
 
 **3.5 mã xong (2026-12-02):** `GET /metrics` (văn bản Prometheus, chỉ số đếm lấy từ DB, không xác thực, `services/moderation/metrics.py`); `scripts/bench_latency.py` đo `/moderate` tuần tự qua HTTP, từ chối ghi nếu có quyết định degraded; kết quả ghi vào `results/` theo tên đích đo; test `tests/test_service_metrics.py`. Đã đo một lần mỗi đích: `results/latency_service_local.json` và `results/latency_service_docker.json` (không chép số vào tài liệu). Điều kiện đo và nhận định: **việc tay, chưa viết**.
 
+**3.6 mã xong (2026-12-05), CHƯA chạy với trọng số thật:** `services/moderation/phobert_scorer.py`, bật bằng `scorer.kind: phobert` trong `configs/service.yaml`; kiểm sha256 trọng số; không tự quay về TF-IDF khi nạp lỗi. Test dùng mô hình tí hon tạo tại chỗ. Cần tải thư mục trọng số vào `models/`, đo độ trễ CPU (có thể phải tăng `scorer.timeout_s`) và chỉ chạy ngoài Docker (image chưa có torch).
+
 Mỗi slice: test đỏ → code → `python tasks.py test` xanh → commit nhỏ. Nếu 3.3 chưa xong cuối ngày 6/12: kích hoạt cổng cắt (bỏ newsfeed sâu).
 
 Ở lõi, job `rescore` được ghi vào bảng nhưng chỉ được xử lý từ slice 3.4.

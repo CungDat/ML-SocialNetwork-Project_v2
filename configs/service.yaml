@@ -7,7 +7,13 @@ limits:
   max_content_id_chars: 200
   max_author_id_chars: 200
 scorer:
+  kind: tfidf                      # tfidf | phobert
   model_version: tfidf_char_word_lr
+  phobert:                         # chỉ dùng khi kind: phobert (cần torch, transformers, underthesea)
+    model_dir: models/phobert_vihos           # tải từ Drive của tác giả; không có trong repo
+    calibration: results/calibration_phobert_vihos.json
+    model_version: phobert_vihos
+    expected_sha256_prefix: "894279f9d978711d"   # model.safetensors của lần train đã báo cáo
   timeout_s: 2.0                   # quá hạn -> fallback rule-only
   max_inflight: 4                  # số lệnh chấm đang chạy tối đa; đầy -> fallback ngay
 # N lỗi/quá hạn liên tiếp -> không gọi mô hình trong open_s giây, sau đó thử một lệnh.
