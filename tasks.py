@@ -105,6 +105,8 @@ RESULT_STEPS = [
     ("scripts/rule_evidence.py",),
     ("scripts/eval_adversarial.py",),
     ("scripts/eval_pipeline.py",),
+    ("scripts/choose_thresholds.py",),
+    ("scripts/near_duplicates.py",),
     ("scripts/compare.py",),
 ]
 VOZ_STEP = ("scripts/analyze_voz.py",)

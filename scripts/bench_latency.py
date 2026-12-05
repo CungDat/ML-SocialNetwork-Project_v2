@@ -70,6 +70,45 @@ def run_bench(client, texts: list[str], warmup: int, n: int | None, clock=time.p
     }
 
 
+def machine_conditions() -> dict:
+    """Điều kiện đo script tự đọc được. Tải nền và cách đặt máy vẫn do người ghi. Không có tên người dùng."""
+    ram, ac = None, None
+    if sys.platform == "win32":
+        import ctypes
+
+        class Memory(ctypes.Structure):
+            _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
+                (n, ctypes.c_ulonglong) for n in ("total", "avail", "tp", "ap", "tv", "av", "ext")]
+
+        class Power(ctypes.Structure):
+            _fields_ = [("ac", ctypes.c_byte), ("flag", ctypes.c_byte), ("percent", ctypes.c_byte),
+                        ("saver", ctypes.c_byte), ("life", ctypes.c_ulong), ("full", ctypes.c_ulong)]
+
+        m = Memory(length=ctypes.sizeof(Memory))
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
+            ram = round(m.total / 2**30, 1)
+        power = Power()
+        if ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(power)) and power.ac in (0, 1):
+            ac = bool(power.ac)
+    else:
+        try:
+            ram = round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30, 1)
+        except (ValueError, OSError):
+            pass
+    return {"cpu": platform.processor(), "cpu_count": os.cpu_count(), "total_ram_gb": ram, "on_ac_power": ac,
+            "platform": platform.platform(), "python": platform.python_version()}
+
+
+def summarise_repeats(runs: list[dict]) -> dict:
+    if len(runs) < 2:
+        raise ValueError("cần ít nhất 2 lần đo")
+    out = {"n_runs": len(runs), "n_per_run": runs[0]["n"]}
+    for key in ("p50", "p95", "p99"):
+        values = [r["latency_ms"][key] for r in runs]
+        out[key] = {"median": float(np.median(values)), "min": float(min(values)), "max": float(max(values))}
+    return out
+
+
 def report(metrics: dict, label: str, cfg: dict) -> Path:
     if not re.fullmatch(r"[a-z0-9_]+", label):
         raise ValueError("label chỉ gồm a-z, 0-9, _")
@@ -122,6 +161,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--url", help="đo service đang chạy sẵn (phải kèm --label)")
     parser.add_argument("--label", help="tên đích đo, dùng trong tên file kết quả")
+    parser.add_argument("--repeat", type=int, default=1, help="đo nhiều lần, ghi thêm latency_service_<label>_repeats")
     parser.add_argument("--serve", nargs=2, metavar=("DB", "PORT"), help=argparse.SUPPRESS)
     a = parser.parse_args()
     if a.serve:
@@ -146,7 +186,8 @@ def main() -> int:
         try:
             with httpx.Client(base_url=url, timeout=bench["timeout_s"]) as client:
                 _wait_ready(client, server, bench["timeout_s"])
-                metrics = run_bench(client, texts, bench["warmup"], bench["n"])
+                runs = [run_bench(client, texts, bench["warmup"], bench["n"]) for _ in range(max(a.repeat, 1))]
+                metrics = runs[-1]
         except (BenchFailed, httpx.HTTPError) as e:
             print(f"ĐO LỖI: {e}", file=sys.stderr)
             return 1
@@ -154,7 +195,14 @@ def main() -> int:
             if server is not None:
                 server.terminate()
                 server.wait(timeout=20)
-    out = report(metrics, a.label or "local", cfg)
+    label = a.label or "local"
+    if len(runs) > 1:
+        out = write_report(f"latency_service_{label}_repeats", {**summarise_repeats(runs), "runs": runs}, meta={
+            "dataset": "vihos", "split": "test", "synthetic": False, "target": label, "concurrency": 1,
+            "conditions": machine_conditions(),
+            "client_note": "client HTTP tuần tự trên cùng máy; tải nền không được kiểm soát"})
+    else:
+        out = report(metrics, label, cfg)
     print(f"Written: {out}")
     return 0
 

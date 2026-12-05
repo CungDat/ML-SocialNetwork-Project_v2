@@ -29,7 +29,7 @@ def test_runs_every_step_in_dependency_order(calls):
     order = names(calls)
     assert order == ["scripts/build_vihos_splits.py", "src.moderation.train_tfidf", "scripts/calibrate.py",
                      "scripts/rule_evidence.py", "scripts/eval_adversarial.py", "scripts/eval_pipeline.py",
-                     "scripts/compare.py", *[step[0] for step in tasks.NEWSFEED_STEPS]]
+                     "scripts/choose_thresholds.py", "scripts/near_duplicates.py", "scripts/compare.py", *[step[0] for step in tasks.NEWSFEED_STEPS]]
     assert calls[2] == ("scripts/calibrate.py", "tfidf")
 
 
