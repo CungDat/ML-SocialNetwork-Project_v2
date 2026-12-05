@@ -6,6 +6,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from src.moderation.decision import DecisionEngine
+from src.moderation.policy import load_policy
+from tests.fixed_thresholds import FIXED
 from src.common.config import ROOT, load_config
 from src.moderation.policy import load_policy
 from src.moderation.rules import RuleSet
@@ -154,6 +157,8 @@ def pipeline_env(tmp_path, monkeypatch, calibration=True, model=True):
             json.dumps({"metrics": {"temperature": 2.0}}), encoding="utf-8")
     monkeypatch.setattr(joblib, "load", lambda path: FakeModel())
     monkeypatch.setattr(mod, "build_vihos_splits", fake_splits)
+    engine = DecisionEngine(load_policy(), {**FIXED, "status": load_config("thresholds")["status"]})
+    monkeypatch.setattr(mod.DecisionEngine, "from_config", classmethod(lambda cls: engine))
     return mod, reports
 
 

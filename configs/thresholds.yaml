@@ -1,15 +1,17 @@
-# PLACEHOLDER - ngưỡng thật phải chọn bằng PR curve trên test vàng (Sprint 2, làm tay).
-# Ý nghĩa: p = P(độc hại) ĐÃ HIỆU CHỈNH của mô hình nhị phân (policy.yaml: decision.gate = p_toxic).
-# Nhãn (OFFENSIVE/HATE) lấy từ rule; ngưỡng per_label áp cho nhãn đó. Xem docs/specs/sprint2_decision_engine.md.
-#   p < low  -> vùng low ; low <= p < high -> vùng mid ; p >= high -> vùng high
-# status: placeholder = chưa chọn bằng PR curve trên gold. Đổi sang chosen_on_gold SAU KHI bạn chọn ngưỡng cuối;
-# bảng so sánh gắn cảnh báo mọi kết quả pipeline cho đến lúc đó.
-status: placeholder
+# Ngưỡng trên P(độc hại) ĐÃ HIỆU CHỈNH. p < low -> vùng low ; low <= p < high -> mid ; p >= high -> high.
+# status: chosen_on_val = default/OFFENSIVE do scripts/choose_thresholds.py chọn trên ViHOS VAL theo
+# configs/quality.yaml: selection (người dùng giao AI chọn ngày 2026-12-05). KHÔNG phải test vàng.
+# HATE: không đủ dữ liệu để chọn, giữ giá trị đặt tay. Chỉ ghi chosen_on_gold sau khi chọn trên gold do NGƯỜI gán.
+status: chosen_on_val
 default:
-  low: 0.50
-  high: 0.90
+  low: 0.26
+  high: 0.77
 per_label:
-  OFFENSIVE: {low: 0.50, high: 0.90}
-  HATE:      {low: 0.40, high: 0.95}   # tự động gỡ chỉ khi rất chắc (ưu tiên precision)
+  OFFENSIVE:
+    low: 0.26
+    high: 0.77
+  HATE:
+    low: 0.4
+    high: 0.95
 tightened_for_new_accounts:
   delta_high: -0.05

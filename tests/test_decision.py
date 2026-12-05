@@ -11,14 +11,23 @@ import pytest
 from src.moderation.decision import Decision, DecisionEngine
 from src.moderation.policy import load_policy, load_thresholds
 from src.moderation.rules import RuleHit, RuleSet
+from tests.fixed_thresholds import FIXED
 
 POLICY = load_policy()
-TH = load_thresholds(POLICY)
+TH = copy.deepcopy(FIXED)
 ENGINE = DecisionEngine(POLICY, TH)
 RANK = {a: i for i, a in enumerate(POLICY["actions"])}
 NEUTRAL = POLICY["neutral_label"]
 TOXIC_LABELS = [lab for lab in POLICY["labels"] if lab != NEUTRAL]
 DELTA = TH["tightened_for_new_accounts"]["delta_high"]
+
+
+def test_the_shipped_threshold_file_drives_a_monotonic_engine():
+    engine = DecisionEngine(POLICY, load_thresholds(POLICY))
+    for hits in ([], [RuleHit("r", "HATE", "x", (0, 1), "plain")]):
+        for new in (False, True):
+            ranks = [POLICY["actions"].index(engine.decide(p / 100, hits, new).action) for p in range(101)]
+            assert ranks == sorted(ranks)
 
 
 def hit(label="HATE", rule_id="r1", text="xyz"):

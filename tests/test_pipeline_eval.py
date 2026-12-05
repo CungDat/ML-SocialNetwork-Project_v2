@@ -6,11 +6,12 @@ import pytest
 
 from src.moderation.decision import DecisionEngine
 from src.moderation.pipeline_eval import evaluate_pipeline
-from src.moderation.policy import load_policy, load_thresholds
+from src.moderation.policy import load_policy
 from src.moderation.rules import RuleSet
+from tests.fixed_thresholds import FIXED
 
 POLICY = load_policy()
-TH = load_thresholds(POLICY)
+TH = copy.deepcopy(FIXED)
 ENGINE = DecisionEngine(POLICY, TH)
 NORM = {"collapse_repeats_max_run": 1, "join_separators": ["."], "leet_map": {}}
 NO_RULES = RuleSet.from_config({"normalization": NORM, "rules": [], "whitelist": []}, POLICY)
