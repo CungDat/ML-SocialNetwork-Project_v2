@@ -1,16 +1,18 @@
 """Tầng rule: chuẩn hóa chống né + khớp từ/cụm theo ranh giới từ + whitelist (Slice 2.1).
 
 Chuẩn hóa (cùng một cách cho văn bản và pattern), tạo hai "góc nhìn" của văn bản:
-- plain : chữ thường, NFC, bỏ zero-width/URL/mention, gộp ký tự lặp, đổi leetspeak (token có cả chữ và
-          ký tự trong leet_map), dấu câu -> khoảng trắng.
+- plain : (tùy chọn) NFKC và đổi chữ giống hệt, rồi chữ thường, NFC, bỏ zero-width/URL/mention, gộp ký tự
+          lặp, đổi leetspeak (token có cả chữ và ký tự trong leet_map), dấu câu -> khoảng trắng.
 - joined: như plain nhưng nối các chuỗi >=2 chữ cái đơn tách bằng ký tự phân cách ("n.g.u", "n g u" -> "ngu").
 Hit từ góc nhìn joined chỉ được thêm nếu cùng (rule_id, matched_text) chưa có ở plain.
 Rủi ro đã biết của joined: chuỗi chữ cái đơn hợp pháp ("a b") cũng bị nối; whitelist là lối thoát.
-Chưa xử lý: viết liền không dấu cách ("concho" khi pattern là "con cho"), homoglyph ngoài leet_map.
+          Góc nhìn joined còn xóa ký tự trong inner_punct nằm giữa hai chữ ("x!yz" -> "xyz").
+Chưa xử lý: viết liền không dấu cách ("concho" khi pattern là "con cho"), chữ giống hệt ngoài bảng confusables.
 """
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass, field
 
 from src.common.config import load_config
@@ -61,8 +63,19 @@ def _validate_norm(norm: dict) -> dict:
     strip_mentions = norm.get("strip_mentions", False)
     if not isinstance(strip_mentions, bool):
         raise ValueError("normalization.strip_mentions phải là bool")
+    nfkc = norm.get("unicode_nfkc", False)
+    if not isinstance(nfkc, bool):
+        raise ValueError("normalization.unicode_nfkc phải là bool")
+    confusables = norm.get("confusables", {})
+    if not all(isinstance(k, str) and len(k) == 1 and isinstance(v, str) and len(v) == 1
+               for k, v in confusables.items()):
+        raise ValueError("normalization.confusables phải ánh xạ ký tự đơn -> ký tự đơn")
+    inner = norm.get("inner_punct", [])
+    if not all(isinstance(c, str) and len(c) == 1 and not c.isalnum() and not c.isspace() for c in inner):
+        raise ValueError("normalization.inner_punct phải là danh sách ký tự dấu đơn")
     return {"collapse_repeats_max_run": run, "join_separators": list(seps), "leet_map": dict(leet),
-            "strip_mentions": strip_mentions}
+            "strip_mentions": strip_mentions, "unicode_nfkc": nfkc, "confusables": dict(confusables),
+            "inner_punct": list(inner)}
 
 
 class Normalizer:
@@ -70,10 +83,18 @@ class Normalizer:
         self.cfg = _validate_norm(norm or {})
         sep_chars = "".join(re.escape(s) for s in self.cfg["join_separators"])
         self._split_re = re.compile(rf"[\s{sep_chars}]+")
+        self._confusables = str.maketrans({**self.cfg["confusables"],
+                                           **{k.upper(): v for k, v in self.cfg["confusables"].items()}})
+        inner = "".join(re.escape(c) for c in self.cfg["inner_punct"])
+        self._inner_re = re.compile(rf"(?<=[^\W\d_])[{inner}]+(?=[^\W\d_])") if inner else None
 
     def _prep(self, text: object) -> str:
         # Mặc định KHÔNG xóa mention: "n@y"/"xyz@bc" là leetspeak, và regex mention sẽ xóa "@y"/"@bc" trước
         # khi giải mã. Đánh đổi: tên người dùng trong mention cũng được rule xét (whitelist là lối thoát).
+        if isinstance(text, str):
+            if self.cfg["unicode_nfkc"]:
+                text = unicodedata.normalize("NFKC", text)
+            text = text.translate(self._confusables)
         return normalize_text(
             text,
             {"lowercase": True, "collapse_repeats_max_run": self.cfg["collapse_repeats_max_run"],
@@ -93,7 +114,10 @@ class Normalizer:
         return self._finish(self._prep(text).split())
 
     def joined(self, text: object) -> str:
-        tokens = [t for t in self._split_re.split(self._prep(text)) if t]
+        prepared = self._prep(text)
+        if self._inner_re is not None:
+            prepared = self._inner_re.sub("", prepared)
+        tokens = [t for t in self._split_re.split(prepared) if t]
         out: list[str] = []
         run: list[str] = []
 

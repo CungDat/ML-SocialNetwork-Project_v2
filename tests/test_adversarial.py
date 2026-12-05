@@ -209,15 +209,14 @@ def test_robustness_reports_drop_for_a_model_that_only_matches_exact_words():
     assert r["per_kind"]["dot_sep"]["recall"] == 0.0 and r["per_kind"]["dot_sep"]["recall_drop"] == 1.0
     assert r["per_kind"]["case_mix"]["recall"] == 1.0 and r["per_kind"]["case_mix"]["recall_drop"] == 0.0
     assert set(r["per_kind"]) == set(ADV["kinds"])
-    assert r["per_kind"]["leet"]["in_scope"] and not r["per_kind"]["fullwidth"]["in_scope"]
+    assert r["per_kind"]["leet"]["in_scope"] and not r["per_kind"]["accent_strip"]["in_scope"]
 
 
 def test_robustness_transform_can_restore_detection():
     joined = Normalizer(NORM).joined
     r = model_robustness(keyword_model, TEXTS, LABELS, ALL_WORDS, seed=1, leet_map=LEET, transform=joined)
-    for kind in ("dot_sep", "space_sep", "hyphen_sep", "zero_width", "case_mix", "elongate"):
+    for kind in ("dot_sep", "space_sep", "hyphen_sep", "zero_width", "case_mix", "elongate", "fullwidth"):
         assert r["per_kind"][kind]["recall"] == 1.0, kind
-    assert r["per_kind"]["fullwidth"]["recall"] == 0.0  # lỗ hổng đã biết không được che
 
 
 def test_robustness_fpr_change_is_reported():

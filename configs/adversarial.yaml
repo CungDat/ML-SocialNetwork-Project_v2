@@ -15,11 +15,11 @@ kinds:
   fullwidth:   {}                        # chữ rộng đầy đủ
   concat:      {}                        # bỏ khoảng trắng giữa các từ
 # Phạm vi thiết kế của tầng rule (docs/specs/sprint2_decision_engine.md mục 3).
-in_scope: [elongate, dot_sep, space_sep, hyphen_sep, leet, zero_width, case_mix, concat]
-# Lỗ hổng ĐÃ BIẾT, ghi nhận bằng đo đạc chứ không giấu. accent_strip chỉ bắt được với rule accent_insensitive.
-# Cách vá rẻ (chưa làm, cần bạn quyết định): fullwidth -> NFKC; homoglyph -> bảng confusables; inner_punct -> thêm ký tự
-# phân cách (đánh đổi: tăng dương tính giả).
-known_gaps: [accent_strip, inner_punct, homoglyph, fullwidth]
+in_scope: [elongate, dot_sep, space_sep, hyphen_sep, leet, zero_width, case_mix, concat, inner_punct, homoglyph, fullwidth]
+# Lỗ hổng ĐÃ BIẾT, ghi nhận bằng đo đạc chứ không giấu. accent_strip chỉ bắt được với rule accent_insensitive (cố ý
+# giữ). fullwidth, homoglyph, inner_punct đã vá ở normalization của rules.yaml (2026-12-05). Mô hình TF-IDF không
+# được vá: nó vẫn nhận văn bản thô.
+known_gaps: [accent_strip]
 # Giới hạn đã biết của leet: từ chỉ gồm chữ có trong leet_map có thể thành toàn chữ số ("tosa" -> "7054"), và token
 # toàn chữ số cố ý KHÔNG được giải mã (bảo vệ số thật), nên có thể sót. Rule nên có >= 1 chữ ngoài leet_map.
 # Câu dẫn vô hại để đo tầng rule không phụ thuộc dữ liệu ngoài; {w} là từ/cụm đích.

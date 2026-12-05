@@ -5,6 +5,30 @@ normalization:                  # áp dụng cho văn bản và cho pattern (cù
   collapse_repeats_max_run: 1   # "ngooooo" -> "ngo": kéo dài ký tự không né được rule
   strip_mentions: false         # false: "n@y" (leetspeak) không bị xóa như mention; true nếu muốn bỏ tên @user
   join_separators: [".", "-", "_", "*", "+", ",", "/", "|"]   # "n.g.u", "n g u", "n-g-u" -> "ngu"
+  # Vá lỗ hổng né đã đo (2026-12-05, AI tự sửa theo yêu cầu người dùng; CHƯA được người duyệt):
+  unicode_nfkc: true            # chữ rộng đầy đủ "ｘ" -> "x"
+  inner_punct: ["!", "#", "~", "%"]   # "x!yz" -> "xyz" (chỉ ở góc nhìn joined, giữa hai chữ)
+  confusables:                  # chữ Kirin/Hy Lạp giống hệt chữ Latin
+    "а": a
+    "е": e
+    "о": o
+    "р": p
+    "с": c
+    "у": y
+    "х": x
+    "і": i
+    "ј": j
+    "ѕ": s
+    "ԁ": d
+    "һ": h
+    "к": k
+    "м": m
+    "т": t
+    "в": b
+    "ο": o
+    "α": a
+    "ν": v
+    "ρ": p
   leet_map:                     # chỉ áp cho token có cả chữ và ký tự này (số thuần không đổi)
     "0": o
     "1": i

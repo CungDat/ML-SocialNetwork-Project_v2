@@ -81,7 +81,6 @@ def test_known_gaps_are_measured_as_gaps_and_not_hidden():
     for kind in ADV["known_gaps"]:
         k = res["per_kind"][kind]
         assert not k["in_scope"] and k["recall"] < 1.0, kind
-    assert res["per_kind"]["fullwidth"]["recall"] == 0.0 and res["per_kind"]["inner_punct"]["recall"] == 0.0
 
 
 def test_accent_strip_is_caught_only_by_accent_insensitive_rules():
