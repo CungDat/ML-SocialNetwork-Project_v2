@@ -7,7 +7,7 @@
 | TF-IDF + LR | 1633 | 0.8653 | 0.8652 | 0.8651 | 0.8586 | 0.9401 | 0.0807 |
 | PhoBERT (1 seed) | 1633 | 0.8861 | 0.8861 | 0.8798 | 0.8886 | 0.9552 | 0.0495 |
 
-Nguồn: `tfidf_vihos_test.json` (commit cb65698); `phobert_vihos_test.json` (commit unknown)
+Nguồn: `tfidf_vihos_test.json` (commit 4844f70); `phobert_vihos_test.json` (commit unknown)
 
 ## Hiệu chỉnh xác suất (test ViHOS)
 
@@ -18,7 +18,7 @@ Nguồn: `tfidf_vihos_test.json` (commit cb65698); `phobert_vihos_test.json` (co
 | phobert | trước | 1.4027 | 0.3078 | 0.0898 | 0.0553 |
 | phobert | sau | 1.4027 | 0.2883 | 0.0862 | 0.0284 |
 
-Nguồn: `calibration_tfidf_vihos.json` (commit cb65698); `calibration_phobert_vihos.json` (commit unknown)
+Nguồn: `calibration_tfidf_vihos.json` (commit 4844f70); `calibration_phobert_vihos.json` (commit unknown)
 
 ## Độ bền trước né tránh
 
@@ -28,17 +28,17 @@ Nguồn: `calibration_tfidf_vihos.json` (commit cb65698); `calibration_phobert_v
 | elongate | 0.7297 | 0.8573 |
 | dot_sep | 0.7159 | 0.7559 |
 | space_sep | 0.7259 | 0.7409 |
-| hyphen_sep | 0.6658 | 0.7647 |
+| hyphen_sep | 0.6658 | 0.7635 |
 | leet | 0.8023 | 0.8511 |
 | zero_width | 0.7509 | 0.8573 |
 | case_mix | 0.8586 | 0.8586 |
 | accent_strip | 0.8611 | 0.8623 |
-| inner_punct | 0.8060 | 0.8310 |
-| homoglyph | 0.7997 | 0.8060 |
-| fullwidth | 0.6108 | 0.6133 |
-| concat | 0.6070 | 0.6158 |
+| inner_punct | 0.8060 | 0.8611 |
+| homoglyph | 0.7997 | 0.8573 |
+| fullwidth | 0.6108 | 0.8573 |
+| concat | 0.6070 | 0.6145 |
 
-Nguồn: `adversarial_models_vihos.json` (commit cb65698)
+Nguồn: `adversarial_models_vihos.json` (commit 4844f70)
 
 ## Độ trễ kiểm duyệt (tải tuần tự)
 
@@ -61,7 +61,7 @@ Nguồn: `latency_service_local.json` (commit 4cefeaf); `latency_service_docker.
 | lambdamart | 0.6181 | 0.0054 | 0.5167 | 0.0081 |
 | oracle_reference | 0.6622 | 0.0041 | 0.5767 | 0.0064 |
 
-Nguồn: `simulated/newsfeed_robustness.json` (commit cb65698)
+Nguồn: `simulated/newsfeed_robustness.json` (commit 4844f70)
 
 ## MÔ PHỎNG - ablation newsfeed
 

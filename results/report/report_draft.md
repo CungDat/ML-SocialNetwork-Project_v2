@@ -1,0 +1,68 @@
+# NHÁP chương thực nghiệm (AI soạn, tác giả phải đọc, sửa và chịu trách nhiệm)
+
+> Số liệu được `python tasks.py report` điền từ `results/`; không sửa số trong file sinh ra. Nhận định là **bản nháp do AI viết** dựa trên số tại thời điểm soạn: nếu số đổi, đọc lại từng câu. **Chưa có test vàng**: không phần nào dưới đây chứng minh hiệu quả ngoài ViHOS.
+
+## 1. Dữ liệu và cách chia
+ViHOS được gộp rồi chia lại: train 7619, val 1633, test 1633 câu. Nhãn câu suy từ span; đây là giả định của dự án. Tỉ lệ độc hại gần một nửa, không phải của một nền tảng thật.
+
+## 2. Mô hình
+| Mô hình | Accuracy | Macro-F1 | PR-AUC | ECE |
+|---|---|---|---|---|
+| TF-IDF + LR | 0.8653 | 0.8652 | 0.9401 | 0.0807 |
+| PhoBERT (một seed) | 0.8861 | 0.8861 | 0.9552 | 0.0495 |
+
+**Nhận định nháp.** PhoBERT cao hơn mô hình nền ở cả accuracy, Macro-F1 và PR-AUC trên cùng tập test. Mới có một lần train nên chưa nói được mức hơn này có bền qua các seed hay không. Mô hình nền vẫn là mô hình chạy trong service vì nhẹ và chạy được trên CPU.
+
+**Hiệu chỉnh.** Temperature scaling fit trên val đưa ECE (theo lớp dương) của TF-IDF trên test từ 0.0808 xuống 0.0220, không đổi thứ tự xếp hạng.
+
+## 3. Ngưỡng
+Chưa có test vàng, nên ngưỡng của nhãn độc hại mặc định được chọn trên **val** theo tiêu chí khai báo trước (precision tối thiểu 0.8000 cho vùng giữa, 0.9500 cho vùng cao): low = 0.2600, high = 0.7700. Ngưỡng cho nhãn HATE giữ giá trị đặt tay vì chỉ 5 câu val khớp rule.
+
+Trên test, pipeline đầy đủ:
+
+| Mức | Precision | Recall | F1 |
+|---|---|---|---|
+| Mọi hành động khác ALLOW | 0.7835 | 0.9287 | 0.8499 |
+| REVIEW hoặc REMOVE | 0.9353 | 0.7234 | 0.8158 |
+
+**Nhận định nháp.**
+- Tiêu chí precision đo gộp "từ ngưỡng trở lên", nên dải giữa yếu hơn nhiều: trong các bài bị `DEMOTE` trên test chỉ 0.4985 là độc hại thật. Hạ phân phối ở dải này sẽ ảnh hưởng nhiều bài lành; nên xem lại ngưỡng thấp khi có gold, có thể theo precision của riêng dải.
+- So precision của mức `REVIEW` hoặc `REMOVE` ở bảng trên với mục tiêu vùng cao đã đặt trên val: trên test nó thấp hơn một chút. Tiêu chí đạt trên val không bảo đảm giữ nguyên trên tập khác.
+- Ở prevalence giả định 5%, precision tại ngưỡng cao ước tính trên val chỉ còn 0.5176. Vì vậy service không tự gỡ khi ngưỡng chưa được chọn trên gold.
+
+## 4. Tầng rule và độ bền trước né tránh
+Ba rule nháp đạt precision 0.9000 nhưng recall chỉ 0.0113 trên test: đây là lưới an toàn, không phải bộ phân loại.
+
+Recall của TF-IDF trên văn bản bị biến đổi (thô, rồi sau chuẩn hóa của tầng rule):
+
+| Biến đổi | Thô | Sau chuẩn hóa |
+|---|---|---|
+| không biến đổi | 0.8586 | 0.8573 |
+| chữ rộng đầy đủ | 0.6108 | 0.8573 |
+| tách bằng dấu chấm | 0.7159 | 0.7559 |
+| viết liền | 0.6070 | 0.6145 |
+
+**Nhận định nháp.** Mô hình nhận văn bản thô nên nhiều kiểu né làm recall giảm rõ. Đưa chuẩn hóa của tầng rule vào trước mô hình lấy lại được phần lớn với một số kiểu, nhưng không cứu được viết liền. Service hiện chưa áp chuẩn hóa này cho mô hình: muốn áp cần hiệu chỉnh và đánh giá lại. Đây là hướng cải tiến trực tiếp nhất.
+
+## 5. Kiểm tra gần-trùng
+Có 25 câu test gần trùng với train. Accuracy toàn bộ là 0.8653, bỏ các câu đó là 0.8644. **Nhận định nháp:** ảnh hưởng nhỏ, không đổi kết luận.
+
+## 6. Độ trễ (CPU, tải tuần tự)
+Qua 5 lần đo trên máy phát triển: trung vị của p50 23.8 ms, p95 34.6 ms, p99 73.1 ms (p99 dao động đến 345.4 ms).
+
+**Nhận định nháp.** Lần đo lặp đầu tiên cho thấy đuôi độ trễ cao do worker nền giữ khóa ghi mỗi lần thăm hàng đợi; đã sửa. Vẫn còn một số ít lần ghi DB rất chậm. Máy đo không được cô lập tải nền (tác giả cần ghi điều kiện thực tế). Chưa đo tải đồng thời và chưa đo PhoBERT.
+
+## 7. Newsfeed (MÔ PHỎNG)
+| Hệ thống (MÔ PHỎNG, trung bình 5 seed) | NDCG@10 |
+|---|---|
+| ngẫu nhiên | 0.5147 |
+| heuristic | 0.6075 |
+| LambdaMART | 0.6181 |
+| trần tham chiếu | 0.6622 |
+
+LambdaMART trừ baseline tốt nhất: 0.0106 (dương ở 4 seed). Bỏ nhóm feature chủ đề làm giảm 0.0289.
+
+**Nhận định nháp.** Trên dữ liệu mô phỏng, mô hình học hơn heuristic một khoảng nhỏ và không nhất quán ở mọi seed; phần lớn lợi ích đến từ việc đoán sở thích chủ đề, đúng với cách dữ liệu được sinh. Kết quả chỉ chứng minh pipeline và cách đánh giá hoạt động. Một lỗi để vị trí hiển thị lọt vào mô hình đã được phát hiện và sửa; cần nêu trong báo cáo.
+
+## 8. Điều chưa làm được
+Test vàng và ngưỡng chọn trên gold; đồng thuận giữa người gán; PhoBERT nhiều seed và trong service; tải đồng thời; dữ liệu newsfeed thật.
