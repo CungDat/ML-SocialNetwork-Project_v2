@@ -40,3 +40,9 @@ Tự rà soát bởi AI, theo từng mốc. Không có con số đo mới gõ ta
 
 ## Việc chỉ người làm được
 Gán nhãn gold (hai người, `docs/gold_workflow.md`), duyệt rule và tiêu chuẩn, chọn ngưỡng cuối trên gold_dev, đặt mức cổng chất lượng, đọc và sửa báo cáo nháp, quay video demo, đưa repo lên remote riêng, tùy chọn tải trọng số PhoBERT và chạy nhiều seed trên Colab.
+
+## Đánh giá lại sau khi vá (2026-12-06)
+- `python tasks.py test`: toàn bộ xanh sau các sửa.
+- Demo end-to-end (`scripts/demo_e2e.py`) chạy xanh trên service cục bộ có bật cả hai token; gọi `/moderate` không token nhận 401.
+- Demo trong Docker **chưa chạy lại** sau các sửa: Docker Desktop không khởi động được trong phiên rà soát (lỗi socket cũ, cần đổi tên thư mục theo sự đồng ý của người dùng). Chạy lại bằng `docs/demo_runbook.md` khi Docker hoạt động.
+- Khảo sát tải 32 luồng lặp lại: không lỗi HTTP, DB nhất quán, kết quả cùng mức với lần đầu.
