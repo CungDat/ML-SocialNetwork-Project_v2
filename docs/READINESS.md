@@ -44,5 +44,5 @@ Gán nhãn gold (hai người, `docs/gold_workflow.md`), duyệt rule và tiêu 
 ## Đánh giá lại sau khi vá (2026-12-06)
 - `python tasks.py test`: toàn bộ xanh sau các sửa.
 - Demo end-to-end (`scripts/demo_e2e.py`) chạy xanh trên service cục bộ có bật cả hai token; gọi `/moderate` không token nhận 401.
-- Demo trong Docker **chưa chạy lại** sau các sửa: Docker Desktop (4.64.0) tự thoát với hộp thoại lỗi dù đã đổi tên thư mục `run` theo sự đồng ý của người dùng; distro WSL `docker-desktop` ở trạng thái Stopped. Cần người dùng mở Docker Desktop, đọc thông báo lỗi, rồi chạy lại theo `docs/demo_runbook.md`.
+- Demo trong Docker: build lại ảnh, `docker compose up --wait` healthy, `scripts/demo_e2e.py` xanh với cả hai token, `/health` báo `backend_auth: true`, `/moderate` không token nhận 401. Docker Desktop phải đổi tên ba thư mục socket cũ (`run`, `docker-secrets-engine`, rồi `run` lần nữa) theo sự đồng ý của người dùng mới khởi động được; các thư mục `.bak-*` còn đó, xóa tay khi không cần.
 - Khảo sát tải 32 luồng lặp lại: không lỗi HTTP, DB nhất quán, kết quả cùng mức với lần đầu.
