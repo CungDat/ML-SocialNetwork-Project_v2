@@ -32,3 +32,9 @@ Hai người gán độc lập bằng `python tasks.py label --annotator a` và 
 
 ## Ràng buộc
 - Không lấy từ ViHOS hay VOZ-HSD. Không dùng AI gán hoặc gợi ý nhãn vàng.
+
+## Bộ nhãn thay thế do AI gán (2026-12-06, theo yêu cầu của người dùng)
+- `data/gold/ai_proxy/proxy_labeled.csv` (git-ignore): cùng 600 câu của `to_label.csv`, nhãn do AI gán, **một người gán, không kappa, chưa có ai kiểm**. File `to_label.csv` giữ nguyên, vẫn chưa có nhãn của con người.
+- **Đây không phải test vàng** và không thay thế nó: AI vừa là người gán vừa là hệ thống được đo, nên chỉ dùng để phát hiện sớm vấn đề (ví dụ domain shift), không để chọn ngưỡng cuối hay đặt `chosen_on_gold`.
+- Chạy: `python scripts/eval_ai_proxy.py` -> `results/ai_proxy_ptit_eval.json` (gắn nhãn `AI_PROXY`). Số liệu lấy từ file đó, không gõ tay ở đây.
+- Tỉ lệ nội dung vi phạm trong mẫu rất thấp, nên số mẫu dương quá ít để chọn ngưỡng; file kết quả có trường `reliability`.

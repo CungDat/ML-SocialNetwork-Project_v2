@@ -46,3 +46,8 @@ Gán nhãn gold (hai người, `docs/gold_workflow.md`), duyệt rule và tiêu 
 - Demo end-to-end (`scripts/demo_e2e.py`) chạy xanh trên service cục bộ có bật cả hai token; gọi `/moderate` không token nhận 401.
 - Demo trong Docker: build lại ảnh, `docker compose up --wait` healthy, `scripts/demo_e2e.py` xanh với cả hai token, `/health` báo `backend_auth: true`, `/moderate` không token nhận 401. Docker Desktop phải đổi tên ba thư mục socket cũ (`run`, `docker-secrets-engine`, rồi `run` lần nữa) theo sự đồng ý của người dùng mới khởi động được; các thư mục `.bak-*` còn đó, xóa tay khi không cần.
 - Khảo sát tải 32 luồng lặp lại: không lỗi HTTP, DB nhất quán, kết quả cùng mức với lần đầu.
+
+## Phát hiện từ bộ nhãn thay thế AI (2026-12-06)
+Theo yêu cầu của người dùng, AI gán nhãn thay thế cho 600 câu nguồn PTIT (`docs/data_cards/gold.md`, mục cuối; kết quả `results/ai_proxy_ptit_eval.json`). Đây **không** phải test vàng và **không** đổi `thresholds.status`; `chosen_on_gold` vẫn chỉ đặt được sau khi người gán nhãn, vì nó mở khóa việc tự gỡ.
+- Có rất ít câu độc hại trong mẫu, nên không đủ để chọn hay xác nhận ngưỡng.
+- Đáng chú ý cho vận hành: trên nguồn này, tỉ lệ câu lành bị đẩy vào hàng đợi duyệt ở ngưỡng hiện tại cao (xem `clean_at_or_above_low` so với `n_clean` trong file kết quả). Ngưỡng chọn trên ViHOS có thể làm ngập hàng đợi review khi chuyển sang miền khác. Cần gold thật để chọn lại; trong pilot, theo dõi độ dài hàng đợi và cân nhắc nâng ngưỡng thấp tạm thời.
