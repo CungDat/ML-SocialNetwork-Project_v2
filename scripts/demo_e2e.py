@@ -28,6 +28,12 @@ class DemoFailed(RuntimeError):
     pass
 
 
+def _backend_headers() -> dict:
+    """Nếu service bật token backend (BACKEND_TOKEN) thì gửi kèm."""
+    token = os.environ.get("BACKEND_TOKEN", "").strip()
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
+
 def _ok(response, what: str) -> dict:
     if response.status_code != 200:
         raise DemoFailed(f"{what} trả {response.status_code}: {response.text[:200]}")
@@ -108,7 +114,7 @@ def main() -> int:
         if a.up:
             _compose(env, "up", "-d", "--build", "--wait")
         try:
-            with httpx.Client(base_url=a.url, timeout=15) as client:
+            with httpx.Client(base_url=a.url, timeout=15, headers=_backend_headers()) as client:
                 run_checks(client, token)
         finally:
             if a.up and not a.keep:

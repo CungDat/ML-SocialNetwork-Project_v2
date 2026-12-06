@@ -83,7 +83,7 @@ def test_bad_requests_are_422_without_echoing_text(tmp_path, body):
 def test_hostile_bodies_never_500(tmp_path, raw):
     client, *_ = build(tmp_path)
     r = client.post("/moderate", content=raw, headers={"Content-Type": "application/json"})
-    assert r.status_code in (400, 422), r.text
+    assert r.status_code in (400, 413, 422), r.text
 
 
 @pytest.mark.parametrize("field", ["reason", "moderator_id"])
@@ -112,7 +112,7 @@ def test_health_reports_model_and_threshold_status(tmp_path):
     client, _, scorer, _ = build(tmp_path, p=0.1)
     assert client.get("/health").json() == {"status": "ok", "model": "ok", "thresholds_status": "placeholder",
                                             "n_rules": 2, "breaker": "closed", "model_version": "fake_v1",
-                                            "jobs": {"pending": 0, "dead": 0}}
+                                            "jobs": {"pending": 0, "dead": 0}, "backend_auth": False}
     scorer.p = RuntimeError("down")
     post(client, "a")
     assert client.get("/health").json()["model"] == "degraded"

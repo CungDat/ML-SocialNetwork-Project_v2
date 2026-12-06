@@ -6,8 +6,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, StrictInt, StrictStr
 
+from src.common.config import load_config
 from services.recommendation.factory import build_service
 from services.recommendation.service import InvalidRequest, RecommendationService, UnknownUser
+from services.security import BodyLimitMiddleware
 
 
 class Candidate(BaseModel):
@@ -26,6 +28,7 @@ class RankIn(BaseModel):
 
 def create_app(service: RecommendationService) -> FastAPI:
     app = FastAPI(title="Recommendation Service (dữ liệu MÔ PHỎNG)")
+    app.add_middleware(BodyLimitMiddleware, max_bytes=load_config("recommendation")["limits"]["max_body_bytes"])
 
     @app.exception_handler(RequestValidationError)
     def invalid_request(_: Request, exc: RequestValidationError) -> JSONResponse:

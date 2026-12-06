@@ -38,6 +38,12 @@ class BenchFailed(RuntimeError):
     pass
 
 
+def _backend_headers() -> dict:
+    """Nếu service bật token backend (BACKEND_TOKEN) thì gửi kèm."""
+    token = os.environ.get("BACKEND_TOKEN", "").strip()
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
+
 def run_bench(client, texts: list[str], warmup: int, n: int | None, clock=time.perf_counter) -> dict:
     """Gửi từng văn bản một (mỗi lần một content_id mới); warm-up không tính vào số đo."""
     if not texts or warmup < 0 or (n is not None and n < 1):
@@ -184,7 +190,7 @@ def main() -> int:
                 [sys.executable, str(Path(__file__).resolve()), "--serve", str(Path(tmp) / "bench.sqlite3"),
                  str(port)], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
-            with httpx.Client(base_url=url, timeout=bench["timeout_s"]) as client:
+            with httpx.Client(base_url=url, timeout=bench["timeout_s"], headers=_backend_headers()) as client:
                 _wait_ready(client, server, bench["timeout_s"])
                 runs = [run_bench(client, texts, bench["warmup"], bench["n"]) for _ in range(max(a.repeat, 1))]
                 metrics = runs[-1]

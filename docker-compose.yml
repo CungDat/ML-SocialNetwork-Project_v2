@@ -10,6 +10,7 @@ services:
       - "127.0.0.1:8000:8000"       # chỉ máy cục bộ: /moderate không có xác thực
     environment:
       MODERATOR_TOKEN: "${MODERATOR_TOKEN:-}"   # để trống -> endpoint moderator bị tắt
+      BACKEND_TOKEN: "${BACKEND_TOKEN:-}"       # tùy chọn: bật xác thực cho /moderate, /events, kháng nghị, báo cáo
     volumes:
       - ./models:/app/models:ro
       - ./results:/app/results:ro   # file hiệu chỉnh

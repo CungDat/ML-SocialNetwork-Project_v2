@@ -2,6 +2,8 @@
 default_limit: 10
 max_limit: 100
 max_candidates: 2000
+limits:
+  max_body_bytes: 262144           # 2000 ứng viên x ~60 byte còn dư
 cache_ttl_s: 30
 cache_max_entries: 1000
 # Hành động kiểm duyệt đi kèm từng bài ứng viên

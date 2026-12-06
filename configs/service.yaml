@@ -6,6 +6,7 @@ limits:
   max_chars: 2000                  # khớp preprocess.max_chars của configs/data.yaml
   max_content_id_chars: 200
   max_author_id_chars: 200
+  max_body_bytes: 32768            # chặn trước khi đọc body; đủ cho max_chars ký tự dạng escape JSON
 scorer:
   kind: tfidf                      # tfidf | phobert
   model_version: tfidf_char_word_lr
@@ -53,6 +54,7 @@ review:
 auth:
   token_env: MODERATOR_TOKEN       # biến môi trường; thiếu hoặc ngắn hơn min -> tắt endpoint moderator
   min_token_chars: 16
+  backend_token_env: BACKEND_TOKEN # tùy chọn: nếu đặt, /moderate, /events, kháng nghị và báo cáo cần Bearer này
 # Khi thresholds.status khác chosen_on_gold: không tự gỡ.
 placeholder_cap:
   from: REMOVE

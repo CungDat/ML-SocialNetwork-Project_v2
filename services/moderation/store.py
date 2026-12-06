@@ -14,7 +14,12 @@ from typing import Callable
 
 TABLES = ("moderation_cases", "decisions", "reviews", "model_versions", "rulesets", "jobs", "strikes", "appeals", "user_reports")
 
-SCHEMA_VERSION = 4  # tăng khi đổi cột/ràng buộc; DB khác phiên bản bị từ chối, không tự sửa
+SCHEMA_VERSION = 4  # tăng khi đổi cột/ràng buộc và thêm bước vào MIGRATIONS; phiên bản lạ bị từ chối, không tự sửa
+# MIGRATIONS[v]: các lcâu lệnh đưa DB từ phiên bản v lên v+1. Bảng/chỉ mục/trigger mới do SCHEMA (IF NOT EXISTS) tạo.
+MIGRATIONS: dict[int, list[str]] = {
+    2: ["ALTER TABLE moderation_cases ADD COLUMN author_id TEXT"],  # v3: strike theo tác giả (+ bảng strikes, appeals)
+    3: [],                                                           # v4: bảng user_reports
+}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS moderation_cases (
@@ -137,13 +142,35 @@ class Store:
                 version = con.execute("PRAGMA user_version").fetchone()[0]
                 has_tables = con.execute("SELECT 1 FROM sqlite_master WHERE name='moderation_cases'").fetchone()
                 if has_tables and version != SCHEMA_VERSION:
-                    raise StoreError(f"DB {self.path} dùng schema phiên bản {version}, cần {SCHEMA_VERSION}; "
-                                     "đổi tên file DB cũ rồi chạy lại")
+                    if version not in MIGRATIONS:
+                        raise StoreError(f"DB {self.path} dùng schema phiên bản {version}, không có đường nâng lên "
+                                         f"{SCHEMA_VERSION}; đổi tên file DB cũ rồi chạy lại")
+                    self._migrate(con, version)
                 con.execute("PRAGMA journal_mode=WAL")
                 con.executescript(SCHEMA)
                 con.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
         except (OSError, sqlite3.Error) as e:
             raise StoreError(f"Không mở được DB {self.path}: {e}") from e
+
+    def _migrate(self, con: sqlite3.Connection, version: int) -> None:
+        """Sao lưu rồi nâng từng bậc trong một giao dịch; lỗi thì hoàn tác, bản sao lưu vẫn còn."""
+        backup = self.path.with_name(f"{self.path.name}.bak-v{version}-{time.strftime('%Y%m%d-%H%M%S')}")
+        dest = sqlite3.connect(backup)
+        try:
+            con.backup(dest)
+        finally:
+            dest.close()
+        try:
+            con.execute("BEGIN IMMEDIATE")
+            for step in range(version, SCHEMA_VERSION):
+                for statement in MIGRATIONS[step]:
+                    con.execute(statement)
+            con.execute("COMMIT")
+        except sqlite3.Error as e:
+            if con.in_transaction:
+                con.execute("ROLLBACK")
+            raise StoreError(f"Nâng schema {version}->{SCHEMA_VERSION} lỗi, DB giữ nguyên (bản sao lưu {backup}): "
+                             f"{e}") from e
 
     @contextmanager
     def _connect(self):

@@ -22,6 +22,7 @@ from services.moderation.factory import build_service
 from services.moderation.service import CaseNotFound, IdempotencyConflict, InvalidContent, ModerationService
 from services.moderation.store import AppealNotAllowed, CaseNotOpen, StoreError
 from services.moderation.worker import Worker
+from services.security import BodyLimitMiddleware, bearer_dependency, usable_token
 
 log = logging.getLogger(__name__)
 MAX_ID = 2**63 - 1  # giới hạn INTEGER của SQLite
@@ -63,7 +64,8 @@ def _safe(part: object) -> object:
     return part
 
 
-def create_app(service: ModerationService, moderator_token: str | None, run_worker: bool = False) -> FastAPI:
+def create_app(service: ModerationService, moderator_token: str | None, run_worker: bool = False,
+               backend_token: str | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         if not run_worker:
@@ -80,6 +82,8 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
             thread.join(timeout=service.cfg["scorer"]["timeout_s"] + 5)
 
     app = FastAPI(title="Moderation Service", lifespan=lifespan)
+    app.state.service = service
+    app.add_middleware(BodyLimitMiddleware, max_bytes=service.cfg["limits"]["max_body_bytes"])
     export_cfg = load_config("feedback")
     min_chars = service.cfg["auth"]["min_token_chars"]
     token = (moderator_token or "").strip()
@@ -87,6 +91,9 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
         if token:
             log.warning("Token moderator ngắn hơn %d ký tự: endpoint moderator bị tắt", min_chars)
         token = ""
+
+    backend_secret = usable_token(backend_token, min_chars, "backend", log)
+    backend = bearer_dependency(backend_secret)
 
     def moderator(authorization: str | None = Header(default=None)) -> None:
         if not token:
@@ -117,12 +124,12 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
         log.error("Lỗi lưu trữ: %s", exc)
         return JSONResponse({"detail": "lưu trữ tạm thời không dùng được"}, status_code=503)
 
-    @app.post("/moderate")
+    @app.post("/moderate", dependencies=[Depends(backend)])
     def moderate(body: ModerateIn) -> dict:
         return service.moderate(body.content_id, body.text, body.content_version, body.is_new_account,
                                 body.author_id)
 
-    @app.post("/events", status_code=202)
+    @app.post("/events", status_code=202, dependencies=[Depends(backend)])
     def events(body: ModerateIn) -> dict:
         return service.enqueue(body.content_id, body.text, body.content_version, body.is_new_account,
                                body.author_id)
@@ -133,18 +140,18 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
 
     @app.get("/health")
     def health() -> dict:
-        return service.health()
+        return {**service.health(), "backend_auth": bool(backend_secret)}
 
     @app.get("/queue", dependencies=[Depends(moderator)])
     def queue(limit: int | None = Query(default=None, ge=1, le=service.cfg["queue"]["max_limit"]),
               offset: int = Query(default=0, ge=0, le=MAX_ID)) -> dict:
         return service.queue(limit, offset)
 
-    @app.post("/cases/{case_id}/appeal", status_code=201)
+    @app.post("/cases/{case_id}/appeal", status_code=201, dependencies=[Depends(backend)])
     def appeal(body: AppealIn, case_id: int = Path(ge=1, le=MAX_ID)) -> dict:
         return service.appeal(case_id, body.reason)
 
-    @app.post("/cases/{case_id}/report", status_code=201)
+    @app.post("/cases/{case_id}/report", status_code=201, dependencies=[Depends(backend)])
     def report_content(body: AppealIn, case_id: int = Path(ge=1, le=MAX_ID)) -> dict:
         return service.report_content(case_id, body.reason)
 
@@ -191,5 +198,6 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
 
 def create_default_app() -> FastAPI:
     service = build_service()
-    return create_app(service, os.environ.get(service.cfg["auth"]["token_env"]),
-                      run_worker=service.cfg["worker"]["enabled"])
+    auth = service.cfg["auth"]
+    return create_app(service, os.environ.get(auth["token_env"]), run_worker=service.cfg["worker"]["enabled"],
+                      backend_token=os.environ.get(auth["backend_token_env"]))

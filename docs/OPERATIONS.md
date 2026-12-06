@@ -1,0 +1,43 @@
+# Vận hành moderation và recommendation service
+
+Dành cho người chạy thử nội bộ hoặc pilot. Không phải hướng dẫn cho môi trường production công khai (xem `docs/READINESS.md`).
+
+## Biến môi trường
+| Biến | Tác dụng | Khi thiếu |
+|---|---|---|
+| `MODERATOR_TOKEN` (>= 16 ký tự) | Bearer cho endpoint moderator: `/queue`, `/cases/{id}`, `/review`, `/appeals`, `/export/*`, `/jobs/requeue`, `/authors/*` | Các endpoint đó trả 503 (bị tắt) |
+| `BACKEND_TOKEN` (>= 16 ký tự, tùy chọn) | Bearer cho endpoint của backend: `/moderate`, `/events`, kháng nghị, báo cáo | Các endpoint đó mở, `/health` báo `backend_auth: false` |
+
+Hai token khác nhau; token này không mở được endpoint của token kia. Token ngắn hơn mức tối thiểu bị bỏ qua kèm cảnh báo trong log. `/health` và `/metrics` không cần token; không công bố ra Internet.
+
+## Giới hạn đầu vào
+- Body tối đa `limits.max_body_bytes` (`configs/service.yaml`, mặc định 32768; service gợi ý 262144 trong `configs/recommendation.yaml`): vượt thì trả 413 trước khi đọc hết body, kể cả gửi theo từng khúc.
+- Độ dài văn bản, `content_id`, `author_id`: cùng mục `limits`; vượt thì 422.
+- Không có giới hạn tần suất (rate limit) trong service. Đặt sau reverse proxy hoặc API gateway nếu mở rộng ra ngoài mạng tin cậy.
+
+## Cơ sở dữ liệu
+- SQLite, một file (mặc định trong `var/`, Docker: volume `moderation-db`). Chứa **văn bản người dùng**: bảo vệ như dữ liệu cá nhân, sao lưu có mã hóa.
+- Bảng `decisions`, `reviews`, `strikes`, `appeals` chỉ thêm (trigger chặn sửa/xóa). Chưa có cơ chế xóa theo yêu cầu hoặc hết hạn lưu trữ: cần quyết định chính sách trước khi nhận dữ liệu thật.
+- **Nâng schema:** khi mở DB cũ (v2, v3), service sao lưu thành `<file>.bak-v<phiên bản>-<thời điểm>` rồi nâng từng bậc trong một giao dịch; lỗi thì hoàn tác. DB v0/v1 hoặc mới hơn bản mã bị từ chối, không đụng tới. Sau khi nâng, giữ bản sao lưu đến khi kiểm tra xong, rồi xóa tay.
+- Sao lưu định kỳ: dừng service hoặc dùng `sqlite3 <db> ".backup <đích>"` (an toàn với WAL).
+
+## Mô hình và ngưỡng
+- `configs/thresholds.yaml` có `status`. Chỉ `chosen_on_gold` mới cho service tự gỡ (REMOVE); trạng thái khác thì REMOVE bị hạ xuống REVIEW (`override_reason: thresholds_not_from_gold`). **Không đổi tay `status`.**
+- Đổi mô hình đang dùng là việc của người dùng: `python tasks.py promote <id>` / `promote --rollback`. Không chạy `--yes` tự động.
+- Thiếu mô hình: service chạy chế độ rule-only, `/health` báo `model: degraded`; worker chấm lại khi mô hình trở lại.
+
+## Giám sát
+- `/health`: trạng thái, breaker, số job, `thresholds_status`, `backend_auth`.
+- `/metrics` (Prometheus): đếm quyết định, độ trễ, job, breaker. Cảnh báo nên đặt cho: `model: degraded` kéo dài, job dead-letter tăng, hàng đợi review tăng liên tục, tỉ lệ `degraded` > 0 kéo dài.
+- Độ trễ và khả năng chịu tải đo thật: `results/latency_service_*.json`; khảo sát tải đồng thời xem `docs/READINESS.md`.
+
+## Chạy
+```powershell
+$env:MODERATOR_TOKEN = [guid]::NewGuid().ToString('N')
+$env:BACKEND_TOKEN = [guid]::NewGuid().ToString('N')
+python tasks.py serve
+```
+Docker: `docker compose up -d --build --wait` (cùng hai biến). Kịch bản demo: `docs/demo_runbook.md`.
+
+## Một tiến trình duy nhất
+Service dùng worker nền và SQLite trong một tiến trình; không chạy nhiều bản sao cùng một file DB mà không kiểm chứng. Muốn mở rộng ngang, chuyển DB sang máy chủ riêng (chưa làm).
