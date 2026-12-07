@@ -635,4 +635,96 @@ def test_phobert_scorer_pads_to_actual_length_and_matches_max_length_scores(tmp_
     assert seen_lengths[0] < 10 < max_len
 
 
+# --- Mục 5: Fail-closed khi chạy thật (công tắc bắt buộc đủ cả hai token) -----------
+
+
+def test_default_auth_config_keeps_demo_mode_without_tokens(tmp_path, monkeypatch):
+    cfg = load_config("service")
+    assert cfg["auth"]["require_tokens"] is False
+    monkeypatch.setattr(app_module, "build_service", lambda: make(tmp_path, FakeScorer(0.1)))
+    for key in (cfg["auth"]["token_env"], cfg["auth"]["backend_token_env"], cfg["auth"]["require_tokens_env"]):
+        monkeypatch.delenv(key, raising=False)
+
+    c = TestClient(app_module.create_default_app())
+    assert c.get("/health").json()["backend_auth"] is False
+    assert c.post("/moderate", json={"content_id": "demo1", "text": "chào"}).status_code == 200
+    assert c.get("/queue").status_code == 503
+
+
+@pytest.mark.parametrize("mod_tok,back_tok", [
+    (None, None),
+    (MOD_TOKEN, None),
+    (MOD_TOKEN, ""),
+    (MOD_TOKEN, "   "),
+    (MOD_TOKEN, "quangan123"),
+    (None, secrets.token_hex(16)),
+    ("", secrets.token_hex(16)),
+    ("   ", secrets.token_hex(16)),
+    ("quangan123", secrets.token_hex(16)),
+])
+@pytest.mark.parametrize("via", ["config", "env"])
+def test_fail_closed_refuses_startup_when_moderator_or_backend_token_missing(tmp_path, monkeypatch, mod_tok, back_tok, via):
+    cfg = copy.deepcopy(load_config("service"))
+    auth = cfg["auth"]
+    if via == "config":
+        auth["require_tokens"] = True
+        monkeypatch.delenv(auth["require_tokens_env"], raising=False)
+    else:
+        monkeypatch.setenv(auth["require_tokens_env"], "true")
+
+    if mod_tok is None:
+        monkeypatch.delenv(auth["token_env"], raising=False)
+    else:
+        monkeypatch.setenv(auth["token_env"], mod_tok)
+    if back_tok is None:
+        monkeypatch.delenv(auth["backend_token_env"], raising=False)
+    else:
+        monkeypatch.setenv(auth["backend_token_env"], back_tok)
+
+    monkeypatch.setattr(app_module, "build_service", lambda: make(tmp_path, FakeScorer(0.1), cfg=cfg))
+    with pytest.raises(RuntimeError) as exc_info:
+        app_module.create_default_app()
+    # Không được rò rỉ giá trị token hợp lệ ra thông báo lỗi
+    for secret in (mod_tok, back_tok):
+        if secret and len(secret.strip()) >= auth["min_token_chars"]:
+            assert secret not in str(exc_info.value)
+
+
+def test_fail_closed_env_typo_also_refuses_startup_and_valid_pair_starts(tmp_path, monkeypatch):
+    cfg = copy.deepcopy(load_config("service"))
+    auth = cfg["auth"]
+    back_token = secrets.token_hex(16)
+    monkeypatch.setattr(app_module, "build_service", lambda: make(tmp_path, FakeScorer(0.1), cfg=cfg))
+
+    # Gõ sai giá trị công tắc môi trường (vd "ture") cũng phải fail-closed thay vì lặng lẽ mở demo
+    monkeypatch.setenv(auth["require_tokens_env"], "ture")
+    with pytest.raises((RuntimeError, ValueError)):
+        app_module.create_default_app()
+
+    # Đặt đủ cả hai token hợp lệ -> khởi động thành công và khóa cả hai nhóm endpoint
+    monkeypatch.setenv(auth["require_tokens_env"], "1")
+    monkeypatch.setenv(auth["token_env"], MOD_TOKEN)
+    monkeypatch.setenv(auth["backend_token_env"], back_token)
+    c = TestClient(app_module.create_default_app())
+    assert c.get("/health").json()["backend_auth"] is True
+    assert c.post("/moderate", json={"content_id": "p1", "text": "chào"}).status_code == 401
+    assert c.post("/moderate", json={"content_id": "p1", "text": "chào"},
+                  headers={"Authorization": f"Bearer {back_token}"}).status_code == 200
+    assert c.get("/queue").status_code == 401
+    assert c.get("/queue", headers=MOD_AUTH).status_code == 200
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda c: c["auth"].update(require_tokens="true"),
+    lambda c: c["auth"].update(require_tokens=1),
+    lambda c: c["auth"].update(require_tokens_env=""),
+])
+def test_invalid_fail_closed_auth_config_rejected(mutate):
+    cfg = copy.deepcopy(load_config("service"))
+    mutate(cfg)
+    with pytest.raises(ValueError):
+        validate_service_config(cfg, load_policy())
+
+
+
 

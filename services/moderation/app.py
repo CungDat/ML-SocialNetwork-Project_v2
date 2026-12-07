@@ -70,8 +70,17 @@ def _safe(part: object) -> object:
     return part
 
 
+def _parse_bool_env(name: str, raw: str | None) -> bool:
+    val = (raw or "").strip().lower()
+    if val in ("", "0", "false", "no", "off"):
+        return False
+    if val in ("1", "true", "yes", "on"):
+        return True
+    raise RuntimeError(f"Biến môi trường {name} có giá trị không hợp lệ; dùng true/false hoặc 1/0")
+
+
 def create_app(service: ModerationService, moderator_token: str | None, run_worker: bool = False,
-               backend_token: str | None = None) -> FastAPI:
+               backend_token: str | None = None, require_tokens: bool | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         if not run_worker:
@@ -95,14 +104,21 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
     app.state.service = service
     app.add_middleware(BodyLimitMiddleware, max_bytes=service.cfg["limits"]["max_body_bytes"])
     export_cfg = load_config("feedback")
-    min_chars = service.cfg["auth"]["min_token_chars"]
-    token = (moderator_token or "").strip()
-    if len(token) < min_chars:
-        if token:
-            log.warning("Token moderator ngắn hơn %d ký tự: endpoint moderator bị tắt", min_chars)
-        token = ""
-
+    auth_cfg = service.cfg["auth"]
+    min_chars = auth_cfg["min_token_chars"]
+    token = usable_token(moderator_token, min_chars, "moderator", log)
     backend_secret = usable_token(backend_token, min_chars, "backend", log)
+    enforce = auth_cfg["require_tokens"] if require_tokens is None else bool(require_tokens)
+    if enforce:
+        missing = []
+        if not token:
+            missing.append(auth_cfg["token_env"])
+        if not backend_secret:
+            missing.append(auth_cfg["backend_token_env"])
+        if missing:
+            raise RuntimeError(
+                f"Từ chối khởi động (fail-closed): thiếu hoặc ngắn hơn {min_chars} ký tự: {', '.join(missing)}"
+            )
     backend = bearer_dependency(backend_secret)
 
     def moderator(authorization: str | None = Header(default=None)) -> None:
@@ -210,5 +226,7 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
 def create_default_app() -> FastAPI:
     service = build_service()
     auth = service.cfg["auth"]
+    req_env = auth["require_tokens_env"]
+    require = auth["require_tokens"] or _parse_bool_env(req_env, os.environ.get(req_env))
     return create_app(service, os.environ.get(auth["token_env"]), run_worker=service.cfg["worker"]["enabled"],
-                      backend_token=os.environ.get(auth["backend_token_env"]))
+                      backend_token=os.environ.get(auth["backend_token_env"]), require_tokens=require)

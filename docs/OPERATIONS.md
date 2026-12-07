@@ -7,6 +7,7 @@ Dành cho người chạy thử nội bộ hoặc pilot. Không phải hướng 
 |---|---|---|
 | `MODERATOR_TOKEN` (>= 16 ký tự) | Bearer cho endpoint moderator: `/queue`, `/cases/{id}`, `/review`, `/appeals`, `/export/*`, `/jobs/requeue`, `/authors/*` | Các endpoint đó trả 503 (bị tắt) |
 | `BACKEND_TOKEN` (>= 16 ký tự, tùy chọn) | Bearer cho endpoint của backend: `/moderate`, `/events`, kháng nghị, báo cáo | Các endpoint đó mở, `/health` báo `backend_auth: false` |
+| `MODERATION_REQUIRE_TOKENS` (`1`/`true`, tùy chọn) | Bật chế độ fail-closed (hoặc đặt `auth.require_tokens: true` trong `configs/service.yaml`): từ chối khởi động nếu thiếu/ngắn `MODERATOR_TOKEN` hoặc `BACKEND_TOKEN` | Giữ hành vi demo mặc định |
 
 Hai token khác nhau; token này không mở được endpoint của token kia. Token ngắn hơn mức tối thiểu bị bỏ qua kèm cảnh báo trong log. `/health` và `/metrics` không cần token; không công bố ra Internet.
 

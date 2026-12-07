@@ -59,6 +59,8 @@ auth:
   token_env: MODERATOR_TOKEN       # biến môi trường; thiếu hoặc ngắn hơn min -> tắt endpoint moderator
   min_token_chars: 16
   backend_token_env: BACKEND_TOKEN # tùy chọn: nếu đặt, /moderate, /events, kháng nghị và báo cáo cần Bearer này
+  require_tokens: false            # true (hoặc biến require_tokens_env=1/true): từ chối khởi động nếu thiếu/ngắn một trong hai token
+  require_tokens_env: MODERATION_REQUIRE_TOKENS
 # Không tự gỡ khi thresholds.status khác chosen_on_gold, hoặc khi allow_auto_remove là false.
 # false: người dùng chốt 2026-12-07, vì gold không có câu HATE nào (REMOVE chỉ dành cho HATE).
 placeholder_cap:

@@ -99,6 +99,11 @@ def validate_service_config(cfg: dict, policy: dict) -> None:
         raise ValueError("reports.reopen_threshold phải là số nguyên >= 1")
     if type(cfg["limits"].get("max_reporter_id_chars")) is not int or cfg["limits"]["max_reporter_id_chars"] < 1:
         raise ValueError("limits.max_reporter_id_chars phải là số nguyên >= 1")
+    auth = cfg.get("auth", {})
+    if not isinstance(auth.get("require_tokens"), bool):
+        raise ValueError("auth.require_tokens phải là bool")
+    if not isinstance(auth.get("require_tokens_env"), str) or not auth["require_tokens_env"].strip():
+        raise ValueError("auth.require_tokens_env phải là tên biến môi trường không rỗng")
     for a in cfg["review"]["actions"]:
         known("review.actions", a)
 
