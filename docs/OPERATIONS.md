@@ -7,6 +7,7 @@ Dành cho người chạy thử nội bộ hoặc pilot. Không phải hướng 
 |---|---|---|
 | `MODERATOR_TOKEN` (>= 16 ký tự) | Bearer cho endpoint moderator: `/queue`, `/cases/{id}`, `/review`, `/appeals`, `/export/*`, `/jobs/requeue`, `/authors/*` | Các endpoint đó trả 503 (bị tắt) |
 | `BACKEND_TOKEN` (>= 16 ký tự, tùy chọn) | Bearer cho endpoint của backend: `/moderate`, `/events`, kháng nghị, báo cáo | Các endpoint đó mở, `/health` báo `backend_auth: false` |
+| `MODERATION_REQUIRE_TOKENS` (`1`/`true`, tùy chọn) | Bật chế độ fail-closed (hoặc đặt `auth.require_tokens: true` trong `configs/service.yaml`): từ chối khởi động nếu thiếu/ngắn `MODERATOR_TOKEN` hoặc `BACKEND_TOKEN` | Giữ hành vi demo mặc định |
 
 Hai token khác nhau; token này không mở được endpoint của token kia. Token ngắn hơn mức tối thiểu bị bỏ qua kèm cảnh báo trong log. `/health` và `/metrics` không cần token; không công bố ra Internet.
 
@@ -17,7 +18,8 @@ Hai token khác nhau; token này không mở được endpoint của token kia. 
 
 ## Cơ sở dữ liệu
 - SQLite, một file (mặc định trong `var/`, Docker: volume `moderation-db`). Chứa **văn bản người dùng**: bảo vệ như dữ liệu cá nhân, sao lưu có mã hóa.
-- Bảng `decisions`, `reviews`, `strikes`, `appeals` chỉ thêm (trigger chặn sửa/xóa). Chưa có cơ chế xóa theo yêu cầu hoặc hết hạn lưu trữ: cần quyết định chính sách trước khi nhận dữ liệu thật.
+- Bảng `decisions`, `reviews`, `strikes`, `appeals` chỉ thêm (trigger chặn sửa/xóa). Lệnh che văn bản cá nhân cho case đã đóng quá hạn lưu trữ (`configs/service.yaml: retention`, mặc định tắt): `python tasks.py redact --dry-run` (xem trước) hoặc `python tasks.py redact --enable --days 90` (thay `text` bằng `[REDACTED]`, ghi `redacted_at`, giữ nguyên `text_sha256` và nhật ký `decisions`/`reviews`; lý do báo cáo và kháng nghị cũng được che). **Các file `.bak-v*` và mọi bản sao lưu vẫn chứa nội dung cũ: phải xóa theo cùng thời hạn.** Lý do do moderator viết trong `reviews` không được che.
+- **API đổi không tương thích ngược:** `POST /cases/{id}/report` cần `reporter_id` và `reason`; một người chỉ báo một lần mỗi case (409), case đã đóng mở lại khi đủ `reports.reopen_threshold` người.
 - **Nâng schema:** khi mở DB cũ (v2, v3), service sao lưu thành `<file>.bak-v<phiên bản>-<thời điểm>` rồi nâng từng bậc trong một giao dịch; lỗi thì hoàn tác. DB v0/v1 hoặc mới hơn bản mã bị từ chối, không đụng tới. Sau khi nâng, giữ bản sao lưu đến khi kiểm tra xong, rồi xóa tay.
 - Sao lưu định kỳ: dừng service hoặc dùng `sqlite3 <db> ".backup <đích>"` (an toàn với WAL).
 

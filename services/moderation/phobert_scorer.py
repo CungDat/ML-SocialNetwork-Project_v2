@@ -56,7 +56,7 @@ class PhoBertScorer:
         from src.moderation.train_phobert import segment_texts
 
         segmented = segment_texts([normalize_text(text, self._preprocess_cfg)], self._segmenter)
-        batch = self._tokenizer(segmented, truncation=True, max_length=self._max_len, padding="max_length",
+        batch = self._tokenizer(segmented, truncation=True, max_length=self._max_len, padding=True,
                                 return_tensors="pt")
         with self._lock, torch.no_grad():
             logits = self._model(**batch).logits[0].double()

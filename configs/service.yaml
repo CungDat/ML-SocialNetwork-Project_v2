@@ -6,6 +6,7 @@ limits:
   max_chars: 2000                  # khớp preprocess.max_chars của configs/data.yaml
   max_content_id_chars: 200
   max_author_id_chars: 200
+  max_reporter_id_chars: 200
   max_body_bytes: 32768            # chặn trước khi đọc body; đủ cho max_chars ký tự dạng escape JSON
 scorer:
   kind: tfidf                      # tfidf | phobert
@@ -40,13 +41,17 @@ ui:
   url: http://127.0.0.1:8000
   page_size: 20
 queue_actions: [REVIEW, REMOVE]    # hành động đưa case vào hàng đợi moderator
-# Ưu tiên = severity[label] * max(p_toxic, p_floor) * (1 + tuổi_giờ / age_scale_hours). Hệ số là BẢN NHÁP.
+# Ưu tiên = severity[label] * max(p_toxic, p_floor) * (1 + tuổi_giờ / age_scale_hours) + report_weight * min(số_báo_cáo, report_cap). Hệ số là BẢN NHÁP.
 queue:
   severity: {CLEAN: 0.5, OFFENSIVE: 1.0, HATE: 2.0}
   p_floor: 0.5                     # cũng dùng khi không có p (fallback)
   age_scale_hours: 24
+  report_weight: 0.25              # trọng số cộng thêm vào priority cho mỗi báo cáo độc lập
+  report_cap: 4                    # tối đa bấy nhiêu báo cáo được cộng điểm (chống báo cáo hàng loạt)
   default_limit: 20
   max_limit: 100
+reports:
+  reopen_threshold: 3              # case closed chỉ mở lại khi đủ N người báo cáo độc lập
 review:
   actions: [ALLOW, LABEL, DEMOTE, REMOVE]   # moderator phải kết luận, không có REVIEW
   max_reason_chars: 1000
@@ -55,6 +60,8 @@ auth:
   token_env: MODERATOR_TOKEN       # biến môi trường; thiếu hoặc ngắn hơn min -> tắt endpoint moderator
   min_token_chars: 16
   backend_token_env: BACKEND_TOKEN # tùy chọn: nếu đặt, /moderate, /events, kháng nghị và báo cáo cần Bearer này
+  require_tokens: false            # true (hoặc biến require_tokens_env=1/true): từ chối khởi động nếu thiếu/ngắn một trong hai token
+  require_tokens_env: MODERATION_REQUIRE_TOKENS
 # Không tự gỡ khi thresholds.status khác chosen_on_gold, hoặc khi allow_auto_remove là false.
 # false: người dùng chốt 2026-12-07, vì gold không có câu HATE nào (REMOVE chỉ dành cho HATE).
 placeholder_cap:
@@ -68,3 +75,6 @@ fallback:
     OFFENSIVE: {action: LABEL}
   no_hit: {action: ALLOW}
   rescore: true                    # ghi job chấm lại cho worker
+retention:
+  enabled: false                   # mặc định tắt; bật true (hoặc thêm --enable) để che văn bản case đã đóng
+  redact_after_days: 90            # case đã đóng (closed/resolved, không có kháng nghị mở) quá N ngày -> [REDACTED]

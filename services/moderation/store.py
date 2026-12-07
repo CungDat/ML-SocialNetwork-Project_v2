@@ -5,6 +5,7 @@ Mỗi thao tác mở một kết nối riêng nên dùng được từ nhiều l
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 import time
 import uuid
@@ -13,12 +14,18 @@ from pathlib import Path
 from typing import Callable
 
 TABLES = ("moderation_cases", "decisions", "reviews", "model_versions", "rulesets", "jobs", "strikes", "appeals", "user_reports")
+SQLITE_MAX_VARS = 900  # dưới ngưỡng 999 tham số cổ điển của SQLite
+REDACTED_TEXT = "[REDACTED]"
 
-SCHEMA_VERSION = 4  # tăng khi đổi cột/ràng buộc và thêm bước vào MIGRATIONS; phiên bản lạ bị từ chối, không tự sửa
-# MIGRATIONS[v]: các lcâu lệnh đưa DB từ phiên bản v lên v+1. Bảng/chỉ mục/trigger mới do SCHEMA (IF NOT EXISTS) tạo.
+SCHEMA_VERSION = 6  # tăng khi đổi cột/ràng buộc và thêm bước vào MIGRATIONS; phiên bản lạ bị từ chối, không tự sửa
+# MIGRATIONS[v]: các câu lệnh đưa DB từ phiên bản v lên v+1. Bảng/chỉ mục/trigger mới do SCHEMA (IF NOT EXISTS) tạo.
 MIGRATIONS: dict[int, list[str]] = {
     2: ["ALTER TABLE moderation_cases ADD COLUMN author_id TEXT"],  # v3: strike theo tác giả (+ bảng strikes, appeals)
-    3: [],                                                           # v4: bảng user_reports
+    3: ["CREATE TABLE IF NOT EXISTS user_reports ("
+        "id INTEGER PRIMARY KEY, case_id INTEGER NOT NULL REFERENCES moderation_cases(id), "
+        "reason TEXT NOT NULL, created_at REAL NOT NULL)"],          # v4: bảng user_reports
+    4: ["ALTER TABLE user_reports ADD COLUMN reporter_id TEXT"],     # v5: reporter_id + UNIQUE(case_id, reporter_id)
+    5: ["ALTER TABLE moderation_cases ADD COLUMN redacted_at REAL"], # v6: dấu thời gian che dữ liệu cá nhân
 }
 
 SCHEMA = """
@@ -32,6 +39,7 @@ CREATE TABLE IF NOT EXISTS moderation_cases (
     author_id TEXT,
     status TEXT NOT NULL CHECK (status IN ('pending', 'closed', 'open', 'resolved')),
     created_at REAL NOT NULL,
+    redacted_at REAL,
     UNIQUE (content_id, content_version)
 );
 CREATE TABLE IF NOT EXISTS model_versions (
@@ -101,9 +109,13 @@ CREATE TABLE IF NOT EXISTS appeals (
 CREATE TABLE IF NOT EXISTS user_reports (
     id INTEGER PRIMARY KEY,
     case_id INTEGER NOT NULL REFERENCES moderation_cases(id),
+    reporter_id TEXT,
     reason TEXT NOT NULL,
     created_at REAL NOT NULL
 );
+CREATE UNIQUE INDEX IF NOT EXISTS ix_user_reports_case_reporter ON user_reports(case_id, reporter_id);
+CREATE INDEX IF NOT EXISTS ix_moderation_cases_status ON moderation_cases(status);
+CREATE INDEX IF NOT EXISTS ix_jobs_status_next_attempt_at ON jobs(status, next_attempt_at);
 CREATE INDEX IF NOT EXISTS ix_strikes_author ON strikes(author_id);
 CREATE TRIGGER IF NOT EXISTS strikes_no_delete BEFORE DELETE ON strikes
     BEGIN SELECT RAISE(ABORT, 'strikes không được xóa'); END;
@@ -131,6 +143,10 @@ class AppealNotAllowed(RuntimeError):
 
 class CaseNotOpen(RuntimeError):
     """Case không ở trạng thái open (chưa từng vào hàng đợi hoặc đã có người duyệt) (API: 409)."""
+
+
+class DuplicateReport(RuntimeError):
+    """Cùng người báo cáo đã báo cáo case này (API: 409)."""
 
 
 class Store:
@@ -278,15 +294,44 @@ class Store:
                         "WHERE case_id=? AND kind='moderate'", (case_id,))
             return self._case(con, "id=?", (case_id,)), True
 
-    def open_cases(self) -> list[dict]:
-        """Case đang chờ duyệt kèm quyết định máy mới nhất."""
-        sql = ("SELECT c.id AS case_id, c.content_id, c.content_version, c.text, c.created_at, "
-               "d.action, d.label, d.zone, d.p_toxic, d.degraded "
-               "FROM moderation_cases c JOIN decisions d "
-               "ON d.id = (SELECT MAX(id) FROM decisions WHERE case_id = c.id) "
-               "WHERE c.status = 'open'")
+    def queue_page(self, q: dict, limit: int, offset: int) -> dict:
+        """Trang hàng đợi moderator: tính tuổi, priority, sắp xếp và phân trang ngay trong SQLite."""
+        p_floor = float(q["p_floor"])
+        age_scale = float(q["age_scale_hours"])
+        report_weight = float(q["report_weight"])
+        sev_entries = list(q["severity"].items())
+        sev_case = " ".join("WHEN ? THEN ?" for _ in sev_entries)
+        sev_params: list[object] = []
+        for label, weight in sev_entries:
+            sev_params.extend((label, float(weight)))
+        sql = (
+            "WITH base AS ("
+            "  SELECT c.id AS case_id, c.content_id, c.content_version, c.text, c.created_at, "
+            "         d.action, d.label, d.zone, d.p_toxic, d.degraded, "
+            "         (SELECT COUNT(*) FROM user_reports r WHERE r.case_id = c.id) AS report_count, "
+            "         CASE WHEN (? - c.created_at) > 0.0 THEN (? - c.created_at) / 3600.0 ELSE 0.0 END AS age_hours, "
+            "         CASE WHEN d.p_toxic IS NULL OR d.p_toxic < ? THEN ? ELSE d.p_toxic END AS eff_p, "
+            f"        CASE d.label {sev_case} END AS sev "
+            "  FROM moderation_cases c "
+            "  JOIN decisions d ON d.id = (SELECT MAX(id) FROM decisions WHERE case_id = c.id) "
+            "  WHERE c.status = 'open'"
+            "), "
+            "scored AS ("
+            "  SELECT case_id, content_id, content_version, text, created_at, "
+            "         action, label, zone, p_toxic, degraded, report_count, age_hours, "
+            "         ((sev * eff_p) * (1.0 + (age_hours / ?))) + (? * MIN(report_count, ?)) AS priority "
+            "  FROM base"
+            ") "
+            "SELECT * FROM scored ORDER BY priority DESC, case_id ASC LIMIT ? OFFSET ?"
+        )
+        count_sql = ("SELECT COUNT(*) FROM moderation_cases c "
+                     "WHERE c.status = 'open' AND EXISTS (SELECT 1 FROM decisions WHERE case_id = c.id)")
         with self._transaction(write=False) as con:
-            return [{**dict(r), "degraded": bool(r["degraded"])} for r in con.execute(sql)]
+            now = float(self.clock())
+            params = (now, now, p_floor, p_floor, *sev_params, age_scale, report_weight, int(q["report_cap"]), limit, offset)
+            total = con.execute(count_sql).fetchone()[0]
+            items = [{**dict(r), "degraded": bool(r["degraded"])} for r in con.execute(sql, params)]
+        return {"total": total, "items": items}
 
     def add_review(self, case_id: int, moderator_id: str, action: str, label: str, reason: str,
                    strike_ttl_s: float | None = None) -> dict | None:
@@ -427,33 +472,87 @@ class Store:
                "FROM reviews r JOIN moderation_cases c ON c.id = r.case_id "
                "JOIN decisions d ON d.id = (SELECT MAX(id) FROM decisions "
                "WHERE case_id = c.id AND created_at <= r.created_at) "
-               "WHERE r.id > ? AND NOT EXISTS (SELECT 1 FROM appeals a WHERE a.case_id = c.id "
+               "WHERE r.id > ? AND c.redacted_at IS NULL AND NOT EXISTS (SELECT 1 FROM appeals a WHERE a.case_id = c.id "
                "AND a.status = 'overturned') ORDER BY r.id LIMIT ?")
         with self._transaction(write=False) as con:
             return [{**dict(r), "machine_degraded": bool(r["machine_degraded"])}
                     for r in con.execute(sql, (after, limit))]
 
     # --- báo cáo của người dùng, mẫu prevalence, proactive ------------------------
-    def add_report(self, case_id: int, reason: str) -> dict | None:
-        """Ghi báo cáo; case đang closed được đưa vào hàng đợi."""
+    def add_report(self, case_id: int, reason: str, reporter_id: str, *, reopen_threshold: int) -> dict | None:
+        """Ghi báo cáo gắn với reporter_id; case đang closed chỉ mở lại khi đủ reopen_threshold người báo cáo độc lập."""
         with self._transaction(write=True) as con:
-            row = con.execute("SELECT status FROM moderation_cases WHERE id=?", (case_id,)).fetchone()
+            row = con.execute("SELECT status, redacted_at FROM moderation_cases WHERE id=?", (case_id,)).fetchone()
             if row is None:
                 return None
-            con.execute("INSERT INTO user_reports (case_id, reason, created_at) VALUES (?, ?, ?)",
-                        (case_id, reason, self.clock()))
-            status = "open" if row["status"] == "closed" else row["status"]
-            con.execute("UPDATE moderation_cases SET status=? WHERE id=?", (status, case_id))
-            return {"case_id": case_id, "status": status}
+            if con.execute("SELECT 1 FROM user_reports WHERE case_id=? AND reporter_id=?",
+                           (case_id, reporter_id)).fetchone():
+                raise DuplicateReport("người dùng đã báo cáo case này")
+            con.execute("INSERT INTO user_reports (case_id, reporter_id, reason, created_at) VALUES (?, ?, ?, ?)",
+                        (case_id, reporter_id, reason if row["redacted_at"] is None else REDACTED_TEXT, self.clock()))
+            reporters = con.execute("SELECT COUNT(DISTINCT reporter_id) FROM user_reports WHERE case_id=?",
+                                    (case_id,)).fetchone()[0]
+            reopen = row["status"] == "closed" and row["redacted_at"] is None and reporters >= reopen_threshold
+            status = "open" if reopen else row["status"]
+            if status != row["status"]:
+                con.execute("UPDATE moderation_cases SET status=? WHERE id=?", (status, case_id))
+            return {"case_id": case_id, "status": status, "report_count": reporters}
 
     def all_case_ids(self) -> list[int]:
         with self._transaction(write=False) as con:
-            return [r[0] for r in con.execute("SELECT id FROM moderation_cases ORDER BY id")]
+            return [r[0] for r in con.execute("SELECT id FROM moderation_cases WHERE redacted_at IS NULL ORDER BY id")]
 
     def case_texts(self, ids: list[int]) -> list[dict]:
+        if not ids:
+            return []
+        by_id: dict[int, dict] = {}
         with self._transaction(write=False) as con:
-            return [dict(con.execute("SELECT id AS case_id, text FROM moderation_cases WHERE id=?", (i,)).fetchone())
-                    for i in ids]
+            for start in range(0, len(ids), SQLITE_MAX_VARS):
+                chunk = ids[start:start + SQLITE_MAX_VARS]
+                marks = ",".join("?" for _ in chunk)
+                for row in con.execute(
+                    f"SELECT id AS case_id, text FROM moderation_cases WHERE id IN ({marks})",
+                    tuple(chunk),
+                ):
+                    by_id[row["case_id"]] = dict(row)
+        return [by_id[i] for i in ids if i in by_id]
+
+    def redact_closed_cases(self, older_than_days: float, dry_run: bool = False) -> dict:
+        """Thay text của case đã đóng (closed/resolved, không còn kháng nghị mở) quá older_than_days ngày
+        bằng [REDACTED] và ghi redacted_at; giữ nguyên text_sha256, decisions và reviews."""
+        if isinstance(older_than_days, bool) or not isinstance(older_than_days, (int, float)) \
+                or not math.isfinite(older_than_days) or older_than_days <= 0:
+            raise ValueError("older_than_days phải là số hữu hạn > 0")
+        where = (
+            "status IN ('closed', 'resolved') "
+            "AND redacted_at IS NULL "
+            "AND NOT EXISTS (SELECT 1 FROM appeals a WHERE a.case_id = moderation_cases.id AND a.status = 'open') "
+            "AND COALESCE("
+            "  (SELECT MAX(resolved_at) FROM appeals a WHERE a.case_id = moderation_cases.id AND a.resolved_at IS NOT NULL),"
+            "  (SELECT MAX(created_at) FROM reviews r WHERE r.case_id = moderation_cases.id),"
+            "  (SELECT MAX(created_at) FROM decisions d WHERE d.case_id = moderation_cases.id),"
+            "  moderation_cases.created_at"
+            ") < ?"
+        )
+        if dry_run:
+            with self._transaction(write=False) as con:
+                now = float(self.clock())
+                cutoff = now - float(older_than_days) * 86400.0
+                matched = con.execute(f"SELECT COUNT(*) FROM moderation_cases WHERE {where}", (cutoff,)).fetchone()[0]
+            return {"matched": matched, "redacted": 0, "dry_run": True, "cutoff": cutoff}
+        with self._transaction(write=True) as con:
+            con.execute("PRAGMA secure_delete=ON")  # ghi đè nội dung cũ, không để lại trong trang trống
+            now = float(self.clock())
+            cutoff = now - float(older_than_days) * 86400.0
+            for table in ("user_reports", "appeals"):  # văn bản tự do người dùng gửi cho case sắp che
+                con.execute(f"UPDATE {table} SET reason = ? WHERE case_id IN "
+                            f"(SELECT id FROM moderation_cases WHERE {where})", (REDACTED_TEXT, cutoff))
+            cur = con.execute(f"UPDATE moderation_cases SET text = ?, redacted_at = ? WHERE {where}",
+                              (REDACTED_TEXT, now, cutoff))
+            redacted = cur.rowcount
+        with self._connect() as con:  # đẩy WAL vào file chính rồi cắt, để bản cũ không còn trong -wal
+            con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        return {"matched": redacted, "redacted": redacted, "dry_run": False, "cutoff": cutoff}
 
     def proactive_counts(self) -> tuple[int, int, int]:
         """(case moderator đã hạn chế, trong đó máy hạn chế ngay từ quyết định đầu, tổng báo cáo)."""
