@@ -5,13 +5,13 @@
     "synthetic": false,
     "model_version": "phobert_vihos",
     "thresholds_status": null,
-    "model": "phobert",
+    "model": "phobert_vihos",
     "seed": 42,
-    "created_at": "2026-12-07T13:46:51.907136+00:00",
+    "created_at": "2026-12-07T14:18:41.363795+00:00",
     "reportable": true,
-    "git_commit": "5d6a26c8e752961acbb64b5beccec807a06b8954",
+    "git_commit": "d1cd7ea7acc5166ff26169c7762d476e5ba9a809",
     "git_dirty": false,
-    "config_sha256": "65168c87a78d79e82e442cfdd033166fba7428bcd3e19283c6574ba61818f63d"
+    "config_sha256": "673328e80c560b33b6639beac72e877d4377b04b344f83e40f4199523f00e5cc"
   },
   "metrics": {
     "n": 300,
@@ -32,7 +32,7 @@
         "support": 7
       }
     },
-    "ece": 0.032561446504198864,
+    "ece": 0.032561438450548506,
     "pr_auc": 0.6225089126559715
   }
 }

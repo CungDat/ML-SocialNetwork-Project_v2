@@ -3,15 +3,15 @@
     "dataset": "gold",
     "split": "test",
     "synthetic": false,
-    "model_version": "tfidf_char_word_lr",
+    "model_version": "phobert_vihos",
     "thresholds_status": "chosen_on_gold",
     "model": "rules",
     "seed": 42,
-    "created_at": "2026-12-07T08:29:35.718085+00:00",
+    "created_at": "2026-12-07T14:19:06.768398+00:00",
     "reportable": true,
-    "git_commit": "4ddac3c0dcd65bcf752051da978aed28a40b11c6",
+    "git_commit": "d1cd7ea7acc5166ff26169c7762d476e5ba9a809",
     "git_dirty": false,
-    "config_sha256": "8ea5b45dca1641fc00834b394249aa587dba26364e9ca808a4ca23b84f36029d"
+    "config_sha256": "673328e80c560b33b6639beac72e877d4377b04b344f83e40f4199523f00e5cc"
   },
   "metrics": {
     "evaluated": true,

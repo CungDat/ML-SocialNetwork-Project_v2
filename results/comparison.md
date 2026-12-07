@@ -12,12 +12,17 @@
 | TF-IDF + LR | Gold test | 300 | 0.8767 | 0.5157 | 0.0976 | 0.2465 | 0.0375 | 0.0220 |
 | PhoBERT | ViHOS test | 1633 | 0.8788 | 0.8786 | 0.8745 | 0.9541 | 0.0287 | 0.0211 |
 | PhoBERT | Gold dev | 300 | 0.9067 | 0.6250 | 0.3000 | 0.6225 | 0.0326 | 0.0211 |
-| Pipeline (mọi hành động khác ALLOW) | ViHOS test | 1633 | 0.8653 | 0.8652 | 0.8618 | - | - | - |
-| Pipeline (mọi hành động khác ALLOW) | Gold dev | 300 | 0.9133 | 0.6158 | 0.2778 | - | - | - |
-| Pipeline (mọi hành động khác ALLOW) | Gold test | 300 | 0.8767 | 0.5157 | 0.0976 | - | - | - |
-| Pipeline (REVIEW hoặc REMOVE) | ViHOS test | 1633 | 0.8310 | 0.8273 | 0.8020 | - | - | - |
-| Pipeline (REVIEW hoặc REMOVE) | Gold dev | 300 | 0.9733 | 0.7432 | 0.5000 | - | - | - |
-| Pipeline (REVIEW hoặc REMOVE) | Gold test | 300 | 0.9733 | 0.6599 | 0.3333 | - | - | - |
+| PhoBERT | Gold test | 300 | 0.8933 | 0.5714 | 0.2000 | 0.2327 | 0.0152 | 0.0211 |
+| Pipeline TF-IDF (mọi hành động khác ALLOW) | ViHOS test | 1633 | 0.8653 | 0.8652 | 0.8618 | - | - | - |
+| Pipeline TF-IDF (mọi hành động khác ALLOW) | Gold dev | 300 | 0.9133 | 0.6158 | 0.2778 | - | - | - |
+| Pipeline TF-IDF (mọi hành động khác ALLOW) | Gold test | 300 | 0.8767 | 0.5157 | 0.0976 | - | - | - |
+| Pipeline TF-IDF (REVIEW hoặc REMOVE) | ViHOS test | 1633 | 0.8310 | 0.8273 | 0.8020 | - | - | - |
+| Pipeline TF-IDF (REVIEW hoặc REMOVE) | Gold dev | 300 | 0.9733 | 0.7432 | 0.5000 | - | - | - |
+| Pipeline TF-IDF (REVIEW hoặc REMOVE) | Gold test | 300 | 0.9733 | 0.6599 | 0.3333 | - | - | - |
+| Pipeline PhoBERT (mọi hành động khác ALLOW) | Gold dev | 300 | 0.9067 | 0.6250 | 0.3000 | - | - | - |
+| Pipeline PhoBERT (mọi hành động khác ALLOW) | Gold test | 300 | 0.8933 | 0.5714 | 0.2000 | - | - | - |
+| Pipeline PhoBERT (REVIEW hoặc REMOVE) | Gold dev | 300 | 0.9567 | 0.7287 | 0.4800 | - | - | - |
+| Pipeline PhoBERT (REVIEW hoặc REMOVE) | Gold test | 300 | 0.9400 | 0.5753 | 0.1818 | - | - | - |
 
 ECE thô là ECE theo độ tin cậy của lớp dự đoán (`evaluate.py`); ECE hiệu chỉnh là ECE theo P(độc hại) trên test sau temperature scaling fit trên val (`calibrate.py`). Hai định nghĩa khác nhau, so sánh trực tiếp hai cột này chỉ mang tính tham khảo.
 
@@ -33,12 +38,17 @@ ECE thô là ECE theo độ tin cậy của lớp dự đoán (`evaluate.py`); E
 | TF-IDF + LR | Gold test | 0.2857 | 0.8908 | 0.0257 | 0.1210 | 0.2252 |
 | PhoBERT | ViHOS test | 0.8636 | 0.8933 | 0.0756 | 0.2987 | 0.4735 |
 | PhoBERT | Gold dev | 0.8571 | 0.9078 | 0.0859 | 0.3287 | 0.5082 |
-| Pipeline (mọi hành động khác ALLOW) | ViHOS test | 0.8586 | 0.8717 | 0.0633 | 0.2605 | 0.4265 |
-| Pipeline (mọi hành động khác ALLOW) | Gold dev | 0.7143 | 0.9181 | 0.0810 | 0.3146 | 0.4921 |
-| Pipeline (mọi hành động khác ALLOW) | Gold test | 0.2857 | 0.8908 | 0.0257 | 0.1210 | 0.2252 |
-| Pipeline (REVIEW hoặc REMOVE) | ViHOS test | 0.6996 | 0.9568 | 0.1407 | 0.4603 | 0.6430 |
-| Pipeline (REVIEW hoặc REMOVE) | Gold dev | 0.5714 | 0.9829 | 0.2527 | 0.6380 | 0.7882 |
-| Pipeline (REVIEW hoặc REMOVE) | Gold test | 0.2857 | 0.9898 | 0.2199 | 0.5949 | 0.7561 |
+| PhoBERT | Gold test | 0.5714 | 0.9010 | 0.0551 | 0.2330 | 0.3908 |
+| Pipeline TF-IDF (mọi hành động khác ALLOW) | ViHOS test | 0.8586 | 0.8717 | 0.0633 | 0.2605 | 0.4265 |
+| Pipeline TF-IDF (mọi hành động khác ALLOW) | Gold dev | 0.7143 | 0.9181 | 0.0810 | 0.3146 | 0.4921 |
+| Pipeline TF-IDF (mọi hành động khác ALLOW) | Gold test | 0.2857 | 0.8908 | 0.0257 | 0.1210 | 0.2252 |
+| Pipeline TF-IDF (REVIEW hoặc REMOVE) | ViHOS test | 0.6996 | 0.9568 | 0.1407 | 0.4603 | 0.6430 |
+| Pipeline TF-IDF (REVIEW hoặc REMOVE) | Gold dev | 0.5714 | 0.9829 | 0.2527 | 0.6380 | 0.7882 |
+| Pipeline TF-IDF (REVIEW hoặc REMOVE) | Gold test | 0.2857 | 0.9898 | 0.2199 | 0.5949 | 0.7561 |
+| Pipeline PhoBERT (mọi hành động khác ALLOW) | Gold dev | 0.8571 | 0.9078 | 0.0859 | 0.3287 | 0.5082 |
+| Pipeline PhoBERT (mọi hành động khác ALLOW) | Gold test | 0.5714 | 0.9010 | 0.0551 | 0.2330 | 0.3908 |
+| Pipeline PhoBERT (REVIEW hoặc REMOVE) | Gold dev | 0.8571 | 0.9590 | 0.1745 | 0.5242 | 0.6993 |
+| Pipeline PhoBERT (REVIEW hoặc REMOVE) | Gold test | 0.2857 | 0.9556 | 0.0611 | 0.2531 | 0.4171 |
 
 Precision@p = TPR·p / (TPR·p + (1−TNR)·(1−p)), với TPR/TNR là recall độc hại/sạch của chính hàng đó. Đây là **ước tính** giả định TPR/TNR không đổi khi prevalence đổi và tập test đại diện; không phải đo trực tiếp. Tập ViHOS có prevalence khoảng 49%, không phải của nền tảng thật.
 
@@ -65,13 +75,15 @@ Văn bản ViHOS test thật, biến đổi tự động có seed; Δ là thay �
 
 ## 4. Chưa có số liệu
 
-- **PhoBERT** trên **Gold test**: test vàng chưa gán (Slice 1.4)
+- **Pipeline PhoBERT (mọi hành động khác ALLOW)** trên **ViHOS test**: chưa đo pipeline PhoBERT trên ViHOS
+- **Pipeline PhoBERT (REVIEW hoặc REMOVE)** trên **ViHOS test**: chưa đo pipeline PhoBERT trên ViHOS
 
 ## Phụ lục: mọi kết quả phân loại reportable
 
 | Mô hình | Dữ liệu | Split | n | Accuracy | Macro-F1 | F1 (độc hại) | PR-AUC | ECE |
 |---|---|---|---|---|---|---|---|---|
-| phobert | gold | dev | 300 | 0.9067 | 0.6250 | 0.3000 | 0.6225 | 0.0326 |
+| phobert_vihos | gold | dev | 300 | 0.9067 | 0.6250 | 0.3000 | 0.6225 | 0.0326 |
+| phobert_vihos | gold | test | 300 | 0.8933 | 0.5714 | 0.2000 | 0.2327 | 0.0152 |
 | vinai/phobert-base | vihos | test | 1633 | 0.8788 | 0.8786 | 0.8745 | 0.9541 | 0.0287 |
 | tfidf_char_word_lr | gold | dev | 300 | 0.9133 | 0.6158 | 0.2778 | 0.5474 | 0.0566 |
 | tfidf_char_word_lr | gold | test | 300 | 0.8767 | 0.5157 | 0.0976 | 0.2465 | 0.0375 |

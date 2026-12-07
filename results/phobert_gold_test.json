@@ -1,0 +1,38 @@
+{
+  "meta": {
+    "dataset": "gold",
+    "split": "test",
+    "synthetic": false,
+    "model_version": "phobert_vihos",
+    "thresholds_status": null,
+    "model": "phobert_vihos",
+    "seed": 42,
+    "created_at": "2026-12-07T14:19:06.598841+00:00",
+    "reportable": true,
+    "git_commit": "d1cd7ea7acc5166ff26169c7762d476e5ba9a809",
+    "git_dirty": false,
+    "config_sha256": "673328e80c560b33b6639beac72e877d4377b04b344f83e40f4199523f00e5cc"
+  },
+  "metrics": {
+    "n": 300,
+    "accuracy": 0.8933333333333333,
+    "macro_f1": 0.5714285714285714,
+    "n_absent_classes": 0,
+    "per_class": {
+      "clean": {
+        "precision": 0.9887640449438202,
+        "recall": 0.9010238907849829,
+        "f1": 0.9428571428571428,
+        "support": 293
+      },
+      "toxic": {
+        "precision": 0.12121212121212122,
+        "recall": 0.5714285714285714,
+        "f1": 0.2,
+        "support": 7
+      }
+    },
+    "ece": 0.015248799730231823,
+    "pr_auc": 0.23265150781135122
+  }
+}
