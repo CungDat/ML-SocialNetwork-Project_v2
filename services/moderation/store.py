@@ -111,8 +111,7 @@ CREATE TABLE IF NOT EXISTS user_reports (
     case_id INTEGER NOT NULL REFERENCES moderation_cases(id),
     reporter_id TEXT,
     reason TEXT NOT NULL,
-    created_at REAL NOT NULL,
-    UNIQUE (case_id, reporter_id)
+    created_at REAL NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ix_user_reports_case_reporter ON user_reports(case_id, reporter_id);
 CREATE INDEX IF NOT EXISTS ix_moderation_cases_status ON moderation_cases(status);
@@ -320,7 +319,7 @@ class Store:
             "scored AS ("
             "  SELECT case_id, content_id, content_version, text, created_at, "
             "         action, label, zone, p_toxic, degraded, report_count, age_hours, "
-            "         ((sev * eff_p) * (1.0 + (age_hours / ?))) + (? * report_count) AS priority "
+            "         ((sev * eff_p) * (1.0 + (age_hours / ?))) + (? * MIN(report_count, ?)) AS priority "
             "  FROM base"
             ") "
             "SELECT * FROM scored ORDER BY priority DESC, case_id ASC LIMIT ? OFFSET ?"
@@ -329,7 +328,7 @@ class Store:
                      "WHERE c.status = 'open' AND EXISTS (SELECT 1 FROM decisions WHERE case_id = c.id)")
         with self._transaction(write=False) as con:
             now = float(self.clock())
-            params = (now, now, p_floor, p_floor, *sev_params, age_scale, report_weight, limit, offset)
+            params = (now, now, p_floor, p_floor, *sev_params, age_scale, report_weight, int(q["report_cap"]), limit, offset)
             total = con.execute(count_sql).fetchone()[0]
             items = [{**dict(r), "degraded": bool(r["degraded"])} for r in con.execute(sql, params)]
         return {"total": total, "items": items}
@@ -480,27 +479,28 @@ class Store:
                     for r in con.execute(sql, (after, limit))]
 
     # --- báo cáo của người dùng, mẫu prevalence, proactive ------------------------
-    def add_report(self, case_id: int, reason: str, reporter_id: str, reopen_threshold: int = 1) -> dict | None:
+    def add_report(self, case_id: int, reason: str, reporter_id: str, *, reopen_threshold: int) -> dict | None:
         """Ghi báo cáo gắn với reporter_id; case đang closed chỉ mở lại khi đủ reopen_threshold người báo cáo độc lập."""
         with self._transaction(write=True) as con:
-            row = con.execute("SELECT status FROM moderation_cases WHERE id=?", (case_id,)).fetchone()
+            row = con.execute("SELECT status, redacted_at FROM moderation_cases WHERE id=?", (case_id,)).fetchone()
             if row is None:
                 return None
             if con.execute("SELECT 1 FROM user_reports WHERE case_id=? AND reporter_id=?",
                            (case_id, reporter_id)).fetchone():
                 raise DuplicateReport("người dùng đã báo cáo case này")
             con.execute("INSERT INTO user_reports (case_id, reporter_id, reason, created_at) VALUES (?, ?, ?, ?)",
-                        (case_id, reporter_id, reason, self.clock()))
+                        (case_id, reporter_id, reason if row["redacted_at"] is None else REDACTED_TEXT, self.clock()))
             reporters = con.execute("SELECT COUNT(DISTINCT reporter_id) FROM user_reports WHERE case_id=?",
                                     (case_id,)).fetchone()[0]
-            status = "open" if (row["status"] == "closed" and reporters >= reopen_threshold) else row["status"]
+            reopen = row["status"] == "closed" and row["redacted_at"] is None and reporters >= reopen_threshold
+            status = "open" if reopen else row["status"]
             if status != row["status"]:
                 con.execute("UPDATE moderation_cases SET status=? WHERE id=?", (status, case_id))
             return {"case_id": case_id, "status": status, "report_count": reporters}
 
     def all_case_ids(self) -> list[int]:
         with self._transaction(write=False) as con:
-            return [r[0] for r in con.execute("SELECT id FROM moderation_cases ORDER BY id")]
+            return [r[0] for r in con.execute("SELECT id FROM moderation_cases WHERE redacted_at IS NULL ORDER BY id")]
 
     def case_texts(self, ids: list[int]) -> list[dict]:
         if not ids:
@@ -541,11 +541,17 @@ class Store:
                 matched = con.execute(f"SELECT COUNT(*) FROM moderation_cases WHERE {where}", (cutoff,)).fetchone()[0]
             return {"matched": matched, "redacted": 0, "dry_run": True, "cutoff": cutoff}
         with self._transaction(write=True) as con:
+            con.execute("PRAGMA secure_delete=ON")  # ghi đè nội dung cũ, không để lại trong trang trống
             now = float(self.clock())
             cutoff = now - float(older_than_days) * 86400.0
+            for table in ("user_reports", "appeals"):  # văn bản tự do người dùng gửi cho case sắp che
+                con.execute(f"UPDATE {table} SET reason = ? WHERE case_id IN "
+                            f"(SELECT id FROM moderation_cases WHERE {where})", (REDACTED_TEXT, cutoff))
             cur = con.execute(f"UPDATE moderation_cases SET text = ?, redacted_at = ? WHERE {where}",
                               (REDACTED_TEXT, now, cutoff))
             redacted = cur.rowcount
+        with self._connect() as con:  # đẩy WAL vào file chính rồi cắt, để bản cũ không còn trong -wal
+            con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         return {"matched": redacted, "redacted": redacted, "dry_run": False, "cutoff": cutoff}
 
     def proactive_counts(self) -> tuple[int, int, int]:

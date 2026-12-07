@@ -41,12 +41,13 @@ ui:
   url: http://127.0.0.1:8000
   page_size: 20
 queue_actions: [REVIEW, REMOVE]    # hành động đưa case vào hàng đợi moderator
-# Ưu tiên = severity[label] * max(p_toxic, p_floor) * (1 + tuổi_giờ / age_scale_hours) + report_weight * số_báo_cáo. Hệ số là BẢN NHÁP.
+# Ưu tiên = severity[label] * max(p_toxic, p_floor) * (1 + tuổi_giờ / age_scale_hours) + report_weight * min(số_báo_cáo, report_cap). Hệ số là BẢN NHÁP.
 queue:
   severity: {CLEAN: 0.5, OFFENSIVE: 1.0, HATE: 2.0}
   p_floor: 0.5                     # cũng dùng khi không có p (fallback)
   age_scale_hours: 24
   report_weight: 0.25              # trọng số cộng thêm vào priority cho mỗi báo cáo độc lập
+  report_cap: 4                    # tối đa bấy nhiêu báo cáo được cộng điểm (chống báo cáo hàng loạt)
   default_limit: 20
   max_limit: 100
 reports:

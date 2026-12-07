@@ -111,6 +111,8 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
             missing.append(auth_cfg["token_env"])
         if not backend_secret:
             missing.append(auth_cfg["backend_token_env"])
+        if not missing and token == backend_secret:
+            raise RuntimeError("Từ chối khởi động: token moderator và token backend trùng nhau")
         if missing:
             raise RuntimeError(
                 f"Từ chối khởi động (fail-closed): thiếu hoặc ngắn hơn {min_chars} ký tự: {', '.join(missing)}"

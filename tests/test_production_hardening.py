@@ -271,7 +271,7 @@ def _python_reference_queue(db_path, q: dict, now: float, limit: int, offset: in
         p = q["p_floor"] if c["p_toxic"] is None else max(c["p_toxic"], q["p_floor"])
         c["age_hours"] = age
         c["priority"] = (q["severity"][c["label"]] * p * (1 + age / q["age_scale_hours"])
-                         + q["report_weight"] * c["report_count"])
+                         + q["report_weight"] * min(c["report_count"], q["report_cap"]))
         items.append(c)
     items.sort(key=lambda c: (-c["priority"], c["case_id"]))
     return {"total": len(items), "items": items[offset:offset + limit]}

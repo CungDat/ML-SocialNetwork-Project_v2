@@ -127,7 +127,7 @@ def test_older_database_is_migrated_keeping_data_and_a_backup(tmp_path, version)
     old = sqlite3.connect(backups[0])
     assert old.execute("PRAGMA user_version").fetchone()[0] == version
     old.close()
-    assert store.add_report(case["id"], "r", "u1")["status"] == "open"  # chức năng mới dùng được
+    assert store.add_report(case["id"], "r", "u1", reopen_threshold=1)["status"] == "open"  # chức năng mới dùng được
 
 
 def test_migrated_database_is_usable_by_the_service(tmp_path):

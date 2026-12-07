@@ -92,6 +92,8 @@ def validate_service_config(cfg: dict, policy: dict) -> None:
     rw = q.get("report_weight")
     if isinstance(rw, bool) or not isinstance(rw, numbers.Real) or not math.isfinite(rw) or rw < 0:
         raise ValueError("queue.report_weight phải là số hữu hạn >= 0")
+    if type(q.get("report_cap")) is not int or q["report_cap"] < 1:
+        raise ValueError("queue.report_cap phải là số nguyên >= 1")
     rep = cfg.get("reports", {})
     if type(rep.get("reopen_threshold")) is not int or rep["reopen_threshold"] < 1:
         raise ValueError("reports.reopen_threshold phải là số nguyên >= 1")
@@ -299,7 +301,7 @@ class ModerationService:
         return result
 
     def sample_content(self, n: int, seed: int) -> dict:
-        """Mẫu ngẫu nhiên đều trên MỌI case (không chỉ hàng đợi), để người gán nhãn ước lượng prevalence."""
+        """Mẫu ngẫu nhiên đều trên mọi case còn văn bản (không chỉ hàng đợi), để người gán nhãn ước lượng prevalence."""
         ids = self.store.all_case_ids()
         picked = sorted(random.Random(seed).sample(ids, min(n, len(ids))))
         return {"population": len(ids), "items": self.store.case_texts(picked)}
