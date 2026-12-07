@@ -34,12 +34,12 @@ Tự rà soát bởi AI, theo từng mốc. Không có con số đo mới gõ ta
 - Gold quá nhỏ về số câu độc hại và không có câu HATE: chưa biết đủ về độ chính xác thật.
 - Trên gold_test, recall lớp độc hại dưới mức tối thiểu đã đặt trước.
 - Newsfeed chỉ kiểm chứng trên dữ liệu mô phỏng.
-- Không xác thực người dùng cuối, không rate limit, không xóa/hết hạn dữ liệu, một tiến trình + SQLite.
-- PhoBERT chưa được kiểm tra trong service với trọng số thật; ảnh Docker không có torch. TF-IDF là mô hình duy nhất đã chạy trong service.
-- CI chưa từng chạy trên GitHub (repo chưa có remote).
+- Không xác thực người dùng cuối, không rate limit, một tiến trình + SQLite. Che dữ liệu quá hạn đã có (`python tasks.py redact`) nhưng mặc định tắt.
+- PhoBERT đã chạy trong service cục bộ nhưng chưa phải mô hình mặc định, chưa đánh giá trên gold_test; ảnh Docker chưa có torch.
+- Repo đã có remote riêng trên GitHub; kết quả CI ở đó chưa được kiểm.
 
 ## Việc chỉ người làm được
-Bổ sung gold có nhiều câu vi phạm hơn (kể cả HATE), đọc và sửa báo cáo nháp, quay video demo, đưa repo lên remote riêng, tùy chọn tải trọng số PhoBERT và chạy nhiều seed trên Colab.
+Bổ sung gold có nhiều câu vi phạm hơn (kể cả HATE), đọc và sửa báo cáo nháp, quay video demo, quyết định có chuyển service sang PhoBERT (và chọn ngưỡng trên gold_dev của nó), chạy PhoBERT nhiều seed.
 
 ## Đánh giá lại sau khi vá (2026-12-06)
 - `python tasks.py test`: toàn bộ xanh sau các sửa.
@@ -57,3 +57,9 @@ Hai người gán 600 câu nguồn PTIT; người dùng chốt các câu bất �
 - `python scripts/quality_gate.py --require`: **TRƯỢT** ở `min_recall_toxic`. Không chỉnh ngưỡng hay mức cổng sau khi thấy test.
 - Kết luận: đủ cho demo và bảo vệ đồ án (kết quả âm được nêu trung thực). Pilot chỉ để thu dữ liệu và có người trực, không dựa vào mô hình để lọc. Production: chưa.
 - Mục "Phát hiện từ bộ nhãn thay thế AI" ở trên là bước trước đó, đã được thay bằng số gold.
+
+## Sau đợt vá và PhoBERT (2026-12-07)
+- Đợt vá service (Antigravity viết, AI review và sửa): báo cáo cần `reporter_id` và đủ người mới mở lại case, hàng đợi tính trong SQL, tùy chọn bắt buộc token, che dữ liệu quá hạn. Chi tiết: `docs/antigravity_report.md`.
+- PhoBERT train lại trên CPU, hiệu chỉnh, chạy trong service; so với TF-IDF trên gold_dev: `results/phobert_gold_dev.json`, `results/pipeline_phobert_gold_dev.json`, `results/threshold_curve_phobert_gold_dev.json`.
+- `python tasks.py test` xanh sau khi gộp; demo end-to-end xanh trên service cục bộ với cả TF-IDF và PhoBERT. Demo Docker **chưa** chạy lại (Docker Desktop không khởi động được).
+- Kết luận ở đầu tài liệu không đổi: gold quá nhỏ để nói mô hình nào đủ dùng.

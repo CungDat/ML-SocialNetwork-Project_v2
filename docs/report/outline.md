@@ -16,7 +16,7 @@
 
 ## Hạn chế phải nêu
 - Chỉ đo trên ViHOS cho đến khi có gold; prevalence của tập test không phải của nền tảng thật.
-- PhoBERT một seed; meta ghi commit `unknown` cho lần chạy trên Colab.
+- PhoBERT một seed; số đang báo cáo là lần train lại trên CPU (lần Colab trước xem lịch sử git).
 - Quyền đối với văn bản gốc của ViHOS chưa xác minh.
 - Newsfeed hoàn toàn mô phỏng; số test của lần chạy lỗi đã được xem trước khi sửa.
 - Một token moderator chung; `/moderate` và `/rank` không xác thực.

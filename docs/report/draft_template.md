@@ -11,7 +11,7 @@ ViHOS được gộp rồi chia lại: train {{vihos_splits|per_split.train.n|d}
 | TF-IDF + LR | {{tfidf_vihos_test|accuracy}} | {{tfidf_vihos_test|macro_f1}} | {{tfidf_vihos_test|pr_auc}} | {{tfidf_vihos_test|ece}} |
 | PhoBERT (một seed) | {{phobert_vihos_test|accuracy}} | {{phobert_vihos_test|macro_f1}} | {{phobert_vihos_test|pr_auc}} | {{phobert_vihos_test|ece}} |
 
-**Nhận định nháp.** PhoBERT cao hơn mô hình nền ở cả accuracy, Macro-F1 và PR-AUC trên cùng tập test. Mới có một lần train nên chưa nói được mức hơn này có bền qua các seed hay không. Mô hình nền vẫn là mô hình chạy trong service vì nhẹ và chạy được trên CPU.
+**Nhận định nháp.** PhoBERT cao hơn mô hình nền ở cả accuracy, Macro-F1 và PR-AUC trên cùng tập test. Mới có một lần train nên chưa nói được mức hơn này có bền qua các seed hay không. Mô hình nền vẫn là mô hình mặc định của service vì nhẹ; PhoBERT đã chạy được trong service trên CPU (chọn bằng `scorer.kind`), chậm hơn đáng kể.
 
 **Hiệu chỉnh.** Temperature scaling fit trên val đưa ECE (theo lớp dương) của TF-IDF trên test từ {{calibration_tfidf_vihos|test_eval.before.ece_positive_class}} xuống {{calibration_tfidf_vihos|test_eval.after.ece_positive_class}}, không đổi thứ tự xếp hạng.
 
@@ -50,7 +50,7 @@ Có {{near_duplicates_vihos|n_near_duplicates|d}} câu test gần trùng với t
 ## 6. Độ trễ (CPU, tải tuần tự)
 Qua {{latency_service_local_repeats|n_runs|d}} lần đo trên máy phát triển: trung vị của p50 {{latency_service_local_repeats|p50.median|ms}} ms, p95 {{latency_service_local_repeats|p95.median|ms}} ms, p99 {{latency_service_local_repeats|p99.median|ms}} ms (p99 dao động đến {{latency_service_local_repeats|p99.max|ms}} ms).
 
-**Nhận định nháp.** Lần đo lặp đầu tiên cho thấy đuôi độ trễ cao do worker nền giữ khóa ghi mỗi lần thăm hàng đợi; đã sửa. Vẫn còn một số ít lần ghi DB rất chậm. Máy đo không được cô lập tải nền (tác giả cần ghi điều kiện thực tế). Chưa đo tải đồng thời và chưa đo PhoBERT.
+**Nhận định nháp.** Lần đo lặp đầu tiên cho thấy đuôi độ trễ cao do worker nền giữ khóa ghi mỗi lần thăm hàng đợi; đã sửa. Vẫn còn một số ít lần ghi DB rất chậm. Máy đo không được cô lập tải nền (tác giả cần ghi điều kiện thực tế). Chưa đo tải đồng thời và chưa có số đo độ trễ PhoBERT trong `results/`.
 
 ## 7. Newsfeed (MÔ PHỎNG)
 | Hệ thống (MÔ PHỎNG, trung bình 5 seed) | NDCG@10 |
@@ -75,5 +75,13 @@ Cohen's kappa ba lớp {{gold_agreement|kappa_3class}} trên {{gold_agreement|n|
 
 **Nhận định nháp.** Mức tối thiểu cho recall và FPR đặt trước khi xem test (`configs/quality.yaml`) **không đạt** ở phần recall. Recall trên test thấp hơn nhiều so với trên dev ({{pipeline_gold_dev|any_action.recall}}), nơi ngưỡng được chọn. Với số câu độc hại ít như vậy, mỗi câu làm recall đổi rất mạnh, nên không kết luận được mức chính xác; chỉ kết luận được rằng mô hình huấn luyện trên ViHOS chưa được chứng minh là dùng được trên nguồn này. Gold không có câu HATE nên tầng rule và việc tự gỡ chưa được kiểm chứng. Không chỉnh ngưỡng theo kết quả test.
 
+### So PhoBERT với TF-IDF trên gold_dev (tập dùng để chọn, không phải đánh giá cuối)
+| gold_dev | PR-AUC | ECE | Recall (mọi hành động) | Precision (mọi hành động) |
+|---|---|---|---|---|
+| TF-IDF | {{tfidf_gold_dev|pr_auc}} | {{tfidf_gold_dev|ece}} | {{pipeline_gold_dev|any_action.recall}} | {{pipeline_gold_dev|any_action.precision}} |
+| PhoBERT | {{phobert_gold_dev|pr_auc}} | {{phobert_gold_dev|ece}} | {{pipeline_phobert_gold_dev|any_action.recall}} | {{pipeline_phobert_gold_dev|any_action.precision}} |
+
+**Nhận định nháp.** PhoBERT cao hơn trên dev, nhưng dev chỉ có {{phobert_gold_dev|per_class.toxic.support|d}} câu độc hại nên chênh lệch chỉ là vài câu, chưa đủ để kết luận. PhoBERT chưa được chạy trên gold_test.
+
 ## 9. Điều chưa làm được
-Gold đủ lớn và có nhiều câu độc hại, có HATE; PhoBERT nhiều seed và trong service; tải đồng thời; dữ liệu newsfeed thật.
+Gold đủ lớn và có nhiều câu độc hại, có HATE; PhoBERT nhiều seed và đánh giá trên gold_test; tải đồng thời; dữ liệu newsfeed thật.
