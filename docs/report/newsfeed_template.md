@@ -39,7 +39,7 @@ flowchart TD
 ## 3. Vì sao dùng dữ liệu mô phỏng?
 
 Dự án sử dụng bộ sinh dữ liệu mô phỏng (`src/newsfeed/simulate.py`, mô tả chi tiết tại `docs/data_cards/newsfeed_sim.md`) vì các lý do thực tế sau:
-- **Không có log hành vi mạng xã hội thật** (lượt hiển thị, click, like, comment gắn với đồ thị bạn bè và mốc thời gian) có thể công khai hợp pháp trong phạm vi đồ án.
+- **Dự án không có log hành vi mạng xã hội thật** (lượt hiển thị, click, like, comment gắn với đồ thị bạn bè và mốc thời gian) được phép dùng.
 - **Bảo vệ quyền riêng tư:** không thu thập hay lưu dữ liệu hành vi cá nhân của người dùng thật.
 - **Kiểm chứng quy trình kỹ thuật và chống rò rỉ:** bộ sinh tách rõ bảng quan sát được (`users`, `friendships`, `posts`, `impressions`, `events`) và bảng biến ẩn (`latent/`: sở thích thật, chất lượng bài thật, độ thân thiết). Nhờ đó có thể kiểm tra xem pipeline có bị rò rỉ dữ liệu hay thiên lệch vị trí hay không, đồng thời có trần tham chiếu (`oracle_reference`) để biết khoảng cách tới mức tối đa trên cùng thế giới mô phỏng.
 
@@ -81,7 +81,7 @@ Tất cả 21 feature trong `src/newsfeed/features.py` được chia thành 6 nh
 
 1. `random`: xếp ngẫu nhiên có seed cố định (mốc sàn).
 2. `newest`: xếp theo bài mới nhất (`-post_age_h`).
-3. `popular`: xếp theo độ phổ biến hiện tại của bài (`post_ctr`).
+3. `popular`: xếp theo số click bài đã nhận (`post_clicks`).
 4. `heuristic`: tổng có trọng số cố định đã duyệt trước khi chạy (độ mới, `log(1 + post_clicks)`, bạn bè, `viewer_topic_share`, `viewer_author_ctr`).
 5. `lambdamart`: mô hình LightGBM LambdaMART học từ 21 feature quan sát được, chọn siêu tham số theo `NDCG@10` trên tập `val`.
 6. `lambdamart_diverse`: dùng điểm LambdaMART kết hợp trần đa dạng (`max_per_author`, `max_per_topic` khai báo trước trong `configs/newsfeed.yaml: serving_eval`, kèm backfill nếu thiếu bài).
@@ -227,7 +227,7 @@ Ví dụ cấu trúc response:
 ## 11. Câu hỏi bảo vệ thường gặp và gợi ý trả lời
 
 1. **Vì sao không dùng dữ liệu mạng xã hội thật cho phần newsfeed?**
-   *Gợi ý:* Không có tập dữ liệu công khai vừa có đồ thị bạn bè, vừa có chuỗi thời gian hiển thị/tương tác hợp pháp trong phạm vi đồ án. Bộ sinh mô phỏng giúp kiểm chứng đầy đủ bài toán kỹ thuật (point-in-time feature, time split + embargo, ranking, diversity, moderation integration, serving eval) và gắn nhãn rõ "DỮ LIỆU MÔ PHỎNG" ở mọi tầng.
+   *Gợi ý:* Dự án chưa có người dùng thật và chưa chọn được tập công khai phù hợp (cần cả đồ thị bạn bè lẫn chuỗi hiển thị/tương tác theo thời gian). Bộ sinh mô phỏng giúp kiểm chứng đầy đủ bài toán kỹ thuật (point-in-time feature, time split + embargo, ranking, diversity, moderation integration, serving eval) và gắn nhãn rõ "DỮ LIỆU MÔ PHỎNG" ở mọi tầng.
 2. **Làm sao đảm bảo mô hình không gian lận bằng biến ẩn hay dữ liệu tương lai?**
    *Gợi ý:* Biến ẩn tách riêng vào thư mục `latent/`, có test kiểm tra AST cấm `src/` và `services/` import `oracle`; feature chỉ nạp sự kiện có thời điểm `< t` qua cùng một lớp `FeatureState`; tập chia theo thời gian có `warmup` và `embargo` bằng `label_window_s`.
 3. **Đánh giá offline và đánh giá kịch bản phục vụ khác nhau ở đâu?**
