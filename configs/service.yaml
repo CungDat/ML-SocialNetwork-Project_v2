@@ -78,3 +78,10 @@ fallback:
 retention:
   enabled: false                   # mặc định tắt; bật true (hoặc thêm --enable) để che văn bản case đã đóng
   redact_after_days: 90            # case đã đóng (closed/resolved, không có kháng nghị mở) quá N ngày -> [REDACTED]
+# Giới hạn tần suất trong một tiến trình (mặc định tắt). Sau reverse proxy thì IP là của proxy.
+rate_limit:
+  enabled: false
+  window_s: 60                     # cửa sổ trượt (giây)
+  ip_max_requests: 120             # số request tối đa mỗi IP trong window_s
+  actor_max_requests: 60           # số request tối đa mỗi author_id/reporter_id trong window_s
+  max_keys: 10000                  # giới hạn số khóa trong bộ nhớ (đẩy khóa cũ nhất khi đầy)

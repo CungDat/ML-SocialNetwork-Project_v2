@@ -110,6 +110,15 @@ def validate_service_config(cfg: dict, policy: dict) -> None:
     days = ret.get("redact_after_days")
     if isinstance(days, bool) or not isinstance(days, numbers.Real) or not math.isfinite(days) or days <= 0:
         raise ValueError("retention.redact_after_days phải là số hữu hạn > 0")
+    rl = cfg.get("rate_limit", {})
+    if not isinstance(rl.get("enabled"), bool):
+        raise ValueError("rate_limit.enabled phải là bool")
+    win = rl.get("window_s")
+    if isinstance(win, bool) or not isinstance(win, numbers.Real) or not math.isfinite(win) or win <= 0:
+        raise ValueError("rate_limit.window_s phải là số hữu hạn > 0")
+    for key in ("ip_max_requests", "actor_max_requests", "max_keys"):
+        if type(rl.get(key)) is not int or rl[key] < 1:
+            raise ValueError(f"rate_limit.{key} phải là số nguyên >= 1")
     for a in cfg["review"]["actions"]:
         known("review.actions", a)
 

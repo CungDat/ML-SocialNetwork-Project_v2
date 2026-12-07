@@ -14,7 +14,7 @@ Hai token khác nhau; token này không mở được endpoint của token kia. 
 ## Giới hạn đầu vào
 - Body tối đa `limits.max_body_bytes` (`configs/service.yaml`, mặc định 32768; service gợi ý 262144 trong `configs/recommendation.yaml`): vượt thì trả 413 trước khi đọc hết body, kể cả gửi theo từng khúc.
 - Độ dài văn bản, `content_id`, `author_id`: cùng mục `limits`; vượt thì 422.
-- Không có giới hạn tần suất (rate limit) trong service. Đặt sau reverse proxy hoặc API gateway nếu mở rộng ra ngoài mạng tin cậy.
+- Giới hạn tần suất (`configs/service.yaml: rate_limit`, mặc định tắt): áp cho `/moderate`, `/events`, `/cases/{id}/report`, `/cases/{id}/appeal` theo IP và theo `author_id`/`reporter_id` (khi có); vượt ngưỡng trả 429 kèm `Retry-After`; bộ nhớ bị chặn theo `max_keys`. **Giới hạn:** chỉ có tác dụng trong một tiến trình; khi đặt sau reverse proxy thì IP nhìn thấy là của proxy (nên đặt giới hạn IP ở reverse proxy/API gateway nếu mở rộng ra ngoài mạng tin cậy).
 
 ## Cơ sở dữ liệu
 - SQLite, một file (mặc định trong `var/`, Docker: volume `moderation-db`). Chứa **văn bản người dùng**: bảo vệ như dữ liệu cá nhân, sao lưu có mã hóa.
