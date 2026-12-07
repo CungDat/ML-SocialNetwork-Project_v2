@@ -10,7 +10,7 @@ from src.moderation import registry
 from src.moderation.decision import DecisionEngine
 from src.moderation.rules import load_rules
 from services.moderation.scorer import TfidfScorer
-from services.moderation.service import ModerationService
+from services.moderation.service import ModerationService, VALID_SCORER_KINDS
 from services.moderation.store import Store
 
 log = logging.getLogger(__name__)
@@ -62,7 +62,11 @@ def service_config() -> dict:
     """Cấu hình service; MODERATION_SCORER_KIND (nếu đặt) ghi đè scorer.kind, giá trị lạ bị chặn khi khởi động."""
     cfg = load_config("service")
     kind = os.environ.get("MODERATION_SCORER_KIND", "").strip()
-    return {**cfg, "scorer": {**cfg["scorer"], "kind": kind}} if kind else cfg
+    if kind:
+        if kind not in VALID_SCORER_KINDS:
+            raise ValueError(f"MODERATION_SCORER_KIND / scorer.kind phải thuộc {VALID_SCORER_KINDS}, nhận {kind!r}")
+        return {**cfg, "scorer": {**cfg["scorer"], "kind": kind}}
+    return cfg
 
 
 def build_service(db_path: Path | None = None, model_path: Path | None = None,

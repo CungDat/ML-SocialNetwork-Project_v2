@@ -140,3 +140,49 @@ def test_invalid_rate_limit_config_rejected(mutate):
     mutate(cfg)
     with pytest.raises(ValueError):
         validate_service_config(cfg, load_policy())
+
+
+# --- Mục 2: Image Docker cho PhoBERT + profile compose phobert -------------------
+
+
+def test_phobert_dockerfile_installs_cpu_torch_runs_non_root_and_keeps_default_slim():
+    import yaml
+
+    default_df = (ROOT / "services" / "moderation" / "Dockerfile").read_text(encoding="utf-8")
+    for heavy in ("torch", "transformers", "underthesea"):
+        assert heavy not in default_df, f"image mặc định không được phình ra với {heavy}"
+
+    phobert_path = ROOT / "services" / "moderation" / "Dockerfile.phobert"
+    assert phobert_path.exists(), "thiếu services/moderation/Dockerfile.phobert"
+    text = phobert_path.read_text(encoding="utf-8")
+    assert "download.pytorch.org/whl/cpu" in text
+    assert "torch==" in text and "transformers==" in text and "underthesea==" in text
+    assert "\nUSER app" in text and "COPY . " not in text
+    assert "MODERATOR_TOKEN" not in text and "models/" not in text
+    for part in ("COPY src ", "COPY services ", "COPY configs ", "requirements-service.txt", "create_default_app"):
+        assert part in text, part
+
+    compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))["services"]
+    assert "moderation-phobert" in compose
+    svc = compose["moderation-phobert"]
+    assert svc["profiles"] == ["phobert"]
+    assert svc["build"]["dockerfile"] == "services/moderation/Dockerfile.phobert"
+    assert svc["ports"] == ["127.0.0.1:8000:8000"]
+    assert svc["environment"]["MODERATION_SCORER_KIND"] == "${MODERATION_SCORER_KIND:-phobert}"
+    assert svc["environment"]["MODERATOR_TOKEN"] == "${MODERATOR_TOKEN:-}"
+    vols = svc["volumes"]
+    assert "./models:/app/models:ro" in vols and "./results:/app/results:ro" in vols
+    assert any(v.startswith("moderation-db:/app/var") for v in vols)
+
+
+def test_moderation_scorer_kind_env_overrides_and_rejects_unknown_value(monkeypatch):
+    from services.moderation.factory import service_config
+
+    monkeypatch.setenv("MODERATION_SCORER_KIND", "tfidf")
+    assert service_config()["scorer"]["kind"] == "tfidf"
+    monkeypatch.setenv("MODERATION_SCORER_KIND", "phobert")
+    assert service_config()["scorer"]["kind"] == "phobert"
+    monkeypatch.setenv("MODERATION_SCORER_KIND", "invalid_kind")
+    with pytest.raises(ValueError, match="scorer.kind"):
+        service_config()
+

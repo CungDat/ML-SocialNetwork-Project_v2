@@ -21,6 +21,7 @@ from services.moderation.breaker import CircuitBreaker
 from services.moderation.store import Store
 
 log = logging.getLogger(__name__)
+VALID_SCORER_KINDS = ("tfidf", "phobert")
 
 
 class InvalidContent(ValueError):
@@ -67,8 +68,8 @@ def validate_service_config(cfg: dict, policy: dict) -> None:
     if not isinstance(fb["rescore"], bool):
         raise ValueError("fallback.rescore phải là bool")
     s = cfg["scorer"]
-    if s["kind"] not in ("tfidf", "phobert"):
-        raise ValueError("scorer.kind phải là tfidf hoặc phobert")
+    if s["kind"] not in VALID_SCORER_KINDS:
+        raise ValueError(f"scorer.kind phải thuộc {VALID_SCORER_KINDS}, nhận {s['kind']!r}")
     if not s["timeout_s"] > 0 or not s["max_inflight"] >= 1:
         raise ValueError("scorer.timeout_s phải > 0 và scorer.max_inflight phải >= 1")
     b, w = cfg["breaker"], cfg["worker"]
