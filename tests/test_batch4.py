@@ -611,6 +611,71 @@ def test_review4_corrupt_active_model_does_not_crash_startup_and_reports_in_heal
     _ = live_registry
 
 
+# --- Review #5: Lock wraps DB write + memory update (no concurrent race) -------
+
+def test_review5_concurrent_writes_and_delete_user_stay_consistent_with_db(tmp_path):
+    import threading
+    import time
+    from services.recommendation.live_service import LiveRecommendationService
+    from services.recommendation.live_store import LiveFeedStore
+
+    rec_cfg = _live_cfg(tmp_path)
+    store = LiveFeedStore(tmp_path / "live.sqlite")
+    svc = LiveRecommendationService(store, load_config("newsfeed"), rec_cfg)
+
+    now = 1_700_000_000
+    for i in range(6):
+        svc.upsert_user(f"u{i}", now - 1000)
+    svc.create_post("p_keep", "u0", now - 500, topic="t1", moderation_action="ALLOW")
+    for i in range(1, 4):
+        svc.create_post(f"p_del_{i}", f"u{i}", now - 500, topic="t1", moderation_action="ALLOW")
+
+    # Inject a brief pause inside load_all_for_replay to widen any lock-gap race deterministically
+    real_replay = store.load_all_for_replay
+
+    def slow_replay():
+        snap = real_replay()
+        time.sleep(0.03)
+        return snap
+
+    store.load_all_for_replay = slow_replay  # type: ignore[method-assign]
+
+    errors: list[Exception] = []
+
+    def writer(worker_id: int):
+        try:
+            for j in range(25):
+                svc.record_impression(f"imp-{worker_id}-{j}", "u5", "p_keep", now + j)
+                svc.record_event(f"clk-{worker_id}-{j}", "u5", "p_keep", "click", now + j + 1)
+        except Exception as e:
+            errors.append(e)
+
+    def deleter():
+        try:
+            for i in range(1, 4):
+                time.sleep(0.01)
+                svc.delete_user(f"u{i}")
+        except Exception as e:
+            errors.append(e)
+
+    threads = [threading.Thread(target=writer, args=(w,)) for w in range(3)]
+    threads.append(threading.Thread(target=deleter))
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert not errors
+    # Compare live in-memory FeatureState counters against a fresh rebuild from SQLite
+    fresh = LiveRecommendationService(LiveFeedStore(tmp_path / "live.sqlite"), load_config("newsfeed"), rec_cfg)
+    assert svc.state.row("u5", "p_keep", now + 100) == fresh.state.row("u5", "p_keep", now + 100)
+    assert svc.state._get("post_click", "p_keep") == fresh.state._get("post_click", "p_keep")
+    assert svc.state._get("viewer_impression", "u5") == fresh.state._get("viewer_impression", "u5")
+    assert svc.users == fresh.users
+    assert set(svc.active_posts) == set(fresh.active_posts)
+
+
+
 
 
 

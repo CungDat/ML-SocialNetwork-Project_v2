@@ -68,8 +68,8 @@ class LiveRecommendationService:
 
     def rebuild_from_store(self) -> None:
         """Dựng lại toàn bộ bộ đếm FeatureState và tập ứng viên từ SQLite (khi khởi động hoặc sau DELETE user)."""
-        snap = self.store.load_all_for_replay()
         with self._lock:
+            snap = self.store.load_all_for_replay()
             self.users = set(snap["users"])
             self.active_posts = {}
             self.seen = defaultdict(set)
@@ -110,8 +110,8 @@ class LiveRecommendationService:
     def upsert_user(self, user_id: str, created_at: int | None = None) -> dict:
         uid = _check_id(user_id, self.max_id_len, "user_id")
         now = int(self.clock()) if created_at is None else _check_ts(created_at, "created_at")
-        row = self.store.upsert_user(uid, now)
         with self._lock:
+            row = self.store.upsert_user(uid, now)
             self.users.add(uid)
         return row
 
@@ -121,16 +121,16 @@ class LiveRecommendationService:
         if a == b:
             raise InvalidRequest("không thể tự kết bạn với chính mình")
         now = int(self.clock()) if created_at is None else _check_ts(created_at, "created_at")
-        added = self.store.add_friendship(a, b, now)
         with self._lock:
+            added = self.store.add_friendship(a, b, now)
             self.state.add_friendship(a, b)
         return {"user_a": min(a, b), "user_b": max(a, b), "added": added}
 
     def remove_friendship(self, user_a: str, user_b: str) -> dict:
         a = _check_id(user_a, self.max_id_len, "user_a")
         b = _check_id(user_b, self.max_id_len, "user_b")
-        removed = self.store.remove_friendship(a, b)
         with self._lock:
+            removed = self.store.remove_friendship(a, b)
             self.state.remove_friendship(a, b)
         return {"user_a": min(a, b), "user_b": max(a, b), "removed": removed}
 
@@ -145,9 +145,9 @@ class LiveRecommendationService:
             topic_val = self.unknown_topic
         if moderation_action is not None and moderation_action not in self.actions:
             raise InvalidRequest(f"moderation_action phải thuộc {list(self.actions)}")
-        row, created = self.store.create_post(pid, aid, topic_val, ts, moderation_action)
-        if created:
-            with self._lock:
+        with self._lock:
+            row, created = self.store.create_post(pid, aid, topic_val, ts, moderation_action)
+            if created:
                 self.state.add_post(pid, aid, topic_val, ts)
                 self.active_posts[pid] = {
                     "author_id": aid,
@@ -161,16 +161,16 @@ class LiveRecommendationService:
         pid = _check_id(post_id, self.max_id_len, "post_id")
         if moderation_action is not None and moderation_action not in self.actions:
             raise InvalidRequest(f"moderation_action phải thuộc {list(self.actions)}")
-        row = self.store.update_post_moderation(pid, moderation_action)
         with self._lock:
+            row = self.store.update_post_moderation(pid, moderation_action)
             if pid in self.active_posts:
                 self.active_posts[pid]["moderation_action"] = moderation_action
         return row
 
     def delete_post(self, post_id: str) -> dict:
         pid = _check_id(post_id, self.max_id_len, "post_id")
-        deleted = self.store.delete_post(pid)
         with self._lock:
+            deleted = self.store.delete_post(pid)
             self.active_posts.pop(pid, None)
         return {"post_id": pid, "deleted": deleted}
 
@@ -184,12 +184,11 @@ class LiveRecommendationService:
             _check_id(request_id, self.max_id_len, "request_id")
         if position is not None and (type(position) is not int or position < 0):
             raise InvalidRequest("position phải là số nguyên >= 0")
-        recorded = self.store.record_impression(eid, uid, pid, ts, request_id=request_id, position=position)
-        if recorded:
-            with self._lock:
-                if pid in self.state.author_of:
-                    self.state.add_impression(uid, pid)
-                    self.seen[uid].add(pid)
+        with self._lock:
+            recorded = self.store.record_impression(eid, uid, pid, ts, request_id=request_id, position=position)
+            if recorded and pid in self.state.author_of:
+                self.state.add_impression(uid, pid)
+                self.seen[uid].add(pid)
         return {"event_id": eid, "recorded": recorded}
 
     def record_impressions_batch(self, items: list[dict]) -> dict:
@@ -230,11 +229,10 @@ class LiveRecommendationService:
             raise InvalidRequest("type phải là click, like hoặc comment")
         if request_id is not None:
             _check_id(request_id, self.max_id_len, "request_id")
-        recorded = self.store.record_event(eid, uid, pid, kind, ts, request_id=request_id)
-        if recorded:
-            with self._lock:
-                if pid in self.state.author_of:
-                    self.state.add_event(kind, uid, pid)
+        with self._lock:
+            recorded = self.store.record_event(eid, uid, pid, kind, ts, request_id=request_id)
+            if recorded and pid in self.state.author_of:
+                self.state.add_event(kind, uid, pid)
         return {"event_id": eid, "recorded": recorded}
 
     # --- G2 & G3: Ranking, honest explainability, pagination, stats ------------
@@ -483,8 +481,9 @@ class LiveRecommendationService:
 
     def delete_user(self, user_id: str) -> dict:
         uid = _check_id(user_id, self.max_id_len, "user_id")
-        deleted = self.store.delete_user(uid)
-        if not deleted:
-            raise NotFoundError(f"không tìm thấy người dùng {uid}")
-        self.rebuild_from_store()
+        with self._lock:
+            deleted = self.store.delete_user(uid)
+            if not deleted:
+                raise NotFoundError(f"không tìm thấy người dùng {uid}")
+            self.rebuild_from_store()
         return {"user_id": uid, "deleted": True}
