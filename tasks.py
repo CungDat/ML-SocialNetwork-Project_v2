@@ -140,6 +140,7 @@ NEWSFEED_STEPS = [
     ("scripts/build_newsfeed_features.py",),
     ("scripts/eval_newsfeed.py",),
     ("scripts/eval_newsfeed.py", "--robustness"),
+    ("scripts/eval_newsfeed_serving.py",),
 ]
 
 

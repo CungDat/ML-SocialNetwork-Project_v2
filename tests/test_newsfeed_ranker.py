@@ -179,4 +179,4 @@ def test_only_the_evaluation_script_may_import_the_oracle():
         for path in (ROOT / folder).rglob("*.py"):
             if any(n and n.startswith("src.newsfeed.oracle") for n in imports_of(path)):
                 users.append(path.relative_to(ROOT).as_posix())
-    assert users == ["scripts/eval_newsfeed.py"]
+    assert sorted(users) == ["scripts/eval_newsfeed.py", "scripts/eval_newsfeed_serving.py"]

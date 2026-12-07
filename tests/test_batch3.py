@@ -235,3 +235,105 @@ def test_diversity_preserves_demote_in_degraded_fallback():
     assert [it["post_id"] for it in out["items"]] == [pids[1], pids[0], pids[2]]
     assert out["items"][-1]["demoted"] is True
 
+
+# --- Item 3: Serving-scenario evaluation ---------------------------------------
+
+def test_serving_eval_config_valid_and_does_not_revoke_approval():
+    from src.newsfeed.evaluate import check_approved
+    from src.newsfeed.serving_eval import validate_serving_eval_config
+
+    cfg = load_config("newsfeed")
+    validate_serving_eval_config(cfg)
+    assert cfg["serving_eval"]["k"] == 10
+    assert cfg["serving_eval"]["max_per_author"] == 2
+    assert cfg["serving_eval"]["max_per_topic"] == 4
+    check_approved(cfg, load_config("base")["seed"])
+
+
+def test_serving_eval_runs_all_seven_systems_with_paired_bootstrap_ci():
+    from src.newsfeed.oracle import oracle_scores
+    from src.newsfeed.serving_eval import SYSTEMS_ORDER, evaluate_serving
+
+    cfg, obs, lat = _tiny_world(seed=23)
+    cfg["serving_eval"]["bootstrap_samples"] = 200
+    model = _train_tiny_booster(cfg, obs)
+    res = evaluate_serving(obs, lat, cfg, load_config("recommendation"), model, oracle_scores, seed=23)
+
+    assert tuple(res["systems"].keys()) == SYSTEMS_ORDER
+    assert set(SYSTEMS_ORDER) == {
+        "random", "newest", "popular", "heuristic", "lambdamart", "lambdamart_diverse", "oracle_reference"
+    }
+    assert res["n_users_evaluated"] > 0
+    assert "mô phỏng" in res["metric_notes"]["mean_simulated_attractiveness"].lower()
+    assert "không phải ctr thật" in res["metric_notes"]["mean_simulated_attractiveness"].lower()
+
+    for name, m in res["systems"].items():
+        assert 0.0 <= m["mean_simulated_attractiveness"] <= 1.0
+        assert m["distinct_authors"] >= 1.0
+        assert m["distinct_topics"] >= 1.0
+        assert 0.0 <= m["friend_ratio"] <= 1.0
+        assert m["mean_post_age_h"] >= 0.0
+
+    # Oracle ceiling must be >= every non-oracle system on mean_simulated_attractiveness
+    oracle_val = res["systems"]["oracle_reference"]["mean_simulated_attractiveness"]
+    for name in ("random", "newest", "popular", "heuristic", "lambdamart", "lambdamart_diverse"):
+        assert oracle_val >= res["systems"][name]["mean_simulated_attractiveness"] - 1e-9
+
+    # Paired bootstrap CI for lambdamart - best_baseline
+    assert res["best_baseline"] in ("newest", "popular", "heuristic")
+    diff = res["lambdamart_minus_best_baseline"]
+    assert diff["ci_low"] <= diff["mean"] <= diff["ci_high"]
+    assert diff["n_users"] == res["n_users_evaluated"]
+
+
+def test_eval_newsfeed_serving_script_writes_simulated_report_in_sandbox(tmp_path, monkeypatch):
+    import json
+    import scripts.eval_newsfeed_serving as eval_serving
+    import src.moderation.evaluate as mod_eval
+    import tasks
+    from src.newsfeed.simulate import save as save_world
+
+    cfg, obs, lat = _tiny_world(seed=29)
+    cfg["serving_eval"]["bootstrap_samples"] = 100
+    data_dir = tmp_path / "nf_data"
+    manifest = save_world({"observable": obs, "latent": lat}, data_dir, cfg, seed=29)
+    model = _train_tiny_booster(cfg, obs)
+    # Save ranker in tiny data_dir/models/
+    models_dir = data_dir / "models"
+    models_dir.mkdir(parents=True, exist_ok=True)
+    (models_dir / "ranker.txt").write_bytes(model._booster.model_to_string().encode("utf-8"))
+    (models_dir / "ranker.json").write_bytes(json.dumps({
+        "synthetic": True, "sim_seed": 29, "source_sha256": manifest["sha256"], "features": list(FEATURES),
+    }).encode("utf-8"))
+
+    res_dir = tmp_path / "results"
+    base = copy.deepcopy(load_config("base"))
+    base["paths"].update(
+        results=str(res_dir), smoke_results=str(res_dir / "smoke"), simulated_results=str(res_dir / "simulated"),
+    )
+    real_load = mod_eval.load_config
+    monkeypatch.setattr(mod_eval, "load_config", lambda n: base if n == "base" else real_load(n))
+    monkeypatch.setattr(mod_eval, "git_info", lambda: {"git_commit": "c" * 40, "git_dirty": False})
+    monkeypatch.setattr(eval_serving, "load_cfg", lambda: cfg)
+    monkeypatch.setattr(eval_serving, "load_base_seed", lambda: 29)
+    # Approve the tiny config in-memory
+    from src.newsfeed.evaluate import freeze_hash
+    cfg["evaluation"]["approved_sha256"] = freeze_hash(cfg, 29)
+
+    assert eval_serving.main(["--data", str(data_dir)]) == 0
+    out_json = res_dir / "simulated" / "newsfeed_serving.json"
+    out_md = res_dir / "simulated" / "newsfeed_serving.md"
+    assert out_json.exists() and out_md.exists()
+    payload = json.loads(out_json.read_text(encoding="utf-8"))
+    assert payload["meta"]["synthetic"] is True
+    assert payload["meta"]["simulated_report"] is True
+    assert "lambdamart_diverse" in payload["metrics"]["systems"]
+
+    # Unapproved config must refuse with exit code 2
+    cfg["evaluation"]["approved_sha256"] = None
+    assert eval_serving.main(["--data", str(data_dir)]) == 2
+
+    # Wired into tasks.NEWSFEED_STEPS
+    assert ("scripts/eval_newsfeed_serving.py",) in tasks.NEWSFEED_STEPS
+
+

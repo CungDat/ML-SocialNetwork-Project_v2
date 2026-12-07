@@ -164,7 +164,7 @@ def test_results_command_regenerates_newsfeed_from_clean_code_only(monkeypatch, 
     monkeypatch.setattr(tasks, "vihos_available", lambda: True)
     monkeypatch.setattr(tasks, "code_state", lambda: {"git_commit": "c" * 40, "git_dirty": False})
     assert tasks.cmd_results(argparse.Namespace(voz=False, allow_dirty=False)) == 0
-    assert log[-4:] == list(tasks.NEWSFEED_STEPS)
+    assert log[-len(tasks.NEWSFEED_STEPS):] == list(tasks.NEWSFEED_STEPS)
     log.clear()
     monkeypatch.setattr(tasks, "code_state", lambda: {"git_commit": "c" * 40, "git_dirty": True})
     assert tasks.cmd_results(argparse.Namespace(voz=False, allow_dirty=True)) == 0
