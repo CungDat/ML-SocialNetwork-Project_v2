@@ -34,6 +34,10 @@ def gold_path(split: str) -> Path:
     return ROOT / load_config("gold")["paths"][split]
 
 
+def active_kind() -> str:
+    return load_config("service")["scorer"]["kind"]
+
+
 def load_active_scorer(kind: str | None = None):
     cfg = load_config("service")
     if kind:  # chỉ cho lần đánh giá này, không ghi vào cấu hình
@@ -92,14 +96,15 @@ def main(argv: list[str] | None = None) -> int:
                          meta={**meta, "model": f"{a.model}+calibration+decision", "n_rules": len(ruleset.rules)})
             print(f"Đã ghi kết quả {a.model} trên gold_{a.split}.")
             return 0
-        write_report(f"tfidf_gold_{a.split}",
+        kind = active_kind()  # tên file theo mô hình thật đang chấm
+        write_report(f"{kind}_gold_{a.split}",
                      classification_metrics(y, (probs >= 0.5).astype(int), LABELS, NAMES, probs=probs),
-                     meta={**meta, "model": "tfidf_char_word_lr", "thresholds_status": None})
+                     meta={**meta, "model": scorer.model_version, "thresholds_status": None})
         write_report(f"rules_gold_{a.split}", evaluate_rules(ruleset, texts, y), meta={**meta, "model": "rules"})
         write_report(f"pipeline_gold_{a.split}",
                      evaluate_pipeline(engine, ruleset, probs, texts, y, thresholds_status=engine.thresholds["status"],
                                        model_version=scorer.model_version),
-                     meta={**meta, "model": "tfidf+calibration+decision", "n_rules": len(ruleset.rules)})
+                     meta={**meta, "model": f"{kind}+calibration+decision", "n_rules": len(ruleset.rules)})
     except ValueError as e:
         print(f"LỖI: {e}", file=sys.stderr)
         return 1

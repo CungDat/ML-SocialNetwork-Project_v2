@@ -45,3 +45,11 @@ def test_phobert_threshold_curve_does_not_overwrite_the_tfidf_one(tmp_path, monk
 def test_unknown_model_is_rejected():
     with pytest.raises(SystemExit):
         eval_gold.main(["--split", "dev", "--model", "xyz"])
+
+
+def test_when_the_service_runs_phobert_results_are_not_labelled_tfidf(tmp_path, monkeypatch):
+    reports, _ = patch(eval_gold, tmp_path, monkeypatch)
+    monkeypatch.setattr(eval_gold, "active_kind", lambda: "phobert")
+    assert eval_gold.main(["--split", "dev"]) == 0
+    assert set(reports) == {"phobert_gold_dev", "rules_gold_dev", "pipeline_gold_dev"}
+    assert reports["pipeline_gold_dev"]["meta"]["model"] == "phobert+calibration+decision"
