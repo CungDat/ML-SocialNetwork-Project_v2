@@ -9,13 +9,19 @@ limits:
   max_reporter_id_chars: 200
   max_body_bytes: 32768            # chặn trước khi đọc body; đủ cho max_chars ký tự dạng escape JSON
 scorer:
-  kind: phobert                    # tfidf | phobert (người dùng chọn phobert 2026-12-07); biến MODERATION_SCORER_KIND ghi đè
+  kind: phobert                    # tfidf | phobert | onnx (người dùng chọn phobert 2026-12-07); biến MODERATION_SCORER_KIND ghi đè
   model_version: tfidf_char_word_lr
   phobert:                         # chỉ dùng khi kind: phobert (cần torch, transformers, underthesea)
     model_dir: models/phobert_vihos           # train bằng src.moderation.train_phobert; không có trong repo
     calibration: results/calibration_phobert_vihos.json
     model_version: phobert_vihos
     expected_sha256_prefix: "b9ac85b48b60e8bb"   # model.safetensors của lần train đã báo cáo (CPU, máy tác giả, 2026-12-07)
+  onnx:                            # chỉ dùng khi kind: onnx (cần onnxruntime, transformers, underthesea; xuất bằng scripts/export_onnx.py)
+    model_path: models/phobert_vihos_onnx/model_int8.onnx
+    tokenizer_dir: models/phobert_vihos
+    calibration: results/calibration_phobert_vihos.json
+    model_version: phobert_vihos_onnx_int8
+    expected_sha256_prefix: null   # điền tiền tố sha256 sau khi xuất model_int8.onnx trên máy thật
   timeout_s: 2.0                   # quá hạn -> fallback rule-only
   max_inflight: 4                  # số lệnh chấm đang chạy tối đa; đầy -> fallback ngay
 # N lỗi/quá hạn liên tiếp -> không gọi mô hình trong open_s giây, sau đó thử một lệnh.
@@ -78,3 +84,10 @@ fallback:
 retention:
   enabled: false                   # mặc định tắt; bật true (hoặc thêm --enable) để che văn bản case đã đóng
   redact_after_days: 90            # case đã đóng (closed/resolved, không có kháng nghị mở) quá N ngày -> [REDACTED]
+# Giới hạn tần suất trong một tiến trình (mặc định tắt). Sau reverse proxy thì IP là của proxy.
+rate_limit:
+  enabled: false
+  window_s: 60                     # cửa sổ trượt (giây)
+  ip_max_requests: 120             # số request tối đa mỗi IP trong window_s
+  actor_max_requests: 60           # số request tối đa mỗi author_id/reporter_id trong window_s
+  max_keys: 10000                  # giới hạn số khóa trong bộ nhớ (đẩy khóa cũ nhất khi đầy)

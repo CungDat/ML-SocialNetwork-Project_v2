@@ -21,6 +21,7 @@ from services.moderation.breaker import CircuitBreaker
 from services.moderation.store import Store
 
 log = logging.getLogger(__name__)
+VALID_SCORER_KINDS = ("tfidf", "phobert", "onnx")
 
 
 class InvalidContent(ValueError):
@@ -67,8 +68,8 @@ def validate_service_config(cfg: dict, policy: dict) -> None:
     if not isinstance(fb["rescore"], bool):
         raise ValueError("fallback.rescore phải là bool")
     s = cfg["scorer"]
-    if s["kind"] not in ("tfidf", "phobert"):
-        raise ValueError("scorer.kind phải là tfidf hoặc phobert")
+    if s["kind"] not in VALID_SCORER_KINDS:
+        raise ValueError(f"scorer.kind phải thuộc {VALID_SCORER_KINDS}, nhận {s['kind']!r}")
     if not s["timeout_s"] > 0 or not s["max_inflight"] >= 1:
         raise ValueError("scorer.timeout_s phải > 0 và scorer.max_inflight phải >= 1")
     b, w = cfg["breaker"], cfg["worker"]
@@ -110,6 +111,15 @@ def validate_service_config(cfg: dict, policy: dict) -> None:
     days = ret.get("redact_after_days")
     if isinstance(days, bool) or not isinstance(days, numbers.Real) or not math.isfinite(days) or days <= 0:
         raise ValueError("retention.redact_after_days phải là số hữu hạn > 0")
+    rl = cfg.get("rate_limit", {})
+    if not isinstance(rl.get("enabled"), bool):
+        raise ValueError("rate_limit.enabled phải là bool")
+    win = rl.get("window_s")
+    if isinstance(win, bool) or not isinstance(win, numbers.Real) or not math.isfinite(win) or win <= 0:
+        raise ValueError("rate_limit.window_s phải là số hữu hạn > 0")
+    for key in ("ip_max_requests", "actor_max_requests", "max_keys"):
+        if type(rl.get(key)) is not int or rl[key] < 1:
+            raise ValueError(f"rate_limit.{key} phải là số nguyên >= 1")
     for a in cfg["review"]["actions"]:
         known("review.actions", a)
 

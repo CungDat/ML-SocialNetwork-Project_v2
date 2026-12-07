@@ -10,7 +10,9 @@ import hmac
 import logging
 import os
 import threading
+import time
 from contextlib import asynccontextmanager
+from typing import Callable
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -22,7 +24,7 @@ from services.moderation.factory import build_service
 from services.moderation.service import CaseNotFound, IdempotencyConflict, InvalidContent, ModerationService
 from services.moderation.store import AppealNotAllowed, CaseNotOpen, DuplicateReport, StoreError
 from services.moderation.worker import Worker
-from services.security import BodyLimitMiddleware, bearer_dependency, usable_token
+from services.security import BodyLimitMiddleware, RateLimiter, bearer_dependency, usable_token
 
 log = logging.getLogger(__name__)
 MAX_ID = 2**63 - 1  # giới hạn INTEGER của SQLite
@@ -80,7 +82,8 @@ def _parse_bool_env(name: str, raw: str | None) -> bool:
 
 
 def create_app(service: ModerationService, moderator_token: str | None, run_worker: bool = False,
-               backend_token: str | None = None, require_tokens: bool | None = None) -> FastAPI:
+               backend_token: str | None = None, require_tokens: bool | None = None,
+               rate_limit_clock: Callable[[], float] = time.monotonic) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         if not run_worker:
@@ -118,6 +121,19 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
                 f"Từ chối khởi động (fail-closed): thiếu hoặc ngắn hơn {min_chars} ký tự: {', '.join(missing)}"
             )
     backend = bearer_dependency(backend_secret)
+    rl_cfg = service.cfg["rate_limit"]
+    limiter = RateLimiter(rl_cfg["window_s"], rl_cfg["max_keys"], clock=rate_limit_clock) if rl_cfg["enabled"] else None
+
+    def enforce_rate_limit(request: Request, actor_kind: str | None = None, actor_id: str | None = None) -> None:
+        if limiter is None:
+            return
+        ip = request.client.host if request.client and request.client.host else "unknown"
+        targets: list[tuple[str, int]] = [(f"ip:{ip}", rl_cfg["ip_max_requests"])]
+        if actor_kind and actor_id and actor_id.strip():
+            targets.append((f"{actor_kind}:{actor_id.strip()}", rl_cfg["actor_max_requests"]))
+        retry_after = limiter.check(targets)
+        if retry_after is not None:
+            raise HTTPException(429, "vượt giới hạn tần suất", headers={"Retry-After": str(retry_after)})
 
     def moderator(authorization: str | None = Header(default=None)) -> None:
         if not token:
@@ -150,12 +166,14 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
         return JSONResponse({"detail": "lưu trữ tạm thời không dùng được"}, status_code=503)
 
     @app.post("/moderate", dependencies=[Depends(backend)])
-    def moderate(body: ModerateIn) -> dict:
+    def moderate(request: Request, body: ModerateIn) -> dict:
+        enforce_rate_limit(request, "author", body.author_id)
         return service.moderate(body.content_id, body.text, body.content_version, body.is_new_account,
                                 body.author_id)
 
     @app.post("/events", status_code=202, dependencies=[Depends(backend)])
-    def events(body: ModerateIn) -> dict:
+    def events(request: Request, body: ModerateIn) -> dict:
+        enforce_rate_limit(request, "author", body.author_id)
         return service.enqueue(body.content_id, body.text, body.content_version, body.is_new_account,
                                body.author_id)
 
@@ -173,11 +191,13 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
         return service.queue(limit, offset)
 
     @app.post("/cases/{case_id}/appeal", status_code=201, dependencies=[Depends(backend)])
-    def appeal(body: AppealIn, case_id: int = Path(ge=1, le=MAX_ID)) -> dict:
+    def appeal(request: Request, body: AppealIn, case_id: int = Path(ge=1, le=MAX_ID)) -> dict:
+        enforce_rate_limit(request)
         return service.appeal(case_id, body.reason)
 
     @app.post("/cases/{case_id}/report", status_code=201, dependencies=[Depends(backend)])
-    def report_content(body: ReportIn, case_id: int = Path(ge=1, le=MAX_ID)) -> dict:
+    def report_content(request: Request, body: ReportIn, case_id: int = Path(ge=1, le=MAX_ID)) -> dict:
+        enforce_rate_limit(request, "reporter", body.reporter_id)
         return service.report_content(case_id, body.reason, body.reporter_id)
 
     @app.get("/export/sample", dependencies=[Depends(moderator)])
