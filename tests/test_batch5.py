@@ -212,3 +212,119 @@ def test_h3_integration_doc_covers_all_routes_and_links_in_readme_and_ops(tmp_pa
     assert "docs/INTEGRATION.md" in ops and "RECOMMENDATION_MODE" in ops
 
 
+# --- K1: Human feedback labels into train_phobert.py ---------------------------
+
+def test_k1_phobert_feedback_merges_only_train_blocks_gold_and_saves_separate_dir(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import pandas as pd
+    import torch
+    import torch.nn as nn
+    from types import SimpleNamespace
+    from src.data.preprocess import dedup_key, loose_key, normalize_text
+    from src.moderation import evaluate as mod_eval
+    from src.moderation import train_phobert
+
+    pre = load_config("data")["preprocess"]
+
+    def _df(rows):
+        out = []
+        for text, label in rows:
+            cleaned = normalize_text(text, pre)
+            out.append({
+                "text": cleaned, "label": label, "source": "vihos",
+                "_key": dedup_key(cleaned, pre), "_loose_key": loose_key(cleaned, pre),
+            })
+        return pd.DataFrame(out)
+
+    splits = {
+        "train": _df([("bài viết bình thường số một", 0), ("câu độc hại rất nặng một", 1),
+                      ("bài viết bình thường số hai", 0), ("câu độc hại rất nặng hai", 1)]),
+        "val": _df([("câu kiểm tra tập val sạch", 0), ("câu kiểm tra tập val độc", 1)]),
+        "test": _df([("câu kiểm tra tập test sạch", 0), ("câu kiểm tra tập test độc", 1)]),
+    }
+
+    # Create a fake gold_test CSV in tmp_path (never touching real data/gold!)
+    gold_test = tmp_path / "gold_test.csv"
+    gold_test.write_text("text,label\nCâu trùng vàng tuyệt đối không vào train,OFFENSIVE\n", encoding="utf-8")
+
+    # Create a feedback jsonl + manifest (same format as export_train_batch.py)
+    fb_path = tmp_path / "train-batch-a.jsonl"
+    fb_rows = [
+        {"case_id": -1, "text": "Nhãn người mới tinh nên được thêm vào train", "moderation_label": "OFFENSIVE",
+         "reviewed_at": "2026-12-07T00:00:00+00:00"},
+        {"case_id": -2, "text": "câu trùng vàng tuyệt đối không vào train!!!", "moderation_label": "OFFENSIVE",
+         "reviewed_at": "2026-12-07T00:00:00+00:00"},
+        {"case_id": -3, "text": "câu kiểm tra tập val sạch", "moderation_label": "CLEAN",
+         "reviewed_at": "2026-12-07T00:00:00+00:00"},
+    ]
+    body = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in fb_rows).encode("utf-8")
+    fb_path.write_bytes(body)
+    fb_path.with_suffix(".manifest.json").write_text(json.dumps({
+        "file": fb_path.name, "sha256": hashlib.sha256(body).hexdigest(), "demo": False,
+    }), encoding="utf-8")
+
+    # 1. prepare_phobert_splits must add only the safe new row, dropping gold & val overlaps
+    merged_splits, fb_info = train_phobert.prepare_phobert_splits(splits, [fb_path], [gold_test], demo=False)
+    assert fb_info["data"]["n_feedback_added"] == 1
+    assert fb_info["data"]["n_feedback_dropped_eval_overlap"] == 2
+    assert len(merged_splits["train"]) == 5
+    assert "vàng" not in " ".join(merged_splits["train"]["text"].tolist())
+
+    # 2. Refuses to overwrite default models/phobert_vihos when training with feedback
+    default_dir = train_phobert.ROOT / load_config("phobert")["output"]["checkpoint_dir"]
+    with pytest.raises(ValueError, match="phobert_vihos"):
+        train_phobert.run(smoke=False, feedback_paths=[fb_path], output_dir=default_dir, gold_paths=[gold_test])
+
+    # 3. Full run() with tiny mocked transformer saves to separate output_dir with manifest & sha256
+    class _TinyTok:
+        def __call__(self, texts, **kw):
+            return {"input_ids": [[1, 2, 3, 4] for _ in texts], "attention_mask": [[1, 1, 1, 1] for _ in texts]}
+
+        def save_pretrained(self, d):
+            (Path(d) / "tokenizer.json").write_text("{}", encoding="utf-8")
+
+    class _TinyModel(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.emb = nn.Embedding(16, 4)
+            self.head = nn.Linear(4, 2)
+
+        def forward(self, input_ids, attention_mask=None, labels=None):
+            logits = self.head(self.emb(input_ids).mean(dim=1))
+            loss = nn.functional.cross_entropy(logits, labels) if labels is not None else None
+            return SimpleNamespace(logits=logits, loss=loss)
+
+        def save_pretrained(self, d):
+            torch.save(self.state_dict(), Path(d) / "pytorch_model.bin")
+
+    from pathlib import Path
+    ph_cfg = copy.deepcopy(load_config("phobert"))
+    ph_cfg["train"].update(epochs=1, batch_size=2, max_steps=2, device="cpu", fp16=False)
+    res_dir = tmp_path / "results"
+    base_cfg = copy.deepcopy(load_config("base"))
+    base_cfg["paths"].update(results=str(res_dir), smoke_results=str(res_dir / "smoke"))
+
+    real_load = train_phobert.load_config
+    monkeypatch.setattr(train_phobert, "load_config", lambda n: ph_cfg if n == "phobert" else real_load(n))
+    real_eval_load = mod_eval.load_config
+    monkeypatch.setattr(mod_eval, "load_config", lambda n: base_cfg if n == "base" else real_eval_load(n))
+    monkeypatch.setattr(train_phobert, "build_vihos_splits", lambda: (splits, {}))
+    monkeypatch.setattr(train_phobert, "segment_texts", lambda texts, seg="underthesea": texts)
+    monkeypatch.setattr(train_phobert.AutoTokenizer, "from_pretrained", lambda *a, **k: _TinyTok())
+    monkeypatch.setattr(train_phobert.AutoModelForSequenceClassification, "from_pretrained", lambda *a, **k: _TinyModel())
+
+    out_model_dir = tmp_path / "phobert_cand_v1"
+    report_path = train_phobert.run(
+        smoke=False, feedback_paths=[fb_path], output_dir=out_model_dir, demo=True, gold_paths=[gold_test],
+    )
+    assert report_path.exists()
+    assert (out_model_dir / "pytorch_model.bin").exists()
+    manifest = json.loads((out_model_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert len(manifest["weights_sha256"]) == 64
+    assert manifest["data"]["n_feedback_added"] == 1
+    assert manifest["auto_activated"] is False
+    assert "expected_sha256_prefix" in manifest["activation_instructions"]
+
+
+
