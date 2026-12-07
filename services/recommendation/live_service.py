@@ -318,18 +318,21 @@ class LiveRecommendationService:
                 saved = self.store.get_feed_request(req_id)
                 if saved is None or saved["user_id"] != uid:
                     raise InvalidRequest("cursor không tồn tại hoặc không thuộc người dùng này")
-                # Filter out posts that were deleted or excluded since the first page
+                # Filter out posts that were deleted or excluded since the first page,
+                # keeping original indices so next_cursor always points right after the last returned item.
                 exclude = set(self.cfg["exclude_actions"])
                 demote = set(self.cfg["demote_actions"])
-                remaining = [
-                    p for p in saved["items"][offset:]
+                eligible_pairs = [
+                    (orig_idx, p)
+                    for orig_idx, p in enumerate(saved["items"][offset:], start=offset)
                     if p in self.active_posts
                     and self.active_posts[p]["moderation_action"] not in exclude
                     and (not self.fail_closed or self.active_posts[p]["moderation_action"] is not None)
                 ]
-                page_posts = remaining[:limit]
-                next_off = offset + len(page_posts)
-                next_cursor = f"{req_id}:{next_off}" if next_off < len(saved["items"]) and len(remaining) > limit else None
+                page_pairs = eligible_pairs[:limit]
+                page_posts = [p for _, p in page_pairs]
+                has_more = len(eligible_pairs) > limit
+                next_cursor = f"{req_id}:{page_pairs[-1][0] + 1}" if (has_more and page_pairs) else None
                 out_items = []
                 for pid in page_posts:
                     demoted = self.active_posts[pid]["moderation_action"] in demote

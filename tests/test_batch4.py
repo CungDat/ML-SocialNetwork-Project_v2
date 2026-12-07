@@ -445,4 +445,49 @@ def test_g5_delete_user_wipes_db_and_rebuilds_memory_counters(tmp_path):
     assert client.delete("/users/u_del", headers=ADMIN_AUTH).status_code == 404
 
 
+# --- Review #1: Cursor pagination must not repeat or skip when posts removed ---
+
+def test_review1_cursor_pagination_no_duplicates_or_skips_when_post_removed(tmp_path):
+    from services.recommendation.app import create_live_app
+    from services.recommendation.live_service import LiveRecommendationService
+    from services.recommendation.live_store import LiveFeedStore
+
+    rec_cfg = _live_cfg(tmp_path)
+    store = LiveFeedStore(tmp_path / "live.sqlite")
+    svc = LiveRecommendationService(store, load_config("newsfeed"), rec_cfg)
+    client = TestClient(create_live_app(svc, api_token=API_TOKEN, admin_token=ADMIN_TOKEN))
+
+    now = 1_700_000_000
+    client.put("/users/u1", json={"created_at": now - 1000}, headers=API_AUTH)
+    client.put("/users/a1", json={"created_at": now - 1000}, headers=API_AUTH)
+    # 7 posts A..G (newest first: G, F, E, D, C, B, A)
+    names = ["A", "B", "C", "D", "E", "F", "G"]
+    for i, name in enumerate(names):
+        client.post("/posts", json={
+            "post_id": name, "author_id": "a1", "topic": "t1",
+            "created_at": now - 700 + i * 10, "moderation_action": "ALLOW",
+        }, headers=API_AUTH)
+
+    # Page 1: G, F
+    p1 = client.post("/rank", json={"user_id": "u1", "now": now, "limit": 2}, headers=API_AUTH).json()
+    seen = [it["post_id"] for it in p1["items"]]
+    assert seen == ["G", "F"]
+    assert p1["next_cursor"] is not None
+
+    # Remove E (the next item) between page 1 and page 2
+    assert client.delete("/posts/E", headers=API_AUTH).status_code == 200
+
+    # Walk all remaining pages
+    cursor = p1["next_cursor"]
+    while cursor is not None:
+        page = client.post("/rank", json={"user_id": "u1", "now": now, "limit": 2, "cursor": cursor},
+                           headers=API_AUTH).json()
+        seen.extend(it["post_id"] for it in page["items"])
+        cursor = page["next_cursor"]
+
+    # Every non-deleted post appears exactly once, in order, no duplicates, no skips
+    assert seen == ["G", "F", "D", "C", "B", "A"]
+
+
+
 
