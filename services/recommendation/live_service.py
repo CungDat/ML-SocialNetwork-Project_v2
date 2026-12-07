@@ -17,6 +17,7 @@ import pandas as pd
 
 from services.recommendation.live_store import LiveFeedStore, NotFoundError
 from services.recommendation.service import InvalidRequest, UnknownUser, apply_diversity_caps, validate_recommendation_config
+from src.newsfeed.baselines import TERMS, validate_heuristic
 from src.newsfeed.features import FEATURES, FeatureState
 
 log = logging.getLogger(__name__)
@@ -42,6 +43,7 @@ class LiveRecommendationService:
 
         policy = load_policy()
         validate_recommendation_config(cfg, policy)
+        validate_heuristic(newsfeed_cfg)
         self.store = store
         self.newsfeed_cfg = newsfeed_cfg
         self.cfg = cfg
@@ -249,15 +251,7 @@ class LiveRecommendationService:
 
     def _heuristic_terms(self, table: pd.DataFrame) -> tuple[np.ndarray, list[list[dict]]]:
         h = self.newsfeed_cfg["heuristic"]
-        w = h["weights"]
-        half = float(h["freshness_halflife_h"])
-        term_arrays = {
-            "freshness": float(w["freshness"]) * (0.5 ** (table["post_age_h"].to_numpy(dtype=float) / half)),
-            "log_post_clicks": float(w["log_post_clicks"]) * np.log1p(table["post_clicks"].to_numpy(dtype=float)),
-            "is_friend": float(w["is_friend"]) * table["is_friend"].to_numpy(dtype=float),
-            "viewer_topic_share": float(w["viewer_topic_share"]) * table["viewer_topic_share"].to_numpy(dtype=float),
-            "viewer_author_ctr": float(w["viewer_author_ctr"]) * table["viewer_author_ctr"].to_numpy(dtype=float),
-        }
+        term_arrays = {name: float(w) * TERMS[name](table, h) for name, w in h["weights"].items()}
         total = np.zeros(len(table), dtype=float)
         for arr in term_arrays.values():
             total += arr

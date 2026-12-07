@@ -675,6 +675,35 @@ def test_review5_concurrent_writes_and_delete_user_stay_consistent_with_db(tmp_p
     assert set(svc.active_posts) == set(fresh.active_posts)
 
 
+# --- Review #6: Reuse baselines.TERMS & validate_heuristic ---------------------
+
+def test_review6_live_heuristic_uses_baselines_terms_and_validates_config(tmp_path):
+    from services.recommendation.live_service import LiveRecommendationService
+    from services.recommendation.live_store import LiveFeedStore
+
+    rec_cfg = _live_cfg(tmp_path)
+    store = LiveFeedStore(tmp_path / "live.sqlite")
+
+    # Unknown weight key must be rejected by validate_heuristic at startup
+    bad_nf = copy.deepcopy(load_config("newsfeed"))
+    bad_nf["heuristic"]["weights"]["bogus_term"] = 1.0
+    with pytest.raises(ValueError):
+        LiveRecommendationService(store, bad_nf, rec_cfg)
+
+    # Subset of TERMS (only freshness + is_friend) must work without KeyError
+    sub_nf = copy.deepcopy(load_config("newsfeed"))
+    sub_nf["heuristic"]["weights"] = {"freshness": 1.0, "is_friend": 0.5}
+    svc = LiveRecommendationService(store, sub_nf, rec_cfg)
+    now = 1_700_000_000
+    svc.upsert_user("u1", now - 1000)
+    svc.upsert_user("a1", now - 1000)
+    svc.create_post("p1", "a1", now - 100, topic="t1", moderation_action="ALLOW")
+    out = svc.rank("u1", now=now, explain=True, ranker="heuristic")
+    assert len(out["items"]) == 1
+    assert {r["group"] for r in out["items"][0]["reasons"]} == {"freshness", "is_friend"}
+
+
+
 
 
 
