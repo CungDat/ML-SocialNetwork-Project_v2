@@ -703,6 +703,40 @@ def test_review6_live_heuristic_uses_baselines_terms_and_validates_config(tmp_pa
     assert {r["group"] for r in out["items"][0]["reasons"]} == {"freshness", "is_friend"}
 
 
+# --- Review #7: Cap stored feed_requests length via config ---------------------
+
+def test_review7_feed_requests_log_is_capped_and_pagination_stops_at_cap(tmp_path):
+    from services.recommendation.live_service import LiveRecommendationService
+    from services.recommendation.live_store import LiveFeedStore
+
+    assert load_config("recommendation")["live"]["max_feed_log_items"] == 200
+
+    rec_cfg = _live_cfg(tmp_path)
+    rec_cfg["live"]["max_feed_log_items"] = 5
+    store = LiveFeedStore(tmp_path / "live.sqlite")
+    svc = LiveRecommendationService(store, load_config("newsfeed"), rec_cfg)
+
+    now = 1_700_000_000
+    svc.upsert_user("u1", now - 1000)
+    svc.upsert_user("a1", now - 1000)
+    for i in range(12):
+        svc.create_post(f"p{i}", "a1", now - 500 + i, topic="t1", moderation_action="ALLOW")
+
+    p1 = svc.rank("u1", now=now, limit=2)
+    saved = store.get_feed_request(p1["request_id"])
+    assert saved is not None and len(saved["items"]) == 5
+
+    collected = [it["post_id"] for it in p1["items"]]
+    cursor = p1["next_cursor"]
+    while cursor is not None:
+        page = svc.rank("u1", now=now, limit=2, cursor=cursor)
+        collected.extend(it["post_id"] for it in page["items"])
+        cursor = page["next_cursor"]
+    assert len(collected) == 5
+    assert collected == saved["items"]
+
+
+
 
 
 

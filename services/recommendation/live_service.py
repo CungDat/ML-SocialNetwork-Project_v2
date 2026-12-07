@@ -58,6 +58,7 @@ class LiveRecommendationService:
         self.unknown_topic = str(self.live_cfg["unknown_topic"])
         self.fail_closed = bool(self.live_cfg["fail_closed_unmoderated"])
         self.max_impression_batch = int(self.live_cfg.get("max_impression_batch", 100))
+        self.max_feed_log_items = max(1, int(self.live_cfg.get("max_feed_log_items", 200)))
         self.ablation_groups: dict[str, tuple[str, ...]] = {
             name: tuple(cols) for name, cols in newsfeed_cfg.get("robustness", {}).get("ablation_groups", {}).items()
         }
@@ -433,13 +434,14 @@ class LiveRecommendationService:
                     ordered_items.append(((demoted and time_based), -val, pid, val, demoted))
                 ordered_items.sort()
 
-            # Apply diversity caps over the full candidate list if enabled, preserving backfill order
+            # Apply diversity caps and cap stored feed_requests length at max_feed_log_items
+            log_cap = min(len(ordered_items), self.max_feed_log_items)
             full_ordered = apply_diversity_caps(
                 ordered_items, self.state.author_of, self.state.topic_of,
-                max_per_author, max_per_topic, len(ordered_items),
+                max_per_author, max_per_topic, log_cap,
             )
             full_ids = [row[2] for row in full_ordered]
-            selected = full_ordered[:limit]
+            selected = full_ordered[:min(limit, len(full_ordered))]
 
             if explain and ranker_used == "model" and not degraded and selected:
                 sel_ids = [row[2] for row in selected]

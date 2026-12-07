@@ -29,6 +29,7 @@ live:
   unknown_topic: "__unknown__"
   fail_closed_unmoderated: true      # bài chưa có kết quả kiểm duyệt bị loại mặc định
   max_impression_batch: 100          # số lượt hiển thị tối đa cho mỗi POST /impressions/batch
+  max_feed_log_items: 200            # giới hạn số bài lưu trong feed_requests (phân trang dừng tại đây)
   auth:
     min_token_chars: 16
   rate_limit:

@@ -36,7 +36,7 @@ Tài liệu thiết kế ngắn cho chế độ `live` của Recommendation Serv
   - Phản hồi luôn ghi `simulated: false`, `ranker_used`, `request_id`, `next_cursor` (phân trang ổn định dựa trên danh sách bài đã chốt của `request_id`).
   - `explain=true`: `heuristic` trả đóng góp từng số hạng có trọng số (top 3 theo trị tuyệt đối); `model` trả `pred_contrib` gộp theo `ablation_groups`; `newest`/fallback trả `reasons: []`. Luôn kèm `facts` quan sát được.
   - Giữ nguyên trần đa dạng (`max_per_author`, `max_per_topic` + backfill) và `DEMOTE`.
-- Ghi log mỗi lần xếp vào `feed_requests`; endpoint `GET /stats` (token quản trị) trả thống kê số feed, lượt hiển thị và click theo `ranker_used`.
+- Ghi log mỗi lần xếp vào `feed_requests` (cắt tối đa `live.max_feed_log_items` bài, mặc định 200; phân trang dừng tại giới hạn này để tránh phình log); endpoint `GET /stats` (token quản trị) trả thống kê số feed, lượt hiển thị và click theo `ranker_used`.
 
 ## 5. Huấn luyện lại từ log live và promote thủ công (G4)
 - `scripts/train_live_ranker.py`: dựng bảng feature point-in-time từ SQLite bằng `FeatureState`, chia train/val theo thời gian có vùng đệm `label_window_s`, từ chối (mã 2) khi số phiên / số click / số người dùng dưới ngưỡng trong `configs/recommendation.yaml: live.train`.
