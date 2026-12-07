@@ -313,17 +313,7 @@ class ModerationService:
         limit = q["default_limit"] if limit is None else limit
         if not 1 <= limit <= q["max_limit"] or offset < 0:
             raise InvalidContent(f"limit phải trong 1..{q['max_limit']} và offset >= 0")
-        now = self.store.clock()
-        items = []
-        for c in self.store.open_cases():
-            age = max(0.0, now - c["created_at"]) / 3600
-            p = q["p_floor"] if c["p_toxic"] is None else max(c["p_toxic"], q["p_floor"])
-            c["age_hours"] = age
-            c["priority"] = (q["severity"][c["label"]] * p * (1 + age / q["age_scale_hours"])
-                             + q["report_weight"] * c["report_count"])
-            items.append(c)
-        items.sort(key=lambda c: (-c["priority"], c["case_id"]))
-        return {"total": len(items), "items": items[offset:offset + limit]}
+        return self.store.queue_page(q, limit, offset)
 
     def get_case(self, case_id: int) -> dict:
         case = self.store.get_case(case_id)

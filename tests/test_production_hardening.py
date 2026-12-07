@@ -225,3 +225,204 @@ def test_v4_database_with_legacy_reports_without_reporter_id_migrates_cleanly(tm
         assert svc.report_content(1, "báo mới", f"u{i}")["status"] == "closed"
     assert svc.report_content(1, "đủ ngưỡng", f"u{n}")["status"] == "open"
     assert store.count("user_reports") == 2 + n
+
+
+# --- Mục 2: Truy vấn (index, priority + phân trang SQL, case_texts IN theo lô) -----
+
+
+def _indexed_columns(db_path, table: str) -> list[list[str]]:
+    con = sqlite3.connect(db_path)
+    try:
+        out = []
+        for idx in con.execute(f"PRAGMA index_list('{table}')").fetchall():
+            name = idx[1]
+            cols = [r[2] for r in con.execute(f"PRAGMA index_info('{name}')").fetchall()]
+            out.append(cols)
+        return out
+    finally:
+        con.close()
+
+
+def test_indexes_exist_on_moderation_cases_status_and_jobs_status_next_attempt_at(tmp_path):
+    db_path = tmp_path / "idx.sqlite3"
+    Store(db_path)
+    assert ["status"] in _indexed_columns(db_path, "moderation_cases")
+    assert ["status", "next_attempt_at"] in _indexed_columns(db_path, "jobs")
+
+
+def _python_reference_queue(db_path, q: dict, now: float, limit: int, offset: int) -> dict:
+    """Cách tính Python gốc trước khi chuyển priority + ORDER BY/LIMIT/OFFSET vào SQL."""
+    con = sqlite3.connect(db_path)
+    con.row_factory = sqlite3.Row
+    try:
+        sql = ("SELECT c.id AS case_id, c.content_id, c.content_version, c.text, c.created_at, "
+               "d.action, d.label, d.zone, d.p_toxic, d.degraded, "
+               "(SELECT COUNT(*) FROM user_reports r WHERE r.case_id = c.id) AS report_count "
+               "FROM moderation_cases c JOIN decisions d "
+               "ON d.id = (SELECT MAX(id) FROM decisions WHERE case_id = c.id) "
+               "WHERE c.status = 'open'")
+        rows = [{**dict(r), "degraded": bool(r["degraded"])} for r in con.execute(sql)]
+    finally:
+        con.close()
+
+    items = []
+    for c in rows:
+        age = max(0.0, now - c["created_at"]) / 3600
+        p = q["p_floor"] if c["p_toxic"] is None else max(c["p_toxic"], q["p_floor"])
+        c["age_hours"] = age
+        c["priority"] = (q["severity"][c["label"]] * p * (1 + age / q["age_scale_hours"])
+                         + q["report_weight"] * c["report_count"])
+        items.append(c)
+    items.sort(key=lambda c: (-c["priority"], c["case_id"]))
+    return {"total": len(items), "items": items[offset:offset + limit]}
+
+
+def test_sql_queue_matches_python_reference_and_paginates_in_sql(tmp_path, monkeypatch):
+    from services.moderation.worker import Worker
+
+    db_path = tmp_path / "q.sqlite3"
+    clock = Clock(2_000_000.0)
+    scorer = FakeScorer(0.95)
+    store = Store(db_path, clock=clock)
+    svc = make(tmp_path, scorer, store=store)
+    n_reopen = svc.cfg["reports"]["reopen_threshold"]
+
+    # 1. Case CLEAN từng đóng nhưng được mở lại bởi đủ N báo cáo (p_toxic < p_floor)
+    scorer.p = 0.05
+    reopened = svc.moderate("reopened_clean", "bài lọt lưới")["case_id"]
+    for i in range(n_reopen + 1):
+        svc.report_content(reopened, "vi phạm", f"rep_{i}")
+    clock.t += 5400.0
+
+    # 2. Case OFFENSIVE và HATE ở nhiều xác suất, tuổi và số báo cáo khác nhau
+    specs = [
+        ("off_1", "chào một", 0.91, 0, 7200.0),
+        ("off_2", "chào hai", 0.96, 2, 1800.0),
+        ("hate_1", "đồ xyzzy một", 0.50, 0, 3600.0),  # p_toxic == p_floor
+        ("hate_2", "đồ xyzzy hai", 0.42, 1, 900.0),   # p_toxic < p_floor nhưng vào queue do HATE >= low=0.4
+        ("hate_3", "đồ xyzzy ba", 0.98, 3, 600.0),
+    ]
+    for cid_str, text, prob, n_rep, dt in specs:
+        scorer.p = prob
+        cid = svc.moderate(cid_str, text)["case_id"]
+        for r_idx in range(n_rep):
+            svc.report_content(cid, "báo cáo", f"u_{cid_str}_{r_idx}")
+        clock.t += dt
+
+    # 3. Hai case bằng điểm tuyệt đối (cùng thời điểm, cùng p_toxic, cùng nhãn) để kiểm tie-break theo case_id ASC
+    scorer.p = 0.93
+    tie_a = svc.moderate("tie_a", "câu hòa một")["case_id"]
+    tie_b = svc.moderate("tie_b", "câu hòa hai")["case_id"]
+    assert tie_a < tie_b
+
+    # 4. Case degraded (p_toxic IS NULL) và một case degraded đã được worker chấm lại (2 quyết định trên cùng case)
+    scorer.p = RuntimeError("down")
+    svc.moderate("deg_stay", "đồ xyzzy lỗi")
+    rescored = svc.moderate("deg_rescored", "đồ xyzzy chấm lại")["case_id"]
+    scorer.p = 0.88
+    # Chỉ chấm lại đúng job của deg_rescored: đặt job đầu về sau
+    con = sqlite3.connect(db_path)
+    con.execute("UPDATE jobs SET next_attempt_at = ? WHERE case_id != ?", (clock.t + 99999, rescored))
+    con.commit()
+    con.close()
+    assert Worker(svc).run_once()
+
+    # 5. Case ở tương lai (created_at > now -> age_hours phải kẹp về 0.0), cộng với case closed/resolved/pending bị loại
+    scorer.p = 0.94
+    svc.moderate("future_case", "tương lai")
+    clock.t -= 300.0  # lùi đồng hồ để future_case có created_at > now
+
+    scorer.p = 0.05
+    svc.moderate("closed_ignored", "đã đóng")
+    scorer.p = 0.95
+    res_cid = svc.moderate("resolved_ignored", "đã duyệt")["case_id"]
+    svc.review(res_cid, "ALLOW", "CLEAN", "ổn", "mod1")
+    svc.enqueue("pending_ignored", "chờ worker")
+
+    # Theo dõi câu lệnh SQL khi gọi svc.queue để chứng minh ORDER BY + LIMIT + OFFSET chạy trong SQLite
+    executed_sql: list[str] = []
+    orig_connect = store._connect
+
+    from contextlib import contextmanager
+
+    @contextmanager
+    def traced_connect():
+        with orig_connect() as c:
+            c.set_trace_callback(executed_sql.append)
+            try:
+                yield c
+            finally:
+                c.set_trace_callback(None)
+
+    monkeypatch.setattr(store, "_connect", traced_connect)
+
+    for limit, offset in ((3, 0), (3, 3), (4, 2), (20, 0), (5, 50)):
+        executed_sql.clear()
+        got = svc.queue(limit=limit, offset=offset)
+        want = _python_reference_queue(db_path, svc.cfg["queue"], clock.t, limit, offset)
+        assert got["total"] == want["total"]
+        assert [i["case_id"] for i in got["items"]] == [i["case_id"] for i in want["items"]]
+        for g, w in zip(got["items"], want["items"]):
+            assert set(g) == set(w)
+            for k in w:
+                if isinstance(w[k], float):
+                    assert g[k] == pytest.approx(w[k], rel=1e-14, abs=1e-14), (k, g, w)
+                else:
+                    assert g[k] == w[k] and type(g[k]) is type(w[k]), (k, g, w)
+        select_queries = [s.upper() for s in executed_sql if "SELECT" in s.upper()]
+        assert any("ORDER BY" in s and "LIMIT" in s and "OFFSET" in s for s in select_queries), select_queries
+
+
+def test_case_texts_uses_single_in_query_and_batches_over_sqlite_param_limit(tmp_path, monkeypatch):
+    db_path = tmp_path / "texts.sqlite3"
+    store = Store(db_path)
+
+    # Trống -> không chạy câu SELECT nào
+    executed: list[str] = []
+    orig_connect = store._connect
+
+    from contextlib import contextmanager
+
+    @contextmanager
+    def traced_connect():
+        with orig_connect() as c:
+            if hasattr(c, "setlimit") and hasattr(sqlite3, "SQLITE_LIMIT_VARIABLE_NUMBER"):
+                c.setlimit(sqlite3.SQLITE_LIMIT_VARIABLE_NUMBER, 999)
+            c.set_trace_callback(executed.append)
+            try:
+                yield c
+            finally:
+                c.set_trace_callback(None)
+
+    # Chèn nhanh 1205 dòng để vượt giới hạn 999 tham số của SQLite
+    con = sqlite3.connect(db_path)
+    con.executemany(
+        "INSERT INTO moderation_cases (id, content_id, content_version, text, text_sha256, "
+        "is_new_account, status, created_at) VALUES (?, ?, 1, ?, 'sha', 0, 'closed', 1.0)",
+        [(i, f"c_{i}", f"văn bản {i}") for i in range(1, 1206)],
+    )
+    con.commit()
+    con.close()
+
+    monkeypatch.setattr(store, "_connect", traced_connect)
+
+    assert store.case_texts([]) == []
+    assert not [s for s in executed if "SELECT" in s.upper()]
+
+    # <= giới hạn tham số: đúng MỘT câu SELECT ... WHERE id IN (...) và giữ đúng thứ tự ids truyền vào
+    executed.clear()
+    small_ids = [25, 3, 19, 7, 1]
+    got_small = store.case_texts(small_ids)
+    selects_small = [s for s in executed if "SELECT" in s.upper()]
+    assert len(selects_small) == 1 and " IN (" in selects_small[0].upper()
+    assert got_small == [{"case_id": i, "text": f"văn bản {i}"} for i in small_ids]
+
+    # > 999 tham số: tự chia lô, không văng OperationalError (too many SQL variables), giữ nguyên thứ tự
+    executed.clear()
+    large_ids = list(range(1205, 0, -1))
+    got_large = store.case_texts(large_ids)
+    selects_large = [s for s in executed if "SELECT" in s.upper()]
+    assert 2 <= len(selects_large) <= 3
+    assert all(" IN (" in s.upper() for s in selects_large)
+    assert got_large == [{"case_id": i, "text": f"văn bản {i}"} for i in large_ids]
+

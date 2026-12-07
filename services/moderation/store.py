@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Callable
 
 TABLES = ("moderation_cases", "decisions", "reviews", "model_versions", "rulesets", "jobs", "strikes", "appeals", "user_reports")
+SQLITE_MAX_VARS = 900  # dưới ngưỡng 999 tham số cổ điển của SQLite
 
 SCHEMA_VERSION = 5  # tăng khi đổi cột/ràng buộc và thêm bước vào MIGRATIONS; phiên bản lạ bị từ chối, không tự sửa
 # MIGRATIONS[v]: các câu lệnh đưa DB từ phiên bản v lên v+1. Bảng/chỉ mục/trigger mới do SCHEMA (IF NOT EXISTS) tạo.
@@ -110,6 +111,8 @@ CREATE TABLE IF NOT EXISTS user_reports (
     UNIQUE (case_id, reporter_id)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ix_user_reports_case_reporter ON user_reports(case_id, reporter_id);
+CREATE INDEX IF NOT EXISTS ix_moderation_cases_status ON moderation_cases(status);
+CREATE INDEX IF NOT EXISTS ix_jobs_status_next_attempt_at ON jobs(status, next_attempt_at);
 CREATE INDEX IF NOT EXISTS ix_strikes_author ON strikes(author_id);
 CREATE TRIGGER IF NOT EXISTS strikes_no_delete BEFORE DELETE ON strikes
     BEGIN SELECT RAISE(ABORT, 'strikes không được xóa'); END;
@@ -288,16 +291,44 @@ class Store:
                         "WHERE case_id=? AND kind='moderate'", (case_id,))
             return self._case(con, "id=?", (case_id,)), True
 
-    def open_cases(self) -> list[dict]:
-        """Case đang chờ duyệt kèm quyết định máy mới nhất và số báo cáo."""
-        sql = ("SELECT c.id AS case_id, c.content_id, c.content_version, c.text, c.created_at, "
-               "d.action, d.label, d.zone, d.p_toxic, d.degraded, "
-               "(SELECT COUNT(*) FROM user_reports r WHERE r.case_id = c.id) AS report_count "
-               "FROM moderation_cases c JOIN decisions d "
-               "ON d.id = (SELECT MAX(id) FROM decisions WHERE case_id = c.id) "
-               "WHERE c.status = 'open'")
+    def queue_page(self, q: dict, limit: int, offset: int) -> dict:
+        """Trang hàng đợi moderator: tính tuổi, priority, sắp xếp và phân trang ngay trong SQLite."""
+        p_floor = float(q["p_floor"])
+        age_scale = float(q["age_scale_hours"])
+        report_weight = float(q["report_weight"])
+        sev_entries = list(q["severity"].items())
+        sev_case = " ".join("WHEN ? THEN ?" for _ in sev_entries)
+        sev_params: list[object] = []
+        for label, weight in sev_entries:
+            sev_params.extend((label, float(weight)))
+        sql = (
+            "WITH base AS ("
+            "  SELECT c.id AS case_id, c.content_id, c.content_version, c.text, c.created_at, "
+            "         d.action, d.label, d.zone, d.p_toxic, d.degraded, "
+            "         (SELECT COUNT(*) FROM user_reports r WHERE r.case_id = c.id) AS report_count, "
+            "         CASE WHEN (? - c.created_at) > 0.0 THEN (? - c.created_at) / 3600.0 ELSE 0.0 END AS age_hours, "
+            "         CASE WHEN d.p_toxic IS NULL OR d.p_toxic < ? THEN ? ELSE d.p_toxic END AS eff_p, "
+            f"        CASE d.label {sev_case} END AS sev "
+            "  FROM moderation_cases c "
+            "  JOIN decisions d ON d.id = (SELECT MAX(id) FROM decisions WHERE case_id = c.id) "
+            "  WHERE c.status = 'open'"
+            "), "
+            "scored AS ("
+            "  SELECT case_id, content_id, content_version, text, created_at, "
+            "         action, label, zone, p_toxic, degraded, report_count, age_hours, "
+            "         ((sev * eff_p) * (1.0 + (age_hours / ?))) + (? * report_count) AS priority "
+            "  FROM base"
+            ") "
+            "SELECT * FROM scored ORDER BY priority DESC, case_id ASC LIMIT ? OFFSET ?"
+        )
+        count_sql = ("SELECT COUNT(*) FROM moderation_cases c "
+                     "WHERE c.status = 'open' AND EXISTS (SELECT 1 FROM decisions WHERE case_id = c.id)")
         with self._transaction(write=False) as con:
-            return [{**dict(r), "degraded": bool(r["degraded"])} for r in con.execute(sql)]
+            now = float(self.clock())
+            params = (now, now, p_floor, p_floor, *sev_params, age_scale, report_weight, limit, offset)
+            total = con.execute(count_sql).fetchone()[0]
+            items = [{**dict(r), "degraded": bool(r["degraded"])} for r in con.execute(sql, params)]
+        return {"total": total, "items": items}
 
     def add_review(self, case_id: int, moderator_id: str, action: str, label: str, reason: str,
                    strike_ttl_s: float | None = None) -> dict | None:
@@ -468,9 +499,19 @@ class Store:
             return [r[0] for r in con.execute("SELECT id FROM moderation_cases ORDER BY id")]
 
     def case_texts(self, ids: list[int]) -> list[dict]:
+        if not ids:
+            return []
+        by_id: dict[int, dict] = {}
         with self._transaction(write=False) as con:
-            return [dict(con.execute("SELECT id AS case_id, text FROM moderation_cases WHERE id=?", (i,)).fetchone())
-                    for i in ids]
+            for start in range(0, len(ids), SQLITE_MAX_VARS):
+                chunk = ids[start:start + SQLITE_MAX_VARS]
+                marks = ",".join("?" for _ in chunk)
+                for row in con.execute(
+                    f"SELECT id AS case_id, text FROM moderation_cases WHERE id IN ({marks})",
+                    tuple(chunk),
+                ):
+                    by_id[row["case_id"]] = dict(row)
+        return [by_id[i] for i in ids if i in by_id]
 
     def proactive_counts(self) -> tuple[int, int, int]:
         """(case moderator đã hạn chế, trong đó máy hạn chế ngay từ quyết định đầu, tổng báo cáo)."""
