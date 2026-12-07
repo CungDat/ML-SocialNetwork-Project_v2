@@ -101,8 +101,27 @@ def test_placeholder_thresholds_cap_remove_to_review_and_say_so(tmp_path):
     assert r["trace"]["thresholds_status"] == "placeholder"
 
 
+def auto_remove_cfg(allowed):
+    cfg = copy.deepcopy(load_config("service"))
+    cfg["placeholder_cap"]["allow_auto_remove"] = allowed
+    return cfg
+
+
+@pytest.mark.parametrize("new_account", [False, True])
+def test_auto_remove_switch_keeps_review_even_with_gold_thresholds(tmp_path, new_account):
+    svc = make(tmp_path, FakeScorer(1.0), status="chosen_on_gold", cfg=auto_remove_cfg(False))
+    r = svc.moderate("c1", "đồ xyzzy", is_new_account=new_account)
+    assert r["action"] == "REVIEW" and r["queued"] is True
+    assert r["trace"]["original_action"] == "REMOVE" and r["trace"]["override_reason"] == "auto_remove_disabled"
+
+
+def test_shipped_config_does_not_remove_automatically():
+    assert load_config("service")["placeholder_cap"]["allow_auto_remove"] is False
+
+
 def test_chosen_thresholds_allow_remove(tmp_path):
-    r = make(tmp_path, FakeScorer(0.99), status="chosen_on_gold").moderate("c1", "đồ xyzzy")
+    svc = make(tmp_path, FakeScorer(0.99), status="chosen_on_gold", cfg=auto_remove_cfg(True))
+    r = svc.moderate("c1", "đồ xyzzy")
     assert r["action"] == "REMOVE" and r["queued"] is True and "original_action" not in r["trace"]
 
 

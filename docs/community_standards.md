@@ -1,7 +1,7 @@
 # Community Standards (tiêu chuẩn gán nhãn)
 
-> **BẢN NHÁP DO AI SOẠN (2026-11-15), CHƯA ĐƯỢC CON NGƯỜI DUYỆT.** Bạn soạn lại hoặc sửa các ranh giới trước khi dùng
-> để gán nhãn test vàng: các quyết định ở mục "Ranh giới" là quyết định chính sách, không phải sự thật khách quan.
+> **AI soạn nháp (2026-11-15); người dùng đã duyệt ngày 2026-12-07.** Các quyết định ở mục "Ranh giới" là quyết định
+> chính sách, không phải sự thật khách quan.
 > Mọi ví dụ dưới đây do AI viết để minh họa, **không** phải dữ liệu thật, **không** được đưa vào tập train/test.
 > Từ miệt thị thật được thay bằng ký hiệu `<từ miệt thị>` và nhóm bằng `<nhóm>` để tài liệu không phát tán nội dung thù ghét.
 

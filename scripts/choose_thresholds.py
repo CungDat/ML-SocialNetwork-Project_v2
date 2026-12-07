@@ -77,6 +77,9 @@ def main(argv: list[str] | None = None) -> int:
              "caveat": "val cũng là tập fit nhiệt độ; không thay cho test vàng"})
     print(f"Ngưỡng chọn trên val: {json.dumps(band)}\nWritten: {out}")
     if a.apply:
+        if load_config("thresholds")["status"] == "chosen_on_gold":
+            print("Từ chối: ngưỡng hiện hành do người chọn trên gold, không ghi đè bằng ngưỡng val.", file=sys.stderr)
+            return 2
         write_thresholds(ROOT / "configs" / "thresholds.yaml", base, band)
         print("Đã ghi configs/thresholds.yaml (status: chosen_on_val).")
     return 0

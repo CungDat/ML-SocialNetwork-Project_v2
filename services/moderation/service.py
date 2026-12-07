@@ -50,6 +50,8 @@ def validate_service_config(cfg: dict, policy: dict) -> None:
         raise ValueError("placeholder_cap.to phải nhẹ hơn placeholder_cap.from")
     if cap["from"] != "REMOVE":
         raise ValueError("placeholder_cap.from phải là REMOVE (không tự gỡ khi ngưỡng chưa chọn)")
+    if not isinstance(cap.get("allow_auto_remove"), bool):
+        raise ValueError("placeholder_cap.allow_auto_remove phải là true/false")
     fb = cfg["fallback"]
     neutral = policy.get("neutral_label", "CLEAN")
     toxic = [lab for lab in policy["labels"] if lab != neutral]
@@ -188,8 +190,10 @@ class ModerationService:
             full = d.to_dict()
             trace = {**full["trace"], "rule_hits": full["rule_hits"], "thresholds_used": full["thresholds_used"]}
             cap = self.cfg["placeholder_cap"]
-            if self.engine.thresholds["status"] != "chosen_on_gold" and action == cap["from"]:
-                trace.update(original_action=action, override_reason="thresholds_not_from_gold")
+            from_gold = self.engine.thresholds["status"] == "chosen_on_gold"
+            if action == cap["from"] and not (from_gold and cap["allow_auto_remove"]):
+                trace.update(original_action=action,
+                             override_reason="auto_remove_disabled" if from_gold else "thresholds_not_from_gold")
                 action = cap["to"]
         else:
             fb = self.cfg["fallback"]

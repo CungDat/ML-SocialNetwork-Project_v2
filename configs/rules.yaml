@@ -1,4 +1,4 @@
-# Tầng rule (Slice 2.1). TỪ ĐIỂN VÀ WHITELIST DO NGƯỜI DÙNG DUYỆT: file này cố ý để trống.
+# Tầng rule (Slice 2.1). TỪ ĐIỂN VÀ WHITELIST DO NGƯỜI DÙNG DUYỆT (whitelist còn trống).
 # Schema và cách khớp: docs/specs/sprint2_decision_engine.md mục 3; mã: src/moderation/rules.py.
 
 normalization:                  # áp dụng cho văn bản và cho pattern (cùng một cách chuẩn hóa)
@@ -44,7 +44,7 @@ normalization:                  # áp dụng cho văn bản và cho pattern (cù
 # Ví dụ (đang tắt):
 #   - {id: hate_example_01, label: HATE, pattern: "cụm từ ví dụ", accent_insensitive: false, note: "ghi lý do"}
 #
-# BẢN NHÁP DO AI SOẠN (2026-11-15) THEO YÊU CẦU "tự điền", CHƯA ĐƯỢC CON NGƯỜI DUYỆT. Nguyên tắc chọn:
+# AI soạn (2026-11-15) THEO YÊU CẦU "tự điền"; 3 rule HATE ĐÃ ĐƯỢC NGƯỜI DÙNG DUYỆT ngày 2026-12-07. Nguyên tắc chọn:
 #  - chỉ nhãn HATE (nhắm nhóm/danh tính). Từ chửi thề/xúc phạm cá nhân (nhãn OFFENSIVE) cố ý KHÔNG đưa vào: với policy
 #    hiện tại rule OFFENSIVE không đổi hành động nào (vùng low của OFFENSIVE là ALLOW), chỉ thêm nhiễu.
 #  - ứng viên chọn bằng hiểu biết ngôn ngữ, rồi chỉ giữ từ có precision cao theo nhãn NGƯỜI GÁN trên ViHOS train/val;

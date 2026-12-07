@@ -119,7 +119,7 @@ def result_file(folder, name, acc_recall=(0.9, 0.9)):
 
 def gate_cfg(**minimums):
     cfg = copy.deepcopy(load_config("quality"))
-    cfg["gate"].update(minimums)
+    cfg["gate"].update({"min_macro_f1": None, "min_recall_toxic": None, "max_fpr": None, **minimums})
     return cfg
 
 
@@ -140,9 +140,10 @@ def test_quality_gate(tmp_path, monkeypatch, capsys, minimums, have_file, requir
         assert "BỎ QUA" in out.out
 
 
-def test_shipped_gate_leaves_minimums_for_the_author():
-    gate = load_config("quality")["gate"]
-    assert gate["split"] == "gold_test" and all(gate[k] is None for k in ("min_macro_f1", "min_recall_toxic", "max_fpr"))
+def test_shipped_gate_holds_the_minimums_the_author_chose():
+    gate = load_config("quality")["gate"]  # người dùng chốt 2026-12-07
+    assert gate["split"] == "gold_test"
+    assert (gate["min_macro_f1"], gate["min_recall_toxic"], gate["max_fpr"]) == (None, 0.5, 0.15)
 
 
 # --- prevalence + proactive rate --------------------------------------------------------------

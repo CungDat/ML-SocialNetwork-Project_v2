@@ -51,9 +51,14 @@ def test_apply_writes_a_valid_file_that_says_where_the_numbers_came_from(tmp_pat
     assert "KHÔNG phải test vàng" in text and "HATE" in text
 
 
-def test_shipped_thresholds_never_claim_gold():
-    t = load_config("thresholds")
-    assert t["status"] in ("placeholder", "chosen_on_val")
+def test_shipped_thresholds_claim_gold_only_with_human_gold_evidence():
+    from src.common.config import ROOT
+
+    if load_config("thresholds")["status"] != "chosen_on_gold":
+        return
+    for name in ("gold_agreement", "gold_split", "threshold_curve_gold_dev"):
+        assert (ROOT / "results" / f"{name}.json").exists(), name
+    assert load_config("service")["placeholder_cap"]["allow_auto_remove"] is False
 
 
 def test_val_chosen_thresholds_still_cannot_auto_remove(tmp_path):

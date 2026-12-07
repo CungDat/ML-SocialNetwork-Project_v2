@@ -252,9 +252,9 @@ def test_repo_rules_yaml_is_a_conservative_hate_only_draft():
     assert rs.match("mọi người đều vui") == [] and rs.match("quá khứ") == []  # không khớp nửa từ / từ thông dụng
 
 
-def test_rules_yaml_header_declares_it_is_an_unreviewed_ai_draft():
+def test_rules_yaml_header_records_origin_and_human_approval():
     text = (ROOT / "configs" / "rules.yaml").read_text(encoding="utf-8")
-    assert "CHƯA ĐƯỢC CON NGƯỜI DUYỆT" in text  # xóa dòng này chỉ khi bạn đã thật sự duyệt
+    assert "AI soạn" in text and "ĐÃ ĐƯỢC NGƯỜI DÙNG DUYỆT ngày 2026-12-07" in text
     assert "rule_evidence_vihos.json" in text
 
 

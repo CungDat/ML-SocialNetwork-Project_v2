@@ -1,17 +1,18 @@
 # Ngưỡng trên P(độc hại) ĐÃ HIỆU CHỈNH. p < low -> vùng low ; low <= p < high -> mid ; p >= high -> high.
-# status: chosen_on_val = default/OFFENSIVE do scripts/choose_thresholds.py chọn trên ViHOS VAL theo
-# configs/quality.yaml: selection (người dùng giao AI chọn ngày 2026-12-05). KHÔNG phải test vàng.
-# HATE: không đủ dữ liệu để chọn, giữ giá trị đặt tay. Chỉ ghi chosen_on_gold sau khi chọn trên gold do NGƯỜI gán.
-status: chosen_on_val
+# status: chosen_on_gold = người dùng chốt ngày 2026-12-07 sau khi xem results/threshold_curve_gold_dev.json
+# (gold do hai người gán, nhãn cuối do người dùng chốt). gold_dev chỉ có rất ít câu độc hại: độ tin cậy thấp.
+# HATE: gold không có câu HATE nào nên low giữ giá trị đặt tay, high đặt 1.0; tự gỡ bị tắt ở
+# configs/service.yaml: placeholder_cap.allow_auto_remove.
+status: chosen_on_gold
 default:
-  low: 0.26
-  high: 0.77
+  low: 0.5
+  high: 0.8
 per_label:
   OFFENSIVE:
-    low: 0.26
-    high: 0.77
+    low: 0.5
+    high: 0.8
   HATE:
     low: 0.4
-    high: 0.95
+    high: 1.0
 tightened_for_new_accounts:
   delta_high: -0.05

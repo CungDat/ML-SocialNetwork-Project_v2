@@ -4,8 +4,8 @@ gate:
   model: tfidf
   # Mức tối thiểu do NGƯỜI quyết sau khi có số gold; null = chưa đặt (cổng báo BỎ QUA)
   min_macro_f1: null
-  min_recall_toxic: null
-  max_fpr: null
+  min_recall_toxic: 0.5      # người dùng chốt 2026-12-07, trước khi xem số gold_test
+  max_fpr: 0.15
 selection:                      # scripts/choose_thresholds.py (ViHOS val). Khai báo TRƯỚC khi chạy.
   low_min_precision: 0.80       # vùng mid bắt đầu (DEMOTE)
   high_min_precision: 0.95      # vùng high bắt đầu (REVIEW)
