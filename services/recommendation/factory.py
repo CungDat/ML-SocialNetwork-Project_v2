@@ -69,5 +69,7 @@ def build_live_service(rec_cfg: dict | None = None, newsfeed_cfg: dict | None = 
     if not reg_dir.is_absolute():
         reg_dir = ROOT / reg_dir
     store = LiveFeedStore(db_path)
-    model, model_id = load_active_model(reg_dir)
-    return LiveRecommendationService(store, newsfeed_cfg, rec_cfg, model=model, model_id=model_id)
+    model, model_id, model_error = load_active_model(reg_dir)
+    return LiveRecommendationService(
+        store, newsfeed_cfg, rec_cfg, model=model, model_id=model_id, model_error=model_error
+    )

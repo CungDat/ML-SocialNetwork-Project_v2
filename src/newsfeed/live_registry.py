@@ -3,10 +3,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import time
 from pathlib import Path
 
 from src.newsfeed.features import FEATURES
+
+log = logging.getLogger(__name__)
 
 
 class LiveRegistryError(RuntimeError):
@@ -95,14 +98,19 @@ def rollback(registry_dir: Path) -> str | None:
 
 
 def load_active_model(registry_dir: Path):
-    """Trả (_Model, bundle_id) nếu có mô hình live đã được promote hợp lệ, ngược lại (None, None)."""
-    bid = active_id(registry_dir)
-    if not bid:
-        return None, None
-    import lightgbm as lgb
-    from services.recommendation.factory import _Model
+    """Trả (_Model | None, bundle_id | None, error | None). Không làm sập khởi động khi gói hỏng/thiếu."""
+    bid: str | None = None
+    try:
+        bid = active_id(registry_dir)
+        if not bid:
+            return None, None, None
+        import lightgbm as lgb
+        from services.recommendation.factory import _Model
 
-    verify_candidate(registry_dir, bid)
-    folder = candidate_dir(registry_dir, bid)
-    booster = lgb.Booster(model_str=(folder / "ranker.txt").read_text(encoding="utf-8"))
-    return _Model(booster), bid
+        verify_candidate(registry_dir, bid)
+        folder = candidate_dir(registry_dir, bid)
+        booster = lgb.Booster(model_str=(folder / "ranker.txt").read_text(encoding="utf-8"))
+        return _Model(booster), bid, None
+    except Exception as e:
+        log.exception("Không nạp được mô hình live đã promote; chuyển về heuristic")
+        return None, bid, f"{type(e).__name__}: {e}"

@@ -581,6 +581,37 @@ def test_review3_higher_rate_limits_and_impressions_batch_idempotent(tmp_path):
     assert svc.state._get("viewer_impression", "u1") == 3
 
 
+# --- Review #4: Corrupt active.json / model bundle degrades cleanly to heuristic
+
+def test_review4_corrupt_active_model_does_not_crash_startup_and_reports_in_health(tmp_path):
+    from services.recommendation.factory import build_live_service
+    from src.newsfeed import live_registry
+
+    rec_cfg = _live_cfg(tmp_path)
+    reg_dir = tmp_path / "registry"
+    reg_dir.mkdir(parents=True, exist_ok=True)
+
+    # Case A: corrupt active.json
+    (reg_dir / "active.json").write_text("{not valid json", encoding="utf-8")
+    svc_a = build_live_service(rec_cfg=rec_cfg, newsfeed_cfg=load_config("newsfeed"))
+    assert svc_a.model is None
+    h_a = svc_a.health()
+    assert h_a["default_ranker"] == "heuristic"
+    assert h_a["model"] == "error"
+    assert h_a["model_error"]
+
+    # Case B: active.json points to a missing/tampered candidate bundle
+    (reg_dir / "active.json").write_text('{"active": "missing-bundle"}', encoding="utf-8")
+    svc_b = build_live_service(rec_cfg=rec_cfg, newsfeed_cfg=load_config("newsfeed"))
+    assert svc_b.model is None
+    h_b = svc_b.health()
+    assert h_b["default_ranker"] == "heuristic"
+    assert h_b["model"] == "error"
+    assert h_b["model_error"]
+    _ = live_registry
+
+
+
 
 
 

@@ -36,7 +36,7 @@ def _check_ts(value: int, field: str) -> int:
 
 class LiveRecommendationService:
     def __init__(self, store: LiveFeedStore, newsfeed_cfg: dict, cfg: dict,
-                 model=None, model_id: str | None = None,
+                 model=None, model_id: str | None = None, model_error: str | None = None,
                  clock: Callable[[], float] = time.time):
         from src.moderation.policy import load_policy
 
@@ -49,6 +49,7 @@ class LiveRecommendationService:
         self.actions = tuple(policy["actions"])
         self.model = model
         self.model_id = model_id
+        self.model_error = model_error
         self.clock = clock
         self.max_id_len = int(self.live_cfg["max_id_length"])
         self.window_s = int(self.live_cfg["max_post_age_h"] * 3600)
@@ -99,7 +100,8 @@ class LiveRecommendationService:
             "status": "ok",
             "mode": "live",
             "simulated": False,
-            "model": self.model_id or "none",
+            "model": "error" if self.model_error else (self.model_id or "none"),
+            "model_error": self.model_error,
             "default_ranker": "model" if self.model is not None else "heuristic",
         }
 
