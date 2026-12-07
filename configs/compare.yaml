@@ -18,15 +18,25 @@ systems:
     label: "PhoBERT"
     files: {vihos_test: phobert_vihos_test, gold_dev: phobert_gold_dev, gold_test: phobert_gold_test}
     calibration: calibration_phobert_vihos
-    reasons: {vihos_test: "chưa train đầy đủ (cần Colab T4)", default: "chưa train đầy đủ (cần Colab T4)"}
+    reasons: {default: "chưa có file kết quả PhoBERT"}
   - id: pipeline_any
-    label: "Pipeline (mọi hành động khác ALLOW)"
+    label: "Pipeline TF-IDF (mọi hành động khác ALLOW)"
     files: {vihos_test: pipeline_vihos_test, gold_dev: pipeline_gold_dev, gold_test: pipeline_gold_test}
     view: any_action
   - id: pipeline_hard
-    label: "Pipeline (REVIEW hoặc REMOVE)"
+    label: "Pipeline TF-IDF (REVIEW hoặc REMOVE)"
     files: {vihos_test: pipeline_vihos_test, gold_dev: pipeline_gold_dev, gold_test: pipeline_gold_test}
     view: hard_action
+  - id: pipeline_phobert_any
+    label: "Pipeline PhoBERT (mọi hành động khác ALLOW)"
+    files: {vihos_test: pipeline_phobert_vihos_test, gold_dev: pipeline_phobert_gold_dev, gold_test: pipeline_phobert_gold_test}
+    view: any_action
+    reasons: {vihos_test: "chưa đo pipeline PhoBERT trên ViHOS"}
+  - id: pipeline_phobert_hard
+    label: "Pipeline PhoBERT (REVIEW hoặc REMOVE)"
+    files: {vihos_test: pipeline_phobert_vihos_test, gold_dev: pipeline_phobert_gold_dev, gold_test: pipeline_phobert_gold_test}
+    view: hard_action
+    reasons: {vihos_test: "chưa đo pipeline PhoBERT trên ViHOS"}
 # Lý do mặc định theo tập khi hệ thống không có lý do riêng.
 set_reasons:
   gold_dev: "test vàng chưa gán (Slice 1.4)"

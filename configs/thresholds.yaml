@@ -3,6 +3,8 @@
 # (gold do hai người gán, nhãn cuối do người dùng chốt). gold_dev chỉ có rất ít câu độc hại: độ tin cậy thấp.
 # HATE: gold không có câu HATE nào nên low giữ giá trị đặt tay, high đặt 1.0; tự gỡ bị tắt ở
 # configs/service.yaml: placeholder_cap.allow_auto_remove.
+# 2026-12-07: người dùng chuyển service sang PhoBERT và giữ 0,5/0,8, sau khi xem
+# results/threshold_curve_phobert_gold_dev.json.
 status: chosen_on_gold
 default:
   low: 0.5

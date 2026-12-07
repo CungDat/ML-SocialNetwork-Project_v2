@@ -9,6 +9,7 @@ services:
     ports:
       - "127.0.0.1:8000:8000"       # chỉ máy cục bộ: /moderate không có xác thực
     environment:
+      MODERATION_SCORER_KIND: "${MODERATION_SCORER_KIND:-tfidf}"  # ảnh chưa có torch nên Docker dùng TF-IDF
       MODERATOR_TOKEN: "${MODERATOR_TOKEN:-}"   # để trống -> endpoint moderator bị tắt
       BACKEND_TOKEN: "${BACKEND_TOKEN:-}"       # tùy chọn: bật xác thực cho /moderate, /events, kháng nghị, báo cáo
       MODERATION_REQUIRE_TOKENS: "${MODERATION_REQUIRE_TOKENS:-}"  # 1/true -> từ chối khởi động nếu thiếu một trong hai token

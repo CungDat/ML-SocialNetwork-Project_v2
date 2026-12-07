@@ -2,7 +2,8 @@
 
 python scripts/eval_gold.py --split dev              # lặp lại được, dùng để chọn ngưỡng
 python scripts/eval_gold.py --split test --final     # đánh giá cuối: chạm gold_test càng ít càng tốt
-Ghi results/{tfidf,rules,pipeline}_gold_<split>.json (scripts/compare.py tự nhặt).
+TF-IDF ghi tfidf_gold_<split> và pipeline_gold_<split>; PhoBERT ghi phobert_gold_<split> và pipeline_phobert_gold_<split>
+(không đè kết quả của nhau); rules_gold_<split> chung. scripts/compare.py tự nhặt.
 python scripts/eval_gold.py --split dev --model phobert   # chỉ trên dev: ghi phobert_gold_dev và pipeline_phobert_gold_dev,
 không đổi mô hình của service (cần trọng số ở models/phobert_vihos).
 """
@@ -101,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
                      classification_metrics(y, (probs >= 0.5).astype(int), LABELS, NAMES, probs=probs),
                      meta={**meta, "model": scorer.model_version, "thresholds_status": None})
         write_report(f"rules_gold_{a.split}", evaluate_rules(ruleset, texts, y), meta={**meta, "model": "rules"})
-        write_report(f"pipeline_gold_{a.split}",
+        write_report(f"pipeline_phobert_gold_{a.split}" if kind == "phobert" else f"pipeline_gold_{a.split}",
                      evaluate_pipeline(engine, ruleset, probs, texts, y, thresholds_status=engine.thresholds["status"],
                                        model_version=scorer.model_version),
                      meta={**meta, "model": f"{kind}+calibration+decision", "n_rules": len(ruleset.rules)})

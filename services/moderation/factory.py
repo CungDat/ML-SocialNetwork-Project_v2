@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 
 from src.common.config import ROOT, load_config
@@ -57,9 +58,16 @@ def load_scorer(cfg: dict, model_path: Path | None = None, registry_dir: Path | 
         return None
 
 
+def service_config() -> dict:
+    """Cấu hình service; MODERATION_SCORER_KIND (nếu đặt) ghi đè scorer.kind, giá trị lạ bị chặn khi khởi động."""
+    cfg = load_config("service")
+    kind = os.environ.get("MODERATION_SCORER_KIND", "").strip()
+    return {**cfg, "scorer": {**cfg["scorer"], "kind": kind}} if kind else cfg
+
+
 def build_service(db_path: Path | None = None, model_path: Path | None = None,
                   registry_dir: Path | None = None) -> ModerationService:
-    cfg = load_config("service")
+    cfg = service_config()
     engine = DecisionEngine.from_config()
     store = Store(Path(db_path) if db_path else ROOT / cfg["db"]["path"],
                   busy_timeout_s=cfg["db"]["busy_timeout_s"])

@@ -51,5 +51,5 @@ def test_when_the_service_runs_phobert_results_are_not_labelled_tfidf(tmp_path, 
     reports, _ = patch(eval_gold, tmp_path, monkeypatch)
     monkeypatch.setattr(eval_gold, "active_kind", lambda: "phobert")
     assert eval_gold.main(["--split", "dev"]) == 0
-    assert set(reports) == {"phobert_gold_dev", "rules_gold_dev", "pipeline_gold_dev"}
-    assert reports["pipeline_gold_dev"]["meta"]["model"] == "phobert+calibration+decision"
+    assert set(reports) == {"phobert_gold_dev", "rules_gold_dev", "pipeline_phobert_gold_dev"}
+    assert reports["pipeline_phobert_gold_dev"]["meta"]["model"] == "phobert+calibration+decision"

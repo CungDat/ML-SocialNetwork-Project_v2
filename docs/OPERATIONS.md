@@ -43,3 +43,9 @@ Docker: `docker compose up -d --build --wait` (cùng hai biến). Kịch bản d
 
 ## Một tiến trình duy nhất
 Service dùng worker nền và SQLite trong một tiến trình; không chạy nhiều bản sao cùng một file DB mà không kiểm chứng. Muốn mở rộng ngang, chuyển DB sang máy chủ riêng (chưa làm).
+
+## Chọn mô hình chấm điểm (2026-12-07)
+- Mặc định `scorer.kind: phobert` (cần `torch`, `transformers`, `underthesea` và trọng số ở `models/phobert_vihos/`).
+- **Máy mới clone không có trọng số:** service vẫn lên nhưng chạy **chỉ bằng rule** (`/health` báo `model: degraded`). Train lại bằng `python -m src.moderation.train_phobert` (vài giờ trên CPU; trọng số mới có sha256 khác, phải cập nhật `expected_sha256_prefix`), hoặc đặt `MODERATION_SCORER_KIND=tfidf` sau khi `python tasks.py results`.
+- Docker dùng TF-IDF (ảnh chưa có torch).
+- `retrain`/`promote` và nhãn phản hồi hiện chỉ cải thiện **TF-IDF**, chưa vào PhoBERT.

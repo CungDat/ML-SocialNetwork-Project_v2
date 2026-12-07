@@ -127,7 +127,8 @@ def test_corrupt_pointer_is_an_error(tmp_path, content):
 
 # --- service nạp theo con trỏ ----------------------------------------------------
 
-def test_service_loads_the_active_bundle(tmp_path):
+def test_service_loads_the_active_bundle(tmp_path, monkeypatch):
+    monkeypatch.setenv("MODERATION_SCORER_KIND", "tfidf")  # registry chỉ chứa TF-IDF
     reg, a, _ = two_bundles(tmp_path)
     registry.activate(reg, a)
     svc = build_service(db_path=tmp_path / "s.sqlite3", registry_dir=reg)
@@ -137,7 +138,8 @@ def test_service_loads_the_active_bundle(tmp_path):
 
 
 @pytest.mark.parametrize("damage", ["model", "pointer", "missing"])
-def test_service_never_falls_back_silently_when_active_bundle_is_bad(tmp_path, damage):
+def test_service_never_falls_back_silently_when_active_bundle_is_bad(tmp_path, damage, monkeypatch):
+    monkeypatch.setenv("MODERATION_SCORER_KIND", "tfidf")
     reg, a, _ = two_bundles(tmp_path)
     registry.activate(reg, a)
     if damage == "model":

@@ -46,6 +46,7 @@ def run_gold(tmp_path, monkeypatch, split="dev", *argv, rows=None):
     gold = gold_csv(tmp_path / f"gold_{split}.csv", rows)
     monkeypatch.setattr(eval_gold, "gold_path", lambda s: tmp_path / f"gold_{s}.csv")
     monkeypatch.setattr(eval_gold, "load_active_scorer", lambda: Scorer())
+    monkeypatch.setattr(eval_gold, "active_kind", lambda: "tfidf")
     return eval_gold.main(["--split", split, *argv]), reports, gold
 
 
@@ -119,7 +120,7 @@ def result_file(folder, name, acc_recall=(0.9, 0.9)):
 
 def gate_cfg(**minimums):
     cfg = copy.deepcopy(load_config("quality"))
-    cfg["gate"].update({"min_macro_f1": None, "min_recall_toxic": None, "max_fpr": None, **minimums})
+    cfg["gate"].update({"model": "tfidf", "min_macro_f1": None, "min_recall_toxic": None, "max_fpr": None, **minimums})
     return cfg
 
 

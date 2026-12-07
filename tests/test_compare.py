@@ -87,7 +87,7 @@ def test_missing_cells_are_listed_with_reasons_and_available_cells_are_shown(tmp
     write(tmp_path, "tfidf_vihos_test", classification(n=321, acc=0.8123))
     rep = CMP.build_report(tmp_path, CFG)
     assert "| TF-IDF + LR | ViHOS test | 321 | 0.8123 |" in rep
-    assert "**PhoBERT** trên **ViHOS test**: chưa train đầy đủ" in rep
+    assert "**PhoBERT** trên **ViHOS test**: chưa có file kết quả PhoBERT" in rep
     assert "**Rule** trên **ViHOS test**: chưa có file kết quả" in rep
     assert "**TF-IDF + LR** trên **Gold test**: test vàng chưa gán" in rep
     assert "| PhoBERT | ViHOS test |" not in rep  # ô thiếu không xuất hiện trong bảng số
@@ -115,11 +115,11 @@ def test_placeholder_thresholds_warn_and_chosen_thresholds_do_not(tmp_path):
     metrics = {"any_action": confusion(), "hard_action": confusion(10, 1, 90, 99)}
     write(tmp_path, "pipeline_vihos_test", metrics, thresholds_status="placeholder")
     rep = CMP.build_report(tmp_path, CFG)
-    assert "Pipeline (mọi hành động khác ALLOW) ⚠" in rep and "Ngưỡng chưa chọn trên gold" in rep
+    assert "Pipeline TF-IDF (mọi hành động khác ALLOW) ⚠" in rep and "Ngưỡng chưa chọn trên gold" in rep
     write(tmp_path, "pipeline_vihos_test", metrics, thresholds_status="chosen_on_gold")
     rep2 = CMP.build_report(tmp_path, CFG)
     assert "⚠" not in rep2 and "Ngưỡng chưa chọn trên gold" not in rep2
-    assert "| Pipeline (REVIEW hoặc REMOVE) | ViHOS test |" in rep2
+    assert "| Pipeline TF-IDF (REVIEW hoặc REMOVE) | ViHOS test |" in rep2
 
 
 def test_tfidf_row_shows_calibrated_ece_from_the_calibration_report(tmp_path):

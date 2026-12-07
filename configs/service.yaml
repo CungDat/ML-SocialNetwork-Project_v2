@@ -9,7 +9,7 @@ limits:
   max_reporter_id_chars: 200
   max_body_bytes: 32768            # chặn trước khi đọc body; đủ cho max_chars ký tự dạng escape JSON
 scorer:
-  kind: tfidf                      # tfidf | phobert
+  kind: phobert                    # tfidf | phobert (người dùng chọn phobert 2026-12-07); biến MODERATION_SCORER_KIND ghi đè
   model_version: tfidf_char_word_lr
   phobert:                         # chỉ dùng khi kind: phobert (cần torch, transformers, underthesea)
     model_dir: models/phobert_vihos           # train bằng src.moderation.train_phobert; không có trong repo

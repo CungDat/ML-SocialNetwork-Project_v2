@@ -1,7 +1,7 @@
 # Cổng chất lượng và đường ngưỡng (tuần 6).
 gate:
   split: gold_test              # đọc results/<model>_<split>.json
-  model: tfidf
+  model: phobert                # mô hình service đang dùng (đổi theo configs/service.yaml)
   # Mức tối thiểu do NGƯỜI quyết sau khi có số gold; null = chưa đặt (cổng báo BỎ QUA)
   min_macro_f1: null
   min_recall_toxic: 0.5      # người dùng chốt 2026-12-07, trước khi xem số gold_test

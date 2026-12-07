@@ -42,7 +42,8 @@ def export_texts() -> list[str]:
 def load_pair(registry_dir: Path, candidate: Path):
     """(scorer đang dùng, scorer ứng viên)."""
     cfg = load_config("service")
-    active = load_scorer(cfg, registry_dir=registry_dir)
+    tfidf_cfg = {**cfg, "scorer": {**cfg["scorer"], "kind": "tfidf"}}  # registry chỉ chứa TF-IDF
+    active = load_scorer(tfidf_cfg, registry_dir=registry_dir)
     if active is None:
         raise PromotionError("không nạp được mô hình đang dùng nên không so sánh được")
     return active, load_bundle_scorer(cfg, candidate)
