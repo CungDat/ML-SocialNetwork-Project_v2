@@ -48,9 +48,11 @@ Recall của TF-IDF trên văn bản bị biến đổi (thô, rồi sau chuẩn
 Có {{near_duplicates_vihos|n_near_duplicates|d}} câu test gần trùng với train. Accuracy toàn bộ là {{near_duplicates_vihos|all.accuracy}}, bỏ các câu đó là {{near_duplicates_vihos|without_near_duplicates.accuracy}}. **Nhận định nháp:** ảnh hưởng nhỏ, không đổi kết luận.
 
 ## 6. Độ trễ (CPU, tải tuần tự)
-Qua {{latency_service_local_repeats|n_runs|d}} lần đo trên máy phát triển: trung vị của p50 {{latency_service_local_repeats|p50.median|ms}} ms, p95 {{latency_service_local_repeats|p95.median|ms}} ms, p99 {{latency_service_local_repeats|p99.median|ms}} ms (p99 dao động đến {{latency_service_local_repeats|p99.max|ms}} ms).
+TF-IDF, qua {{latency_service_local_repeats|n_runs|d}} lần đo trên máy phát triển: trung vị của p50 {{latency_service_local_repeats|p50.median|ms}} ms, p95 {{latency_service_local_repeats|p95.median|ms}} ms, p99 {{latency_service_local_repeats|p99.median|ms}} ms (p99 dao động đến {{latency_service_local_repeats|p99.max|ms}} ms).
 
-**Nhận định nháp.** Lần đo lặp đầu tiên cho thấy đuôi độ trễ cao do worker nền giữ khóa ghi mỗi lần thăm hàng đợi; đã sửa. Vẫn còn một số ít lần ghi DB rất chậm. Máy đo không được cô lập tải nền (tác giả cần ghi điều kiện thực tế). Chưa đo tải đồng thời và chưa có số đo độ trễ PhoBERT trong `results/`.
+**Nhận định nháp.** Lần đo lặp đầu tiên cho thấy đuôi độ trễ cao do worker nền giữ khóa ghi mỗi lần thăm hàng đợi; đã sửa. Vẫn còn một số ít lần ghi DB rất chậm. Máy đo không được cô lập tải nền (tác giả cần ghi điều kiện thực tế). Chưa đo tải đồng thời.
+
+PhoBERT (mô hình service đang dùng, một lần đo, {{latency_service_local_phobert|n|d}} request tuần tự trên CPU): p50 {{latency_service_local_phobert|latency_ms.p50|ms}} ms, p95 {{latency_service_local_phobert|latency_ms.p95|ms}} ms, p99 {{latency_service_local_phobert|latency_ms.p99|ms}} ms.
 
 ## 7. Newsfeed (MÔ PHỎNG)
 | Hệ thống (MÔ PHỎNG, trung bình 5 seed) | NDCG@10 |
