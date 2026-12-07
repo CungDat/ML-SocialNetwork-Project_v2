@@ -1,0 +1,109 @@
+{
+  "meta": {
+    "dataset": "newsfeed_sim",
+    "split": "serving_as_of",
+    "synthetic": true,
+    "simulated_report": true,
+    "sim_seed": 42,
+    "frozen_sha256": "895eddfd8544e53c85cf5170d98460914d669e5151e5145d250f1db4a27cdf85",
+    "source_sha256": {
+      "users": "6b2311a65f7de35cd45756dcab1d3619676ae41258c07969453faeddb3614dec",
+      "friendships": "378400d1e86382d086beff29d23a70d6589837c0208bbba71d5b7fd7237f1f60",
+      "posts": "483fa015875034dd0aa43103d90c93793a7323c5d49cd03f6c1fb0afddccfa7d",
+      "impressions": "dc0b70a5d990da61e6b700b761da009aedbcf2b65426aa3ab1567d11f6984303",
+      "events": "bc83535521a96f7c2055631d927c131c0d3ef3052ce93d95d6220c0980773e88",
+      "user_interest": "9747d569c90fc293b3e692105fdd8e5c64343bccf73715d101c670efbdac95a1",
+      "post_quality": "4573a7a55ef2f1b4e07ad3785bc45e0a440df22a8596ed8d3bd455345d3db905",
+      "tie_strength": "abbebfa4d50c4c24cb4ed90e42ed6e4bddb383791af12608f9a7060292e16dc6"
+    },
+    "seed": 42,
+    "created_at": "2026-12-07T16:01:59.490480+00:00",
+    "reportable": false,
+    "git_commit": "0d48af5493bc40f70359129973e7ea006230d31c",
+    "git_dirty": false,
+    "label": "MÔ PHỎNG",
+    "config_sha256": "ff594d1cc0ec02390a07b69e56f0c9ec8517fd723166bfeb7f885d6420cbfb3b"
+  },
+  "metrics": {
+    "as_of": 2419234,
+    "k": 10,
+    "diversity_caps": {
+      "max_per_author": 2,
+      "max_per_topic": 4
+    },
+    "n_users_evaluated": 1000,
+    "n_users_skipped": 0,
+    "mean_candidates_per_user": 837.311,
+    "metric_notes": {
+      "mean_simulated_attractiveness": "Mức hấp dẫn thật theo bộ mô phỏng (trung bình sigmoid(oracle_scores) trên top-k), KHÔNG phải CTR thật của người dùng."
+    },
+    "systems": {
+      "random": {
+        "mean_simulated_attractiveness": 0.2142644601688206,
+        "distinct_authors": 9.88,
+        "distinct_topics": 6.99,
+        "friend_ratio": 0.016700000000000003,
+        "mean_post_age_h": 23.486647583333337
+      },
+      "newest": {
+        "mean_simulated_attractiveness": 0.2740064401321029,
+        "distinct_authors": 10.0,
+        "distinct_topics": 6.997,
+        "friend_ratio": 0.0184,
+        "mean_post_age_h": 0.31621538888888895
+      },
+      "popular": {
+        "mean_simulated_attractiveness": 0.3755733549202003,
+        "distinct_authors": 10.0,
+        "distinct_topics": 6.952,
+        "friend_ratio": 0.0125,
+        "mean_post_age_h": 41.57737716666667
+      },
+      "heuristic": {
+        "mean_simulated_attractiveness": 0.4853348366351156,
+        "distinct_authors": 8.776,
+        "distinct_topics": 4.227,
+        "friend_ratio": 0.4578,
+        "mean_post_age_h": 7.446637083333333
+      },
+      "lambdamart": {
+        "mean_simulated_attractiveness": 0.5754493443268941,
+        "distinct_authors": 9.337,
+        "distinct_topics": 2.171,
+        "friend_ratio": 0.24060000000000004,
+        "mean_post_age_h": 23.746200944444446
+      },
+      "lambdamart_diverse": {
+        "mean_simulated_attractiveness": 0.5086541552956984,
+        "distinct_authors": 9.652,
+        "distinct_topics": 4.664,
+        "friend_ratio": 0.223,
+        "mean_post_age_h": 24.712996277777776
+      },
+      "oracle_reference": {
+        "mean_simulated_attractiveness": 0.7935372749361118,
+        "distinct_authors": 9.324,
+        "distinct_topics": 2.582,
+        "friend_ratio": 0.1445,
+        "mean_post_age_h": 19.673818916666665
+      }
+    },
+    "best_baseline": "heuristic",
+    "lambdamart_minus_best_baseline": {
+      "mean": 0.0901145076917785,
+      "ci_low": 0.08423500506695054,
+      "ci_high": 0.09627349330423905,
+      "confidence": 0.95,
+      "n_samples": 2000,
+      "n_users": 1000
+    },
+    "lambdamart_diverse_minus_lambdamart": {
+      "mean": -0.06679518903119569,
+      "ci_low": -0.07221400824899563,
+      "ci_high": -0.06126122904411556,
+      "confidence": 0.95,
+      "n_samples": 2000,
+      "n_users": 1000
+    }
+  }
+}
