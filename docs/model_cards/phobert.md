@@ -24,3 +24,5 @@ Không chép số vào đây. Xem:
 - Chưa tích hợp vào pipeline (pipeline hiện dùng TF-IDF); chưa có mã suy luận phục vụ.
 - Chưa đánh giá trên gold.
 - Kế thừa thiên lệch của dữ liệu và của mô hình nền; từ chỉ nhóm danh tính có thể bị đánh giá cao hơn mức đáng.
+
+**Cập nhật 2026-12-07:** `results/phobert_vihos_test.json` và `calibration_phobert_vihos.json` hiện là lần train lại cùng cấu hình và seed **trên CPU của máy tác giả** (fp16 không có tác dụng trên CPU), commit `788ae60`, chọn epoch 2 theo macro-F1 val; trọng số ở `models/phobert_vihos/` (sha256 ghim trong `configs/service.yaml`). Đoạn mô tả lần chạy Colab bên trên là lịch sử; số của lần đó xem trong git trước commit `d5b2c1c`. Vẫn chỉ một seed mỗi lần.

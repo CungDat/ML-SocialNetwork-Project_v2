@@ -45,3 +45,5 @@ Mô hình baseline và PhoBERT là **nhị phân** (clean/toxic). OFFENSIVE vs H
 ## Câu hỏi còn mở
 1. Nguồn text mạng xã hội thật cho test vàng (Slice 1.4) và quyền sử dụng?
 2. Chốt 300 hay 600 câu gold.
+
+**Cập nhật 2026-12-07:** `results/phobert_vihos_test.json` và `calibration_phobert_vihos.json` hiện là lần train lại cùng cấu hình và seed **trên CPU của máy tác giả** (fp16 không có tác dụng trên CPU), commit `788ae60`, chọn epoch 2 theo macro-F1 val; trọng số ở `models/phobert_vihos/` (sha256 ghim trong `configs/service.yaml`). Đoạn mô tả lần chạy Colab bên trên là lịch sử; số của lần đó xem trong git trước commit `d5b2c1c`. Vẫn chỉ một seed mỗi lần.

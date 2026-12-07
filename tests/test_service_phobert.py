@@ -76,7 +76,7 @@ def test_factory_uses_phobert_when_configured_and_never_falls_back_to_tfidf(tiny
 
 def test_default_service_still_uses_tfidf_and_pins_the_trained_weights():
     s = load_config("service")["scorer"]
-    assert s["kind"] == "tfidf" and s["phobert"]["expected_sha256_prefix"] == "894279f9d978711d"
+    assert s["kind"] == "tfidf" and s["phobert"]["expected_sha256_prefix"] == "b9ac85b48b60e8bb"
 
 
 def test_unknown_kind_is_rejected():

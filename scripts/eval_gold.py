@@ -2,7 +2,9 @@
 
 python scripts/eval_gold.py --split dev              # lặp lại được, dùng để chọn ngưỡng
 python scripts/eval_gold.py --split test --final     # đánh giá cuối: chạm gold_test càng ít càng tốt
-Ghi results/{tfidf,rules,pipeline}_gold_<split>.json (scripts/compare.py tự nhặt). PhoBERT cần chạy trên Colab.
+Ghi results/{tfidf,rules,pipeline}_gold_<split>.json (scripts/compare.py tự nhặt).
+python scripts/eval_gold.py --split dev --model phobert   # chỉ trên dev: ghi phobert_gold_dev và pipeline_phobert_gold_dev,
+không đổi mô hình của service (cần trọng số ở models/phobert_vihos).
 """
 from __future__ import annotations
 
@@ -32,8 +34,11 @@ def gold_path(split: str) -> Path:
     return ROOT / load_config("gold")["paths"][split]
 
 
-def load_active_scorer():
-    scorer = load_scorer(load_config("service"))
+def load_active_scorer(kind: str | None = None):
+    cfg = load_config("service")
+    if kind:  # chỉ cho lần đánh giá này, không ghi vào cấu hình
+        cfg = {**cfg, "scorer": {**cfg["scorer"], "kind": kind}}
+    scorer = load_scorer(cfg)
     if scorer is None:
         raise ValueError("không nạp được mô hình đang dùng; chạy: python tasks.py results")
     return scorer
@@ -60,18 +65,33 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--split", choices=["dev", "test"], required=True)
     p.add_argument("--final", action="store_true", help="bắt buộc với --split test")
+    p.add_argument("--model", choices=["phobert"], help="đánh giá PhoBERT thay vì mô hình đang dùng (chỉ dev)")
     a = p.parse_args(argv)
+    if a.split == "test" and a.model:
+        print("--model chỉ dùng với --split dev: gold_test dành cho mô hình đã chọn.", file=sys.stderr)
+        return 2
     if a.split == "test" and not a.final:
         print("gold_test chỉ dùng để đánh giá cuối: thêm --final nếu đã chọn xong ngưỡng và mô hình.", file=sys.stderr)
         return 2
     try:
         texts, y = load_gold(gold_path(a.split))
-        scorer = load_active_scorer()
+        scorer = load_active_scorer(a.model) if a.model else load_active_scorer()
         probs = np.array([scorer.score(t) for t in texts])
         engine = DecisionEngine.from_config()
         ruleset = load_rules(engine.policy)
         meta = {"dataset": "gold", "split": a.split, "synthetic": False, "model_version": scorer.model_version,
                 "thresholds_status": engine.thresholds["status"]}
+        if a.model:
+            write_report(f"{a.model}_gold_{a.split}",
+                         classification_metrics(y, (probs >= 0.5).astype(int), LABELS, NAMES, probs=probs),
+                         meta={**meta, "model": a.model, "thresholds_status": None})
+            write_report(f"pipeline_{a.model}_gold_{a.split}",
+                         evaluate_pipeline(engine, ruleset, probs, texts, y,
+                                           thresholds_status=engine.thresholds["status"],
+                                           model_version=scorer.model_version),
+                         meta={**meta, "model": f"{a.model}+calibration+decision", "n_rules": len(ruleset.rules)})
+            print(f"Đã ghi kết quả {a.model} trên gold_{a.split}.")
+            return 0
         write_report(f"tfidf_gold_{a.split}",
                      classification_metrics(y, (probs >= 0.5).astype(int), LABELS, NAMES, probs=probs),
                      meta={**meta, "model": "tfidf_char_word_lr", "thresholds_status": None})

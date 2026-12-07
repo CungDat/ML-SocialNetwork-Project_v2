@@ -23,17 +23,19 @@ from scripts.eval_gold import gold_path, load_active_scorer, load_gold  # noqa: 
 
 def main(argv: list[str] | None = None) -> int:
     setup_utf8()
-    argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args(argv)
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--model", choices=["phobert"])
+    a = p.parse_args(argv)
     cfg = load_config("quality")["curve"]
     try:
         texts, y = load_gold(gold_path("dev"))
-        scorer = load_active_scorer()
+        scorer = load_active_scorer(a.model) if a.model else load_active_scorer()
     except ValueError as e:
         print(f"LỖI: {e}", file=sys.stderr)
         return 1
     probs = np.array([scorer.score(t) for t in texts])
     curve = threshold_curve(y, probs, cfg["thresholds"], cfg["prevalences"])
-    out = write_report("threshold_curve_gold_dev", {"n": int(len(y)), "n_toxic": int(y.sum()), "curve": curve},
+    out = write_report(f"threshold_curve_{a.model}_gold_dev" if a.model else "threshold_curve_gold_dev", {"n": int(len(y)), "n_toxic": int(y.sum()), "curve": curve},
                        meta={"dataset": "gold", "split": "dev", "synthetic": False,
                              "model_version": scorer.model_version})
     print(f"{'ngưỡng':>7} {'precision':>10} {'recall':>8} {'FPR':>8}")
