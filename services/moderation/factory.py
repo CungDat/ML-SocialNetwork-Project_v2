@@ -38,6 +38,16 @@ def _load_phobert(cfg: dict):
         train_cfg["train"]["max_len"], p["expected_sha256_prefix"])
 
 
+def _load_onnx(cfg: dict):
+    from services.moderation.onnx_scorer import OnnxPhoBertScorer  # onnxruntime chỉ cần ở nhánh này
+
+    o, train_cfg = cfg["scorer"]["onnx"], load_config("phobert")
+    return OnnxPhoBertScorer.load(
+        ROOT / o["model_path"], ROOT / o["tokenizer_dir"], ROOT / o["calibration"], o["model_version"],
+        load_config("data")["preprocess"], tuple(load_config("calibration")["temperature"]["bounds"]),
+        train_cfg["segmenter"], train_cfg["train"]["max_len"], o["expected_sha256_prefix"])
+
+
 def load_scorer(cfg: dict, model_path: Path | None = None, registry_dir: Path | None = None) -> TfidfScorer | None:
     """model_path chỉ định thẳng; nếu không thì theo con trỏ registry; không có con trỏ thì mô hình mặc định.
     Con trỏ hoặc gói hỏng -> None (rule-only), KHÔNG lặng lẽ quay về mô hình mặc định."""
@@ -45,6 +55,8 @@ def load_scorer(cfg: dict, model_path: Path | None = None, registry_dir: Path | 
     try:
         if model_path is None and cfg["scorer"]["kind"] == "phobert":
             return _load_phobert(cfg)
+        if model_path is None and cfg["scorer"]["kind"] == "onnx":
+            return _load_onnx(cfg)
         if model_path is None:
             active = registry.active_id(reg)
             if active:

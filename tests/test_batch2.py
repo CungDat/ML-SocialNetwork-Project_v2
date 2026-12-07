@@ -186,3 +186,144 @@ def test_moderation_scorer_kind_env_overrides_and_rejects_unknown_value(monkeypa
     with pytest.raises(ValueError, match="scorer.kind"):
         service_config()
 
+
+# --- Mục 3: Xuất ONNX (script + scorer onnx, không đổi mặc định) ----------------
+
+
+def test_onnx_config_keeps_default_kind_and_factory_never_falls_back_to_tfidf(tmp_path, monkeypatch):
+    from services.moderation.factory import load_scorer, service_config
+
+    cfg = load_config("service")
+    assert cfg["scorer"]["kind"] == "phobert", "không được đổi scorer.kind mặc định"
+    assert "onnx" in cfg["scorer"]
+
+    monkeypatch.setenv("MODERATION_SCORER_KIND", "onnx")
+    assert service_config()["scorer"]["kind"] == "onnx"
+
+    onnx_cfg = copy.deepcopy(cfg)
+    onnx_cfg["scorer"]["kind"] = "onnx"
+    onnx_cfg["scorer"]["onnx"]["model_path"] = str(tmp_path / "missing.onnx")
+    assert load_scorer(onnx_cfg) is None
+
+
+def test_onnx_scorer_dynamic_padding_sha256_and_interface_without_ort(tmp_path):
+    transformers = pytest.importorskip("transformers")
+    pytest.importorskip("underthesea")
+    import hashlib
+    import numpy as np
+
+    from services.moderation.onnx_scorer import OnnxPhoBertScorer
+
+    tok_dir = tmp_path / "tok"
+    tok_dir.mkdir()
+    words = ["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]", "chào", "bạn", "đồ", "ngốc"]
+    (tok_dir / "vocab.txt").write_text("\n".join(words), encoding="utf-8")
+    transformers.BertTokenizer(str(tok_dir / "vocab.txt"), do_lower_case=False).save_pretrained(tok_dir)
+    tok = transformers.AutoTokenizer.from_pretrained(tok_dir, local_files_only=True)
+
+    seen_feeds: list[dict] = []
+
+    class _Input:
+        def __init__(self, name):
+            self.name = name
+
+    class FakeSession:
+        def get_inputs(self):
+            return [_Input("input_ids"), _Input("attention_mask")]
+
+        def run(self, _outputs, feed):
+            seen_feeds.append({k: v.copy() for k, v in feed.items()})
+            return [np.array([[0.2, 1.7]], dtype=np.float32)]
+
+    scorer = OnnxPhoBertScorer(
+        tokenizer=tok, session=FakeSession(), temperature=1.5, model_version="onnx_tiny",
+        model_sha256="b" * 64, preprocess_cfg=load_config("data")["preprocess"],
+        segmenter="underthesea", max_len=64,
+    )
+    p = scorer.score("chào bạn")
+    want = float(1.0 / (1.0 + np.exp(-(1.7 - 0.2) / 1.5)))
+    assert p == pytest.approx(want, abs=1e-6)
+    assert len(seen_feeds) == 1
+    feed = seen_feeds[0]
+    assert set(feed) == {"input_ids", "attention_mask"}
+    assert feed["input_ids"].dtype == np.int64 and feed["attention_mask"].dtype == np.int64
+    assert feed["input_ids"].shape[1] < 10 < 64, "phải pad theo độ dài thật, không pad tới max_len=64"
+
+    # Kiểm tra sha256 từ chối file sai tiền tố (khi có onnxruntime giả)
+    fake_onnx = tmp_path / "m.onnx"
+    fake_onnx.write_bytes(b"fake-onnx-bytes")
+    real_sha = hashlib.sha256(b"fake-onnx-bytes").hexdigest()
+    cal = tmp_path / "cal.json"
+    cal.write_text('{"metrics": {"temperature": 1.2}}', encoding="utf-8")
+    with pytest.raises(ValueError, match="sha256"):
+        OnnxPhoBertScorer.load(
+            model_path=fake_onnx, tokenizer_dir=tok_dir, calibration_path=cal,
+            model_version="onnx_tiny", preprocess_cfg=load_config("data")["preprocess"],
+            bounds=(0.05, 20.0), segmenter="underthesea", max_len=64,
+            expected_sha256_prefix="0" * 12 if not real_sha.startswith("0" * 12) else "1" * 12,
+        )
+
+
+def test_export_onnx_script_lazy_imports_and_compare_scorers():
+    import scripts.export_onnx as export_onnx
+
+    ticks = iter([0.0, 0.010, 0.020, 0.030, 0.040, 0.050,   # ref: 10ms each (1 warmup + 2 measured)
+                  0.100, 0.105, 0.110, 0.115, 0.120, 0.125])  # cand: 5ms each (1 warmup + 2 measured)
+
+    class Ref:
+        def score(self, t):
+            return 0.8 if "a" in t else 0.2
+
+    class Cand:
+        def score(self, t):
+            return 0.78 if "a" in t else 0.21
+
+    m = export_onnx.compare_scorers(Ref(), Cand(), ["a1", "b1", "a2"], warmup=1, clock=lambda: next(ticks))
+    assert m["n"] == 2 and m["warmup"] == 1
+    assert m["score_diff"]["max_abs_diff"] == pytest.approx(0.02)
+    assert m["score_diff"]["mean_abs_diff"] == pytest.approx(0.015)
+    assert m["score_diff"]["sign_agreement_at_0.5"] == 1.0
+    assert m["ref_latency_ms"]["p50"] == pytest.approx(10.0)
+    assert m["cand_latency_ms"]["p50"] == pytest.approx(5.0)
+    assert m["speedup_p50"] == pytest.approx(2.0)
+
+
+def test_export_onnx_and_int8_end_to_end_on_tiny_model(tmp_path):
+    torch = pytest.importorskip("torch")
+    transformers = pytest.importorskip("transformers")
+    pytest.importorskip("underthesea")
+    pytest.importorskip("onnx")
+    pytest.importorskip("onnxruntime")
+
+    import scripts.export_onnx as export_onnx
+    from services.moderation.onnx_scorer import OnnxPhoBertScorer
+    from services.moderation.phobert_scorer import PhoBertScorer
+
+    model_dir = tmp_path / "tiny_model"
+    model_dir.mkdir()
+    words = ["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]", "đồ", "ngốc", "trời", "đẹp", "chào", "bạn"]
+    (model_dir / "vocab.txt").write_text("\n".join(words), encoding="utf-8")
+    transformers.BertTokenizer(str(model_dir / "vocab.txt"), do_lower_case=False).save_pretrained(model_dir)
+    torch.manual_seed(0)
+    cfg = transformers.BertConfig(
+        vocab_size=len(words), hidden_size=16, num_hidden_layers=1, num_attention_heads=2,
+        intermediate_size=32, num_labels=2,
+    )
+    transformers.BertForSequenceClassification(cfg).save_pretrained(model_dir)
+    cal = tmp_path / "cal.json"
+    cal.write_text('{"metrics": {"temperature": 1.3}}', encoding="utf-8")
+
+    fp32_path = export_onnx.export_fp32_onnx(model_dir, tmp_path / "out" / "model_fp32.onnx", max_len=32)
+    int8_path = export_onnx.quantize_int8_onnx(fp32_path, tmp_path / "out" / "model_int8.onnx")
+    assert fp32_path.exists() and int8_path.exists()
+
+    pre = load_config("data")["preprocess"]
+    ref = PhoBertScorer.load(model_dir, cal, "tiny_pt", pre, (0.05, 20.0), "underthesea", 32, None)
+    onnx_fp32 = OnnxPhoBertScorer.load(fp32_path, model_dir, cal, "tiny_fp32", pre, (0.05, 20.0), "underthesea", 32, None)
+    onnx_int8 = OnnxPhoBertScorer.load(int8_path, model_dir, cal, "tiny_int8", pre, (0.05, 20.0), "underthesea", 32, None)
+
+    for text in ("chào bạn", "đồ ngốc trời đẹp"):
+        assert onnx_fp32.score(text) == pytest.approx(ref.score(text), abs=1e-5)
+        assert 0.0 <= onnx_int8.score(text) <= 1.0
+
+

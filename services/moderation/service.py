@@ -21,7 +21,7 @@ from services.moderation.breaker import CircuitBreaker
 from services.moderation.store import Store
 
 log = logging.getLogger(__name__)
-VALID_SCORER_KINDS = ("tfidf", "phobert")
+VALID_SCORER_KINDS = ("tfidf", "phobert", "onnx")
 
 
 class InvalidContent(ValueError):
