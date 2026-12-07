@@ -123,3 +123,118 @@ def test_g1_ingestion_idempotency_errors_and_restart_persistence(tmp_path):
     # Delete post removes it from future candidates
     assert client.delete("/posts/p1", headers=API_AUTH).status_code == 200
     assert "p1" not in svc.active_posts
+
+
+# --- G2 & G3: Live ranking, fail-closed, pagination, logging, stats ------------
+
+def test_g2_live_ranking_cold_start_heuristic_explain_fail_closed_diversity_demote_pagination(tmp_path):
+    from services.recommendation.app import create_live_app
+    from services.recommendation.live_service import LiveRecommendationService
+    from services.recommendation.live_store import LiveFeedStore
+
+    rec_cfg = _live_cfg(tmp_path)
+    nf_cfg = load_config("newsfeed")
+    store = LiveFeedStore(tmp_path / "live.sqlite")
+    svc = LiveRecommendationService(store, nf_cfg, rec_cfg)
+    client = TestClient(create_live_app(svc, api_token=API_TOKEN, admin_token=ADMIN_TOKEN))
+
+    now = 1_700_000_000
+    for uid in ("viewer", "a1", "a2", "a3"):
+        client.put(f"/users/{uid}", json={"created_at": 1000}, headers=API_AUTH)
+    client.put("/friendships", json={"user_a": "viewer", "user_b": "a1", "created_at": 1000}, headers=API_AUTH)
+
+    # Posts:
+    # - p_unmod: moderation_action=None -> excluded by fail_closed_unmoderated=True
+    # - p_remove: REMOVE -> excluded
+    # - p_demote: DEMOTE -> kept, penalized/demoted
+    # - p1, p2 (a1, t1), p3 (a2, t2), p4 (a3, t3) -> ALLOW
+    # - p_old: older than 48h -> excluded
+    # - p_self: authored by viewer -> excluded
+    posts = [
+        ("p_unmod", "a1", "t1", now - 100, None),
+        ("p_remove", "a1", "t1", now - 100, "REMOVE"),
+        ("p_demote", "a1", "t1", now - 50, "DEMOTE"),
+        ("p1", "a1", "t1", now - 200, "ALLOW"),
+        ("p2", "a1", "t1", now - 300, "ALLOW"),
+        ("p3", "a2", "t2", now - 400, "ALLOW"),
+        ("p4", "a3", "t3", now - 500, "ALLOW"),
+        ("p_old", "a2", "t2", now - 49 * 3600, "ALLOW"),
+        ("p_self", "viewer", "t1", now - 100, "ALLOW"),
+    ]
+    for pid, aid, topic, ts, act in posts:
+        assert client.post("/posts", json={
+            "post_id": pid, "author_id": aid, "topic": topic, "created_at": ts, "moderation_action": act,
+        }, headers=API_AUTH).status_code == 200
+
+    # 1. Requesting ranker="model" with no promoted live model -> 422
+    assert client.post("/rank", json={"user_id": "viewer", "now": now, "ranker": "model"},
+                       headers=API_AUTH).status_code == 422
+
+    # 2. Cold-start user (0 interactions) -> ranker_used == "newest", simulated == False, fail-closed excludes p_unmod & p_remove
+    r_cold = client.post("/rank", json={"user_id": "viewer", "now": now, "limit": 10, "explain": True},
+                         headers=API_AUTH)
+    assert r_cold.status_code == 200
+    body_cold = r_cold.json()
+    assert body_cold["simulated"] is False
+    assert body_cold["ranker_used"] == "newest"
+    assert body_cold["n_removed_by_moderation"] == 2  # p_unmod + p_remove
+    cold_ids = [it["post_id"] for it in body_cold["items"]]
+    assert set(cold_ids) == {"p1", "p2", "p3", "p4", "p_demote"}
+    assert cold_ids[-1] == "p_demote"  # DEMOTE pushed to end in newest mode
+    assert all(it["reasons"] == [] for it in body_cold["items"])
+
+    # 3. Give viewer 1 past interaction on another post -> default ranker switches to "heuristic" with term reasons
+    client.post("/posts", json={"post_id": "p_hist", "author_id": "a1", "topic": "t1",
+                                "created_at": now - 1000, "moderation_action": "ALLOW"}, headers=API_AUTH)
+    client.post("/impressions", json={"event_id": "i-h", "user_id": "viewer", "post_id": "p_hist",
+                                      "shown_at": now - 900}, headers=API_AUTH)
+    client.post("/events", json={"event_id": "e-h", "user_id": "viewer", "post_id": "p_hist",
+                                 "type": "click", "at": now - 890}, headers=API_AUTH)
+
+    r_heur = client.post("/rank", json={
+        "user_id": "viewer", "now": now, "limit": 2, "explain": True,
+        "max_per_author": 1, "max_per_topic": 1,
+    }, headers=API_AUTH)
+    assert r_heur.status_code == 200
+    body_h = r_heur.json()
+    assert body_h["ranker_used"] == "heuristic"
+    assert body_h["next_cursor"] is not None
+    assert len(body_h["items"]) == 2
+    # Diversity cap max_per_author=1 -> top-2 must have 2 distinct authors
+    authors_top2 = {it["facts"]["author_id"] for it in body_h["items"]}
+    assert len(authors_top2) == 2
+    # Honest heuristic reasons (term contributions)
+    assert len(body_h["items"][0]["reasons"]) == 3
+    valid_terms = {"freshness", "log_post_clicks", "is_friend", "viewer_topic_share", "viewer_author_ctr"}
+    assert all(r["group"] in valid_terms for r in body_h["items"][0]["reasons"])
+
+    # 4. Stable pagination via next_cursor -> no duplicates across pages
+    r_p2 = client.post("/rank", json={
+        "user_id": "viewer", "now": now, "limit": 2, "cursor": body_h["next_cursor"],
+    }, headers=API_AUTH)
+    assert r_p2.status_code == 200
+    body_p2 = r_p2.json()
+    ids_p1 = [it["post_id"] for it in body_h["items"]]
+    ids_p2 = [it["post_id"] for it in body_p2["items"]]
+    assert len(ids_p2) == 2
+    assert set(ids_p1).isdisjoint(ids_p2)
+
+    # 5. G3: Log impressions & clicks tied to request_id and verify GET /stats
+    req_id = body_h["request_id"]
+    client.post("/impressions", json={
+        "event_id": "imp-live-1", "request_id": req_id, "user_id": "viewer",
+        "post_id": ids_p1[0], "position": 0, "shown_at": now + 5,
+    }, headers=API_AUTH)
+    client.post("/events", json={
+        "event_id": "clk-live-1", "request_id": req_id, "user_id": "viewer",
+        "post_id": ids_p1[0], "type": "click", "at": now + 10,
+    }, headers=API_AUTH)
+
+    st_resp = client.get("/stats", headers=ADMIN_AUTH)
+    assert st_resp.status_code == 200
+    stats = st_resp.json()
+    assert stats["by_ranker"]["heuristic"]["feeds"] >= 1
+    assert stats["by_ranker"]["heuristic"]["impressions"] == 1
+    assert stats["by_ranker"]["heuristic"]["clicks"] == 1
+    assert stats["by_ranker"]["newest"]["feeds"] == 1
+
