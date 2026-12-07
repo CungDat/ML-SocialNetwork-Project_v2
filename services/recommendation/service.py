@@ -48,6 +48,9 @@ class RecommendationService:
         validate_recommendation_config(cfg, policy)
         self.cfg, self.model, self.clock = cfg, model, clock
         self.actions = tuple(policy["actions"])
+        self.ablation_groups: dict[str, tuple[str, ...]] = {
+            name: tuple(cols) for name, cols in newsfeed_cfg.get("robustness", {}).get("ablation_groups", {}).items()
+        }
         last = int(max(data["impressions"]["shown_at"].max(), data["events"]["at"].max()))
         self.as_of = last + 1 if as_of is None else int(as_of)
         self.window_s = int(newsfeed_cfg["sim"]["max_post_age_h"] * 3600)
@@ -112,17 +115,51 @@ class RecommendationService:
         self._last_failed = True
         return np.array([self.state.created_of[p] for p in ids], dtype=float), True
 
+    def _facts(self, user_id: int, post_id: int, now: int) -> dict:
+        author = int(self.state.author_of[post_id])
+        return {
+            "is_friend": bool(author in self.state.friends.get(user_id, set())),
+            "post_age_h": round(float((now - self.state.created_of[post_id]) / 3600), 4),
+            "topic": int(self.state.topic_of[post_id]),
+            "author_id": author,
+            "post_clicks": int(self.state._get("post_click", post_id)),
+        }
+
+    def _reasons(self, user_id: int, post_ids: list[int], now: int) -> list[list[dict]]:
+        if not post_ids or self.model is None or not self.ablation_groups or not hasattr(self.model, "predict_contrib"):
+            return [[] for _ in post_ids]
+        try:
+            contrib = np.asarray(self.model.predict_contrib(self.features(user_id, post_ids, now)), dtype=float)
+            if contrib.shape != (len(post_ids), len(FEATURES) + 1) or not np.isfinite(contrib).all():
+                log.warning("mô hình trả pred_contrib không hợp lệ")
+                return [[] for _ in post_ids]
+        except Exception as e:
+            log.warning("pred_contrib lỗi: %s", type(e).__name__)
+            return [[] for _ in post_ids]
+        feat_idx = {name: idx for idx, name in enumerate(FEATURES)}
+        out: list[list[dict]] = []
+        for row_i in range(len(post_ids)):
+            grouped = [
+                (group, float(sum(contrib[row_i, feat_idx[c]] for c in cols if c in feat_idx)))
+                for group, cols in self.ablation_groups.items()
+            ]
+            grouped.sort(key=lambda pair: (-abs(pair[1]), pair[0]))
+            out.append([{"group": g, "contribution": val} for g, val in grouped[:3]])
+        return out
+
     def rank(self, user_id: int, now: int | None = None, candidates: list[dict] | None = None,
-             limit: int | None = None) -> dict:
+             limit: int | None = None, explain: bool = False) -> dict:
         if type(user_id) is not int or (self.users is not None and user_id not in self.users):
             raise UnknownUser(user_id)
         limit = self.cfg["default_limit"] if limit is None else limit
         if type(limit) is not int or not 1 <= limit <= self.cfg["max_limit"]:
             raise InvalidRequest(f"limit phải trong 1..{self.cfg['max_limit']}")
+        if type(explain) is not bool:
+            raise InvalidRequest("explain phải là bool")
         now = self.as_of if now is None else now
         if type(now) is not int or not self.as_of <= now < 2**53:
             raise InvalidRequest(f"now phải >= mốc nạp lịch sử {self.as_of}")
-        key = (user_id, now, limit, None if candidates is None else
+        key = (user_id, now, limit, explain, None if candidates is None else
                tuple((c.get("post_id"), c.get("moderation_action")) for c in candidates))
         with self._lock:
             hit = self._cache.get(key)
@@ -144,11 +181,22 @@ class RecommendationService:
                 # Khi fallback điểm là thời gian tạo (đơn vị khác), nên bài bị hạ xếp sau mọi bài thường
                 items.append(((demoted and degraded), -value, post, value, demoted))
             items.sort()
+        selected = items[:limit]
+        reasons_list = (
+            [[] for _ in selected] if (not explain or degraded)
+            else self._reasons(user_id, [int(post) for _, _, post, _, _ in selected], now)
+        )
+        out_items = []
+        for idx, (_, _, post, value, demoted) in enumerate(selected):
+            entry = {"post_id": int(post), "score": value, "demoted": demoted}
+            if explain:
+                entry["reasons"] = reasons_list[idx]
+                entry["facts"] = self._facts(user_id, int(post), now)
+            out_items.append(entry)
         result = {
             "user_id": user_id, "degraded": degraded, "cached": False, "as_of": self.as_of, "simulated": True,
             "n_removed_by_moderation": len(ids) - len(kept),
-            "items": [{"post_id": int(post), "score": value, "demoted": demoted}
-                      for _, _, post, value, demoted in items[:limit]],
+            "items": out_items,
         }
         if not degraded:
             with self._lock:

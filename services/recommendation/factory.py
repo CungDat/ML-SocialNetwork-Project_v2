@@ -19,6 +19,9 @@ class _Model:
     def predict(self, table):
         return self._booster.predict(table[list(FEATURES)])
 
+    def predict_contrib(self, table):
+        return self._booster.predict(table[list(FEATURES)], pred_contrib=True)
+
 
 def load_model(data_dir: Path, source_sha256: dict) -> _Model | None:
     """None nếu thiếu, hỏng, hoặc mô hình được train trên dữ liệu/feature khác."""
