@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from pathlib import Path
 
 from src.common.config import ROOT, load_config
@@ -38,9 +39,35 @@ def load_model(data_dir: Path, source_sha256: dict) -> _Model | None:
         return None
 
 
+def resolve_mode(cfg: dict) -> str:
+    raw = os.environ.get("RECOMMENDATION_MODE")
+    mode = (raw if raw is not None else cfg.get("mode", "sim")).strip().lower()
+    if mode not in ("sim", "live"):
+        raise ValueError(f"mode không hợp lệ: {mode!r} (chỉ chấp nhận 'sim' hoặc 'live')")
+    return mode
+
+
 def build_service(data_dir: Path | None = None, newsfeed_cfg: dict | None = None) -> RecommendationService:
     newsfeed_cfg = newsfeed_cfg or load_config("newsfeed")
     data_dir = Path(data_dir) if data_dir else ROOT / newsfeed_cfg["output_dir"]
     data, manifest = load_observable(data_dir)
     return RecommendationService(data, newsfeed_cfg, load_config("recommendation"),
                                  load_model(data_dir, manifest["sha256"]))
+
+
+def build_live_service(rec_cfg: dict | None = None, newsfeed_cfg: dict | None = None):
+    from services.recommendation.live_service import LiveRecommendationService
+    from services.recommendation.live_store import LiveFeedStore
+    from src.newsfeed.live_registry import load_active_model
+
+    rec_cfg = rec_cfg or load_config("recommendation")
+    newsfeed_cfg = newsfeed_cfg or load_config("newsfeed")
+    db_path = Path(rec_cfg["live"]["db_path"])
+    if not db_path.is_absolute():
+        db_path = ROOT / db_path
+    reg_dir = Path(rec_cfg["live"]["registry_dir"])
+    if not reg_dir.is_absolute():
+        reg_dir = ROOT / reg_dir
+    store = LiveFeedStore(db_path)
+    model, model_id = load_active_model(reg_dir)
+    return LiveRecommendationService(store, newsfeed_cfg, rec_cfg, model=model, model_id=model_id)

@@ -62,20 +62,45 @@ class FeatureState:
     Người gọi chịu trách nhiệm chỉ nạp (add_*) những gì xảy ra TRƯỚC thời điểm sẽ tính feature.
     """
 
-    def __init__(self, posts: pd.DataFrame, friendships: pd.DataFrame, cfg: dict):
+    def __init__(self, posts: pd.DataFrame | None, friendships: pd.DataFrame | None, cfg: dict):
         f = cfg["features"]
         self.n_topics = cfg["sim"]["n_topics"]
         self.prior, self.strength = f["prior_ctr"], f["prior_strength"]
-        indexed = posts.set_index("post_id")
-        self.author_of, self.topic_of, self.created_of = (
-            indexed[c].to_dict() for c in ("author_id", "topic", "created_at"))
-        self.friends: dict[int, set] = defaultdict(set)
-        for a, b in friendships[["user_a", "user_b"]].itertuples(index=False):
-            self.friends[a].add(b)
-            self.friends[b].add(a)
+        if posts is not None and len(posts):
+            indexed = posts.set_index("post_id")
+            self.author_of, self.topic_of, self.created_of = (
+                indexed[c].to_dict() for c in ("author_id", "topic", "created_at"))
+        else:
+            self.author_of, self.topic_of, self.created_of = {}, {}, {}
+        self.friends: dict = defaultdict(set)
+        if friendships is not None and len(friendships):
+            for a, b in friendships[["user_a", "user_b"]].itertuples(index=False):
+                self.friends[a].add(b)
+                self.friends[b].add(a)
         # Khóa là người xem, (người xem, chủ đề), (người xem, tác giả), bài, tác giả.
         self.count: dict[str, defaultdict] = defaultdict(lambda: defaultdict(int))
-        self.clickers: dict[int, set] = defaultdict(set)
+        self.clickers: dict = defaultdict(set)
+
+    def add_post(self, post_id, author_id, topic, created_at: int) -> None:
+        self.author_of[post_id] = author_id
+        self.topic_of[post_id] = topic
+        self.created_of[post_id] = int(created_at)
+
+    def remove_post(self, post_id) -> None:
+        self.author_of.pop(post_id, None)
+        self.topic_of.pop(post_id, None)
+        self.created_of.pop(post_id, None)
+
+    def add_friendship(self, user_a, user_b) -> None:
+        if user_a != user_b:
+            self.friends[user_a].add(user_b)
+            self.friends[user_b].add(user_a)
+
+    def remove_friendship(self, user_a, user_b) -> None:
+        if user_a in self.friends:
+            self.friends[user_a].discard(user_b)
+        if user_b in self.friends:
+            self.friends[user_b].discard(user_a)
 
     def _add(self, kind: str, user: int, post: int) -> None:
         author, topic = self.author_of[post], self.topic_of[post]
