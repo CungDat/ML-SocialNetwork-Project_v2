@@ -1,0 +1,72 @@
+{
+  "meta": {
+    "dataset": "gold",
+    "split": "dev",
+    "synthetic": false,
+    "model_version": "tfidf_char_word_lr",
+    "thresholds_status": "chosen_on_val",
+    "model": "tfidf+calibration+decision",
+    "n_rules": 3,
+    "seed": 42,
+    "created_at": "2026-12-07T08:03:36.430959+00:00",
+    "reportable": true,
+    "git_commit": "77577d1f9bc114e0854185ed39b5f9872f5e1e33",
+    "git_dirty": false,
+    "config_sha256": "1c1102d4b36bdddff3519bb461db93862eb207d3d84ccf0462d478a44492e85e"
+  },
+  "metrics": {
+    "evaluated": true,
+    "n": 300,
+    "n_rules": 3,
+    "thresholds_status": "chosen_on_val",
+    "is_new_account": false,
+    "config_hash": "0877cfb0121d6012c17ddaa96dd1ca37697ae4a098c172e99bcf211b870d5261",
+    "any_action": {
+      "tp": 5,
+      "fp": 75,
+      "fn": 2,
+      "tn": 218,
+      "precision": 0.0625,
+      "recall": 0.7142857142857143,
+      "f1": 0.11494252873563218,
+      "accuracy": 0.7433333333333333
+    },
+    "hard_action": {
+      "tp": 4,
+      "fp": 8,
+      "fn": 3,
+      "tn": 285,
+      "precision": 0.3333333333333333,
+      "recall": 0.5714285714285714,
+      "f1": 0.4210526315789474,
+      "accuracy": 0.9633333333333334
+    },
+    "actions": {
+      "ALLOW": {
+        "n": 220,
+        "toxic_rate": 0.00909090909090909
+      },
+      "LABEL": {
+        "n": 0,
+        "toxic_rate": null
+      },
+      "DEMOTE": {
+        "n": 68,
+        "toxic_rate": 0.014705882352941176
+      },
+      "REVIEW": {
+        "n": 12,
+        "toxic_rate": 0.3333333333333333
+      },
+      "REMOVE": {
+        "n": 0,
+        "toxic_rate": null
+      }
+    },
+    "labels": {
+      "CLEAN": 220,
+      "OFFENSIVE": 80
+    },
+    "label_source_rule": 0
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "meta": {
+    "dataset": "gold",
+    "split": "double_annotation",
+    "synthetic": false,
+    "seed": 42,
+    "created_at": "2026-12-07T08:01:35.632374+00:00",
+    "reportable": true,
+    "git_commit": "77577d1f9bc114e0854185ed39b5f9872f5e1e33",
+    "git_dirty": false,
+    "config_sha256": "1c1102d4b36bdddff3519bb461db93862eb207d3d84ccf0462d478a44492e85e"
+  },
+  "metrics": {
+    "n": 600,
+    "labels": [
+      "CLEAN",
+      "OFFENSIVE",
+      "HATE"
+    ],
+    "kappa_3class": 0.7177134791813697,
+    "kappa_binary_toxic_vs_clean": 0.7528248587570613,
+    "observed_agreement": 0.9866666666666667,
+    "confusion_a_rows_b_cols": [
+      [
+        582,
+        1,
+        0
+      ],
+      [
+        6,
+        10,
+        0
+      ],
+      [
+        0,
+        1,
+        0
+      ]
+    ],
+    "label_counts_a": {
+      "CLEAN": 583,
+      "OFFENSIVE": 16,
+      "HATE": 1
+    },
+    "label_counts_b": {
+      "CLEAN": 588,
+      "OFFENSIVE": 12,
+      "HATE": 0
+    },
+    "n_disagreements": 8,
+    "ambiguous_rate": 0.04,
+    "kappa_min": 0.6,
+    "meets_kappa_min": true
+  }
+}

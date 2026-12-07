@@ -1,0 +1,30 @@
+{
+  "meta": {
+    "dataset": "gold",
+    "split": "dev",
+    "synthetic": false,
+    "model_version": "tfidf_char_word_lr",
+    "thresholds_status": "chosen_on_val",
+    "model": "rules",
+    "seed": 42,
+    "created_at": "2026-12-07T08:03:33.078315+00:00",
+    "reportable": true,
+    "git_commit": "77577d1f9bc114e0854185ed39b5f9872f5e1e33",
+    "git_dirty": false,
+    "config_sha256": "1c1102d4b36bdddff3519bb461db93862eb207d3d84ccf0462d478a44492e85e"
+  },
+  "metrics": {
+    "evaluated": true,
+    "n": 300,
+    "n_rules": 3,
+    "tp": 0,
+    "fp": 0,
+    "fn": 7,
+    "tn": 293,
+    "precision": null,
+    "recall": 0.0,
+    "f1": null,
+    "texts_with_hit_by_label": {},
+    "by_rule": {}
+  }
+}

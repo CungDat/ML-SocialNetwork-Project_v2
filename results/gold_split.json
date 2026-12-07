@@ -1,0 +1,29 @@
+{
+  "meta": {
+    "dataset": "gold",
+    "split": "dev/test",
+    "synthetic": false,
+    "seed": 42,
+    "created_at": "2026-12-07T08:03:15.147185+00:00",
+    "reportable": true,
+    "git_commit": "77577d1f9bc114e0854185ed39b5f9872f5e1e33",
+    "git_dirty": false,
+    "config_sha256": "1c1102d4b36bdddff3519bb461db93862eb207d3d84ccf0462d478a44492e85e"
+  },
+  "metrics": {
+    "n_dev": 300,
+    "n_test": 300,
+    "label_counts": {
+      "dev": {
+        "CLEAN": 293,
+        "OFFENSIVE": 7
+      },
+      "test": {
+        "CLEAN": 293,
+        "OFFENSIVE": 7
+      }
+    },
+    "kappa_3class": 0.7177134791813697,
+    "kappa_ignored": false
+  }
+}

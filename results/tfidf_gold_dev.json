@@ -1,0 +1,38 @@
+{
+  "meta": {
+    "dataset": "gold",
+    "split": "dev",
+    "synthetic": false,
+    "model_version": "tfidf_char_word_lr",
+    "thresholds_status": null,
+    "model": "tfidf_char_word_lr",
+    "seed": 42,
+    "created_at": "2026-12-07T08:03:32.288360+00:00",
+    "reportable": true,
+    "git_commit": "77577d1f9bc114e0854185ed39b5f9872f5e1e33",
+    "git_dirty": false,
+    "config_sha256": "1c1102d4b36bdddff3519bb461db93862eb207d3d84ccf0462d478a44492e85e"
+  },
+  "metrics": {
+    "n": 300,
+    "accuracy": 0.9133333333333333,
+    "macro_f1": 0.615839243498818,
+    "n_absent_classes": 0,
+    "per_class": {
+      "clean": {
+        "precision": 0.992619926199262,
+        "recall": 0.9180887372013652,
+        "f1": 0.9539007092198581,
+        "support": 293
+      },
+      "toxic": {
+        "precision": 0.1724137931034483,
+        "recall": 0.7142857142857143,
+        "f1": 0.2777777777777778,
+        "support": 7
+      }
+    },
+    "ece": 0.05657885509859202,
+    "pr_auc": 0.5473643235342742
+  }
+}
