@@ -451,4 +451,92 @@ def test_newsfeed_ui_apptest_banner_feeds_moderation_and_xss_safety(monkeypatch)
     assert '"ui-feed"' in tasks_src and "services/newsfeed_ui/app.py" in tasks_src
 
 
+# --- Item 5: Newsfeed documentation & report rendering -------------------------
+
+def test_newsfeed_template_exists_has_required_sections_and_placeholders():
+    import re
+    from src.common.config import ROOT
+
+    tpl_path = ROOT / "docs" / "report" / "newsfeed_template.md"
+    assert tpl_path.exists()
+    text = tpl_path.read_text(encoding="utf-8")
+
+    assert "MÔ PHỎNG" in text
+    assert "```mermaid" in text
+    assert "ablation" in text.lower() or "đóng góp" in text.lower()
+    assert "serving" in text.lower() or "phục vụ" in text.lower()
+    assert "rò rỉ" in text.lower()
+    assert "kiểm duyệt" in text.lower()
+    assert "hạn chế" in text.lower()
+    assert "bảo vệ" in text.lower()
+    assert "ui-feed" in text
+
+    # Must use render_template placeholders for both robustness and serving eval
+    placeholders = re.findall(r"\{\{([^{}]+)\}\}", text)
+    assert any(p.startswith("simulated/newsfeed_robustness|") for p in placeholders)
+    assert any(p.startswith("simulated/newsfeed_serving|") for p in placeholders)
+
+    # README links to the new template and mentions ui-feed
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "docs/report/newsfeed_template.md" in readme
+    assert "ui-feed" in readme
+
+
+def test_build_report_renders_newsfeed_md_gracefully_when_serving_missing_and_when_present(tmp_path):
+    import json
+    from scripts import build_report
+    from src.common.config import ROOT
+
+    tpl = (ROOT / "docs" / "report" / "newsfeed_template.md").read_text(encoding="utf-8")
+
+    # 1. Missing results directory -> allow_missing=True renders cleanly with visible placeholder, no crash
+    empty_res = tmp_path / "empty_results"
+    empty_res.mkdir()
+    rendered_missing = build_report.render_template(tpl, empty_res, allow_missing=True)
+    assert "{{" not in rendered_missing
+    assert "chưa có số liệu" in rendered_missing
+
+    # 2. Strict default still raises ValueError on missing file (preserves existing contract)
+    with pytest.raises(ValueError):
+        build_report.render_template("{{simulated/newsfeed_serving|k|d}}", empty_res)
+
+    # 3. Full build_report.main writes results/report/newsfeed.md even without newsfeed_serving.json
+    out_dir = tmp_path / "out_report"
+    assert build_report.main(["--results", str(empty_res), "--out", str(out_dir)]) == 0
+    nf_out = out_dir / "newsfeed.md"
+    assert nf_out.exists()
+    assert "{{" not in nf_out.read_text(encoding="utf-8")
+
+    # 4. When newsfeed_serving.json IS present, placeholders are filled with its real values
+    sim_dir = empty_res / "simulated"
+    sim_dir.mkdir(parents=True, exist_ok=True)
+    serving_payload = {
+        "meta": {"synthetic": True, "simulated_report": True, "git_commit": "a" * 40},
+        "metrics": {
+            "k": 10,
+            "n_users_evaluated": 50,
+            "mean_candidates_per_user": 120.5,
+            "diversity_caps": {"max_per_author": 2, "max_per_topic": 4},
+            "best_baseline": "heuristic",
+            "lambdamart_minus_best_baseline": {"mean": 0.0123, "ci_low": 0.005, "ci_high": 0.020},
+            "systems": {
+                name: {
+                    "mean_simulated_attractiveness": 0.25,
+                    "distinct_authors": 8.5,
+                    "distinct_topics": 5.0,
+                    "friend_ratio": 0.4,
+                    "mean_post_age_h": 11.2,
+                }
+                for name in ("random", "newest", "popular", "heuristic",
+                             "lambdamart", "lambdamart_diverse", "oracle_reference")
+            },
+        },
+    }
+    (sim_dir / "newsfeed_serving.json").write_text(json.dumps(serving_payload), encoding="utf-8")
+    rendered_filled = build_report.render_template(tpl, empty_res, allow_missing=True)
+    assert "0.2500" in rendered_filled
+    assert "0.0123" in rendered_filled
+
+
+
 
