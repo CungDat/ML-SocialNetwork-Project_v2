@@ -327,4 +327,203 @@ def test_k1_phobert_feedback_merges_only_train_blocks_gold_and_saves_separate_di
     assert "expected_sha256_prefix" in manifest["activation_instructions"]
 
 
+# --- Review #1-#4: Outbox versioning, durable hide, latest-action, 4xx/backoff -
+
+def test_review5_1_stale_version_cannot_overwrite_newer_version_and_returns_409(tmp_path):
+    from services.gateway.app import create_gateway_app
+    from services.gateway.outbox import GatewayStore
+    from services.gateway.service import GatewayService
+    from services.moderation.app import create_app as create_mod_app
+    from services.recommendation.app import create_live_app
+    from services.recommendation.live_service import LiveRecommendationService
+    from services.recommendation.live_store import LiveFeedStore
+
+    scorer = FakeScorer(0.05)
+    mod_svc = make_mod_svc(tmp_path / "mod", scorer)
+    mod_http = TestClient(create_mod_app(mod_svc, MOD_TOKEN, backend_token=MOD_BACKEND_TOKEN))
+    feed_svc = LiveRecommendationService(LiveFeedStore(tmp_path / "feed.sqlite"), load_config("newsfeed"), _live_rec_cfg(tmp_path))
+    feed_http = TestClient(create_live_app(feed_svc, api_token=FEED_API_TOKEN, admin_token=FEED_ADMIN_TOKEN))
+
+    now = 1_700_000_000
+    feed_svc.upsert_user("a1", now - 1000)
+
+    class _DownHttp:
+        def request(self, *a, **k):
+            raise httpx.ConnectError("down")
+
+    gw_store = GatewayStore(tmp_path / "gw.sqlite")
+    gw_svc = GatewayService(gw_store, mod_http=_DownHttp(), feed_http=feed_http,
+                            mod_backend_token=MOD_BACKEND_TOKEN, mod_moderator_token=MOD_TOKEN,
+                            feed_api_token=FEED_API_TOKEN)
+    gw_http = TestClient(create_gateway_app(gw_svc, api_token=GW_TOKEN))
+    gw_auth = {"Authorization": f"Bearer {GW_TOKEN}"}
+
+    # v1 pending while moderation is down
+    r1 = gw_http.post("/posts", json={
+        "post_id": "p1", "author_id": "a1", "text": "bản một sạch", "created_at": now - 100, "content_version": 1,
+    }, headers=gw_auth)
+    assert r1.status_code == 202
+
+    # Moderation comes back toxic; v2 is submitted and synced as REVIEW
+    gw_svc._mod = mod_http
+    scorer.p = 0.97
+    r2 = gw_http.post("/posts", json={
+        "post_id": "p1", "author_id": "a1", "text": "bản hai độc hại", "created_at": now - 100, "content_version": 2,
+    }, headers=gw_auth)
+    assert r2.status_code == 200
+    assert feed_svc.active_posts["p1"]["moderation_action"] in ("REVIEW", "REMOVE")
+
+    # Flush must NOT execute stale v1 job to overwrite v2 with ALLOW
+    scorer.p = 0.05
+    gw_svc.flush()
+    assert feed_svc.active_posts["p1"]["moderation_action"] in ("REVIEW", "REMOVE")
+
+    # Submitting older version v1 via POST /posts must return 409
+    r_stale = gw_http.post("/posts", json={
+        "post_id": "p1", "author_id": "a1", "text": "bản một cũ", "created_at": now - 100, "content_version": 1,
+    }, headers=gw_auth)
+    assert r_stale.status_code == 409
+
+
+def test_review5_2_durable_hide_on_edit_when_feed_temporarily_down(tmp_path):
+    from services.gateway.outbox import GatewayStore
+    from services.gateway.service import GatewayService
+    from services.moderation.app import create_app as create_mod_app
+    from services.recommendation.app import create_live_app
+    from services.recommendation.live_service import LiveRecommendationService
+    from services.recommendation.live_store import LiveFeedStore
+
+    scorer = FakeScorer(0.05)
+    mod_svc = make_mod_svc(tmp_path / "mod", scorer)
+    mod_http = TestClient(create_mod_app(mod_svc, MOD_TOKEN, backend_token=MOD_BACKEND_TOKEN))
+    feed_svc = LiveRecommendationService(LiveFeedStore(tmp_path / "feed.sqlite"), load_config("newsfeed"), _live_rec_cfg(tmp_path))
+    feed_http = TestClient(create_live_app(feed_svc, api_token=FEED_API_TOKEN, admin_token=FEED_ADMIN_TOKEN))
+
+    now = 1_700_000_000
+    feed_svc.upsert_user("a1", now - 1000)
+    gw_store = GatewayStore(tmp_path / "gw.sqlite")
+    gw_svc = GatewayService(gw_store, mod_http=mod_http, feed_http=feed_http,
+                            mod_backend_token=MOD_BACKEND_TOKEN, mod_moderator_token=MOD_TOKEN,
+                            feed_api_token=FEED_API_TOKEN)
+
+    # v1 clean -> ALLOW
+    assert gw_svc.submit_post("p1", "a1", "bản một sạch", now - 100, content_version=1)["moderation_action"] == "ALLOW"
+    assert feed_svc.active_posts["p1"]["moderation_action"] == "ALLOW"
+
+    class _DownHttp:
+        def request(self, *a, **k):
+            raise httpx.ConnectError("down")
+
+    # Both feed & mod down during v2 edit -> durable outbox records needs_hide
+    gw_svc._feed = _DownHttp()
+    gw_svc._mod = _DownHttp()
+    res = gw_svc.submit_post("p1", "a1", "bản hai đang chờ", now - 100, content_version=2)
+    assert res["status"] == "pending_sync"
+
+    # Feed comes back while moderation is STILL down -> flush must HIDE p1 in feed BEFORE moderation succeeds!
+    gw_svc._feed = feed_http
+    gw_svc.flush_outbox(ignore_backoff=True)
+    assert feed_svc.active_posts["p1"]["moderation_action"] is None
+
+
+def test_review5_3_latest_change_wins_when_feed_temporarily_down(tmp_path):
+    from services.gateway.outbox import GatewayStore
+    from services.gateway.service import GatewayService
+    from services.moderation.app import create_app as create_mod_app
+    from services.recommendation.app import create_live_app
+    from services.recommendation.live_service import LiveRecommendationService
+    from services.recommendation.live_store import LiveFeedStore
+
+    scorer = FakeScorer(0.97)
+    mod_svc = make_mod_svc(tmp_path / "mod", scorer)
+    mod_http = TestClient(create_mod_app(mod_svc, MOD_TOKEN, backend_token=MOD_BACKEND_TOKEN))
+    feed_svc = LiveRecommendationService(LiveFeedStore(tmp_path / "feed.sqlite"), load_config("newsfeed"), _live_rec_cfg(tmp_path))
+    feed_http = TestClient(create_live_app(feed_svc, api_token=FEED_API_TOKEN, admin_token=FEED_ADMIN_TOKEN))
+
+    now = 1_700_000_000
+    feed_svc.upsert_user("a1", now - 1000)
+    gw_store = GatewayStore(tmp_path / "gw.sqlite")
+    gw_svc = GatewayService(gw_store, mod_http=mod_http, feed_http=feed_http,
+                            mod_backend_token=MOD_BACKEND_TOKEN, mod_moderator_token=MOD_TOKEN,
+                            feed_api_token=FEED_API_TOKEN)
+
+    # Submit flagged post -> REVIEW -> moderator sets ALLOW -> feed is ALLOW
+    r = gw_svc.submit_post("p1", "a1", "câu cần duyệt", now - 100)
+    cid = r["case_id"]
+    mod_auth = {"Authorization": f"Bearer {MOD_TOKEN}"}
+    mod_bk = {"Authorization": f"Bearer {MOD_BACKEND_TOKEN}"}
+    mod_http.post(f"/cases/{cid}/review", json={
+        "action": "REMOVE", "label": "OFFENSIVE", "reason": "xóa", "moderator_id": "m1",
+    }, headers=mod_auth)
+
+    # Feed goes down during REMOVE sync
+    class _DownHttp:
+        def request(self, *a, **k):
+            raise httpx.ConnectError("feed down")
+
+    gw_svc._feed = _DownHttp()
+    # Suppose feed was ALLOW before; now REMOVE is synced while feed is down -> pending REMOVE
+    feed_svc.update_post_moderation("p1", "ALLOW")
+    gw_store.mark_done(0, "p1", 1, "ALLOW")  # simulate last_action == ALLOW
+    gw_svc.sync_moderation_changes()
+    # Repeated polling while feed is down must keep only 1 pending sync_action
+    gw_svc.sync_moderation_changes()
+    assert gw_store.pending_count() == 1
+
+    # While REMOVE is still pending, appeal is overturned -> ALLOW!
+    ap = mod_http.post(f"/cases/{cid}/appeal", json={"reason": "nhầm"}, headers=mod_bk).json()
+    mod_http.post(f"/appeals/{ap['id']}/resolve", json={
+        "outcome": "overturned", "moderator_id": "m2", "reason": "đúng là sạch",
+    }, headers=mod_auth)
+    gw_svc.sync_moderation_changes()
+    assert gw_store.pending_count() == 1
+
+    # Feed comes back -> flushing must end with ALLOW (NOT stale REMOVE!)
+    gw_svc._feed = feed_http
+    gw_svc.flush_outbox(ignore_backoff=True)
+    assert feed_svc.active_posts["p1"]["moderation_action"] == "ALLOW"
+    assert gw_store.pending_count() == 0
+
+
+def test_review5_4_permanent_4xx_marks_failed_wipes_text_and_returns_4xx_to_backend(tmp_path):
+    from services.gateway.app import create_gateway_app
+    from services.gateway.outbox import GatewayStore
+    from services.gateway.service import GatewayService
+    from services.moderation.app import create_app as create_mod_app
+    from services.recommendation.app import create_live_app
+    from services.recommendation.live_service import LiveRecommendationService
+    from services.recommendation.live_store import LiveFeedStore
+
+    mod_svc = make_mod_svc(tmp_path / "mod", FakeScorer(0.05))
+    mod_http = TestClient(create_mod_app(mod_svc, MOD_TOKEN, backend_token=MOD_BACKEND_TOKEN))
+    feed_svc = LiveRecommendationService(LiveFeedStore(tmp_path / "feed.sqlite"), load_config("newsfeed"), _live_rec_cfg(tmp_path))
+    feed_http = TestClient(create_live_app(feed_svc, api_token=FEED_API_TOKEN, admin_token=FEED_ADMIN_TOKEN))
+
+    now = 1_700_000_000
+    feed_svc.upsert_user("a1", now - 1000)
+    gw_store = GatewayStore(tmp_path / "gw.sqlite")
+    gw_svc = GatewayService(gw_store, mod_http=mod_http, feed_http=feed_http,
+                            mod_backend_token=MOD_BACKEND_TOKEN, mod_moderator_token=MOD_TOKEN,
+                            feed_api_token=FEED_API_TOKEN)
+    gw_http = TestClient(create_gateway_app(gw_svc, api_token=GW_TOKEN))
+    gw_auth = {"Authorization": f"Bearer {GW_TOKEN}"}
+
+    # 1. Moderation 422 (empty text) must return 422 to backend (NOT 202), mark failed, wipe text, count in /health
+    r_bad = gw_http.post("/posts", json={
+        "post_id": "p_bad", "author_id": "a1", "text": "   ", "created_at": now - 100,
+    }, headers=gw_auth)
+    assert r_bad.status_code == 422
+    h = gw_http.get("/health").json()
+    assert h["pending_outbox"] == 0
+    assert h["failed_outbox"] == 1
+
+    # 2. Syncing a post already deleted in feed (PATCH 404) must finish cleanly instead of retrying forever
+    gw_svc.submit_post("p_gone", "a1", "bài sẽ bị xóa", now - 100)
+    feed_svc.delete_post("p_gone")
+    gw_store.enqueue_sync_action("p_gone", 1, "REMOVE")
+    gw_svc.flush_outbox(ignore_backoff=True)
+    assert gw_store.pending_count() == 0
+
+
+
 
