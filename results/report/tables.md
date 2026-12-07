@@ -44,10 +44,11 @@ Nguồn: `adversarial_models_vihos.json` (commit 4844f70)
 
 | Đích | n | p50 (ms) | p95 (ms) | p99 (ms) | max (ms) |
 |---|---|---|---|---|---|
-| /moderate, máy cục bộ | 1633 | 21.7142 | 41.5028 | 104.5278 | 2360.0963 |
-| /moderate, Docker | 1633 | 22.0471 | 28.7990 | 33.7361 | 44.9542 |
+| /moderate PhoBERT, máy cục bộ | 1633 | 80.2366 | 127.6664 | 309.0806 | 1206.5755 |
+| /moderate TF-IDF, máy cục bộ | 1633 | 21.7142 | 41.5028 | 104.5278 | 2360.0963 |
+| /moderate TF-IDF, Docker | 1633 | 22.0471 | 28.7990 | 33.7361 | 44.9542 |
 
-Nguồn: `latency_service_local.json` (commit 4cefeaf); `latency_service_docker.json` (commit 4cefeaf)
+Nguồn: `latency_service_local_phobert.json` (commit 847b61e); `latency_service_local.json` (commit 4cefeaf); `latency_service_docker.json` (commit 4cefeaf)
 
 ## MÔ PHỎNG - newsfeed, 5 seed
 
@@ -78,7 +79,7 @@ Nguồn: `simulated/newsfeed_robustness.json` (commit 4844f70)
 
 | Đích | n | p50 (ms) | p95 (ms) | p99 (ms) |
 |---|---|---|---|---|
-| máy cục bộ | 1000 | 20.2984 | 21.8485 | 23.6013 |
+| máy cục bộ | 1000 | 25.2319 | 28.2653 | 29.8607 |
 | Docker | 1000 | 16.5433 | 21.5656 | 26.6249 |
 
-Nguồn: `simulated/latency_rank_local.json` (commit 6ef5c40); `simulated/latency_rank_docker.json` (commit eca3a19)
+Nguồn: `simulated/latency_rank_local.json` (commit 847b61e); `simulated/latency_rank_docker.json` (commit eca3a19)

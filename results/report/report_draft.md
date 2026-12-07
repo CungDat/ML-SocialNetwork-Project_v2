@@ -48,9 +48,11 @@ Recall của TF-IDF trên văn bản bị biến đổi (thô, rồi sau chuẩn
 Có 25 câu test gần trùng với train. Accuracy toàn bộ là 0.8653, bỏ các câu đó là 0.8644. **Nhận định nháp:** ảnh hưởng nhỏ, không đổi kết luận.
 
 ## 6. Độ trễ (CPU, tải tuần tự)
-Qua 5 lần đo trên máy phát triển: trung vị của p50 23.8 ms, p95 34.6 ms, p99 73.1 ms (p99 dao động đến 345.4 ms).
+TF-IDF, qua 5 lần đo trên máy phát triển: trung vị của p50 23.8 ms, p95 34.6 ms, p99 73.1 ms (p99 dao động đến 345.4 ms).
 
-**Nhận định nháp.** Lần đo lặp đầu tiên cho thấy đuôi độ trễ cao do worker nền giữ khóa ghi mỗi lần thăm hàng đợi; đã sửa. Vẫn còn một số ít lần ghi DB rất chậm. Máy đo không được cô lập tải nền (tác giả cần ghi điều kiện thực tế). Chưa đo tải đồng thời và chưa có số đo độ trễ PhoBERT trong `results/`.
+**Nhận định nháp.** Lần đo lặp đầu tiên cho thấy đuôi độ trễ cao do worker nền giữ khóa ghi mỗi lần thăm hàng đợi; đã sửa. Vẫn còn một số ít lần ghi DB rất chậm. Máy đo không được cô lập tải nền (tác giả cần ghi điều kiện thực tế). Chưa đo tải đồng thời.
+
+PhoBERT (mô hình service đang dùng, một lần đo, 1633 request tuần tự trên CPU): p50 80.2 ms, p95 127.7 ms, p99 309.1 ms.
 
 ## 7. Newsfeed (MÔ PHỎNG)
 | Hệ thống (MÔ PHỎNG, trung bình 5 seed) | NDCG@10 |
