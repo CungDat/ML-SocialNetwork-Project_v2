@@ -554,3 +554,85 @@ print("SHUTDOWN_OK")
     assert elapsed < 15
 
 
+# --- Mục 4: PhoBERT scorer pad theo độ dài thật khi suy luận ------------------------
+
+
+def test_phobert_scorer_pads_to_actual_length_and_matches_max_length_scores(tmp_path):
+    torch = pytest.importorskip("torch", reason="cần requirements-train.txt")
+    transformers = pytest.importorskip("transformers")
+    pytest.importorskip("underthesea")
+    import numpy as np
+
+    from services.moderation.phobert_scorer import PhoBertScorer
+    from src.data.preprocess import normalize_text
+    from src.moderation.train_phobert import segment_texts
+
+    model_dir = tmp_path / "tiny_phobert"
+    model_dir.mkdir()
+    words = ["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]", "đồ", "ngốc", "trời", "đẹp", "chào", "bạn", "ngoo", "quá"]
+    (model_dir / "vocab.txt").write_text("\n".join(words), encoding="utf-8")
+    transformers.BertTokenizer(str(model_dir / "vocab.txt"), do_lower_case=False).save_pretrained(model_dir)
+    torch.manual_seed(7)
+    cfg = transformers.BertConfig(
+        vocab_size=len(words), hidden_size=16, num_hidden_layers=2, num_attention_heads=2,
+        intermediate_size=32, num_labels=2,
+    )
+    transformers.BertForSequenceClassification(cfg).save_pretrained(model_dir)
+    cal_path = tmp_path / "cal.json"
+    cal_path.write_text('{"metrics": {"temperature": 1.4}}', encoding="utf-8")
+
+    preprocess_cfg = load_config("data")["preprocess"]
+    max_len = 64
+    scorer = PhoBertScorer.load(
+        model_dir=model_dir, calibration_path=cal_path, model_version="tiny",
+        preprocess_cfg=preprocess_cfg, bounds=(0.05, 20.0), segmenter="underthesea",
+        max_len=max_len, expected_sha256_prefix=None,
+    )
+
+    seen_lengths: list[int] = []
+    orig_model = scorer._model
+
+    class LengthSpy:
+        def __call__(self, **batch):
+            seen_lengths.append(int(batch["input_ids"].shape[1]))
+            return orig_model(**batch)
+
+    scorer._model = LengthSpy()
+
+    tok = transformers.AutoTokenizer.from_pretrained(model_dir, local_files_only=True)
+    ref_model = transformers.AutoModelForSequenceClassification.from_pretrained(
+        model_dir, local_files_only=True
+    ).eval()
+
+    samples = [
+        "chào",
+        "Chào @an bạn ngooooo http://x.vn",
+        "trời đẹp quá bạn ơi chào bạn",
+        "đồ ngốc trời đẹp chào bạn " * 20,  # dài hơn max_len -> cắt đúng max_len
+    ]
+    for text in samples:
+        seen_lengths.clear()
+        got = scorer.score(text)
+        assert len(seen_lengths) == 1
+
+        cleaned = normalize_text(text, preprocess_cfg)
+        seg = segment_texts([cleaned], "underthesea")
+        unpadded_ids = tok(seg, truncation=True, max_length=max_len, padding=False)["input_ids"][0]
+        assert seen_lengths[0] == len(unpadded_ids), (
+            f"phải pad theo độ dài thật ({len(unpadded_ids)}), không phải max_len ({max_len}); nhận {seen_lengths[0]}"
+        )
+
+        padded_batch = tok(seg, truncation=True, max_length=max_len, padding="max_length", return_tensors="pt")
+        with torch.no_grad():
+            lg = ref_model(**padded_batch).logits[0].double()
+        z = float(lg[1] - lg[0]) / 1.4
+        want = float(1.0 / (1.0 + np.exp(-z)))
+        assert got == pytest.approx(want, abs=1e-6)
+
+    # Câu ngắn thật sự ngắn hơn hẳn max_len
+    seen_lengths.clear()
+    scorer.score("chào bạn")
+    assert seen_lengths[0] < 10 < max_len
+
+
+
