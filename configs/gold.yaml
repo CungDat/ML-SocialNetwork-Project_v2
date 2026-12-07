@@ -21,3 +21,8 @@ columns:
 reports:
   agreement: gold_agreement
   split: gold_split
+train_batch:                           # đợt câu gán để huấn luyện (scripts/make_train_batch.py), không dùng đánh giá
+  source: data/gold/source_ptit/text_only.csv
+  to_label: data/gold/train_batch/to_label.csv
+  n_high: 600                          # câu mô hình chấm cao nhất
+  n_random: 200

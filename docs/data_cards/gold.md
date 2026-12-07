@@ -38,3 +38,6 @@ Hai người gán độc lập bằng `python tasks.py label --annotator a` và 
 - **Đây không phải test vàng** và không thay thế nó: AI vừa là người gán vừa là hệ thống được đo, nên chỉ dùng để phát hiện sớm vấn đề (ví dụ domain shift), không để chọn ngưỡng cuối hay đặt `chosen_on_gold`.
 - Chạy: `python scripts/eval_ai_proxy.py` -> `results/ai_proxy_ptit_eval.json` (gắn nhãn `AI_PROXY`). Số liệu lấy từ file đó, không gõ tay ở đây.
 - Tỉ lệ nội dung vi phạm trong mẫu rất thấp, nên số mẫu dương quá ít để chọn ngưỡng; file kết quả có trường `reliability`.
+
+## Đợt gán để huấn luyện (2026-12-07)
+`python scripts/make_train_batch.py` -> `data/gold/train_batch/to_label.csv` (git-ignore): câu từ cùng nguồn PTIT, không trùng gold và ViHOS, phần lớn là câu mô hình hiện tại chấm cao nhất, phần còn lại ngẫu nhiên. Người gán (không AI), không xem điểm. **Chỉ dùng để huấn luyện**, không để đánh giá vì được chọn theo mô hình.
