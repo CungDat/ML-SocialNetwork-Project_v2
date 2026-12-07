@@ -39,3 +39,18 @@
 
 - Chưa chạy tiến trình uvicorn thật ở chế độ `RECOMMENDATION_MODE=live` với traffic đồng thời từ mạng xã hội thật (đã kiểm chứng đầy đủ qua `FastAPI TestClient`, SQLite thật trên `tmp_path`, `train_live_ranker.py` và `promote_feed.py`).
 - Chưa đo hiệu năng/độ trễ khi quy mô DB live lên hàng chục nghìn bài viết (chưa có dữ liệu pilot thật).
+
+## 4. Sau review (`ANTIGRAVITY_REVIEW_4.md`)
+
+Đã sửa đủ 7 lỗi (mỗi lỗi có test đỏ trước và commit riêng):
+
+1. **`94fac0f` — Sửa phân trang lặp bài khi có bài bị gỡ giữa các trang:** nhánh cursor trong `LiveRecommendationService.rank` giữ nguyên chỉ số gốc trong `saved["items"]` nên `next_cursor` luôn trỏ ngay sau bài cuối đã trả, không lặp và không sót.
+2. **`61a865e` — Promote mô hình live có hiệu lực mặc định:** khi không gửi `ranker`, có mô hình live đã promote và người dùng có lịch sử thì dùng `model` (vẫn `newest` với cold-start và vẫn `heuristic` khi gọi rõ `ranker="heuristic"`); `/health.default_ranker` phản ánh đúng.
+3. **`9fc7d74` — Nâng giới hạn tần suất cho backend tập trung và thêm `POST /impressions/batch`:** nâng mặc định lên `12000` req/phút/IP và `600` req/phút/người (ghi rõ lý do trong `configs/recommendation.yaml` và `docs/specs/pilot_feed_service.md`), bổ sung `POST /impressions/batch` (tối đa `live.max_impression_batch=100`, idempotent, một giao dịch nguyên tử).
+4. **`29a8236` — Mô hình đã promote bị hỏng/thiếu không làm sập khởi động:** `load_active_model` ghi log lỗi, trả về `(None, bid, error)` để service chạy `heuristic`, đồng thời `/health` báo `model: "error"` kèm `model_error`.
+5. **`6807ef7` — Khóa bao trọn ghi DB và cập nhật bộ nhớ:** đưa toàn bộ mutator, `rebuild_from_store` và `delete_user` vào cùng một `self._lock`; test đa luồng ghi xen `delete_user` khớp 100% với bản dựng lại từ SQLite.
+6. **`d1f24c5` — Dùng chung `src.newsfeed.baselines.TERMS` và `validate_heuristic`:** xóa công thức heuristic chép lại trong `LiveRecommendationService`, gọi `validate_heuristic` khi khởi tạo.
+7. **`5d67ad9` — Giới hạn độ dài `feed_requests` lưu trữ:** thêm `live.max_feed_log_items: 200` trong `configs/recommendation.yaml` (và spec); `feed_requests` và phân trang dừng tại giới hạn này.
+
+**Kiểm chứng sau review:** `python tasks.py lint` đạt (mã 0); `python tasks.py test` đạt **1266 passed, 4 skipped** (15 test trong `tests/test_batch4.py`).
+
