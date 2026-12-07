@@ -142,3 +142,24 @@ def test_h1_post_moderated_before_feed_review_appeal_edit_rescore_and_outage_rec
     gw_svc_restarted.sync_moderation_changes()
     assert feed_svc.active_posts["p_deg"]["moderation_action"] in ("REVIEW", "REMOVE")
     assert "p_deg" not in [it["post_id"] for it in feed_svc.rank("viewer1", now=now)["items"]]
+
+
+# --- H2: tasks.py pilot + scripts/pilot_e2e.py ---------------------------------
+
+def test_h2_pilot_command_and_pilot_e2e_script_exists_and_runs():
+    import scripts.pilot_e2e as pilot_e2e
+    import tasks
+
+    assert hasattr(tasks, "cmd_pilot")
+    tokens, generated = tasks.resolve_pilot_tokens({})
+    assert set(tokens) == {
+        "MODERATOR_TOKEN", "BACKEND_TOKEN",
+        "RECOMMENDATION_API_TOKEN", "RECOMMENDATION_ADMIN_TOKEN", "GATEWAY_API_TOKEN",
+    }
+    assert all(len(v) >= 16 for v in tokens.values())
+    assert len(set(tokens.values())) == len(tokens)
+    assert set(generated) == set(tokens)
+
+    # Full end-to-end check against real local uvicorn subprocesses with temp SQLite DBs & TF-IDF
+    assert pilot_e2e.main([]) == 0
+

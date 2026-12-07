@@ -85,8 +85,9 @@ def build_service(db_path: Path | None = None, model_path: Path | None = None,
                   registry_dir: Path | None = None) -> ModerationService:
     cfg = service_config()
     engine = DecisionEngine.from_config()
-    store = Store(Path(db_path) if db_path else ROOT / cfg["db"]["path"],
-                  busy_timeout_s=cfg["db"]["busy_timeout_s"])
+    env_db = os.environ.get("MODERATION_DB_PATH", "").strip()
+    resolved_db = Path(db_path) if db_path else (Path(env_db) if env_db else ROOT / cfg["db"]["path"])
+    store = Store(resolved_db, busy_timeout_s=cfg["db"]["busy_timeout_s"])
     ruleset_text = (ROOT / "configs" / "rules.yaml").read_text(encoding="utf-8")
     return ModerationService(engine, load_rules(engine.policy), ruleset_text,
                              load_scorer(cfg, model_path, registry_dir),
