@@ -167,12 +167,14 @@ def test_phobert_dockerfile_installs_cpu_torch_runs_non_root_and_keeps_default_s
     svc = compose["moderation-phobert"]
     assert svc["profiles"] == ["phobert"]
     assert svc["build"]["dockerfile"] == "services/moderation/Dockerfile.phobert"
-    assert svc["ports"] == ["127.0.0.1:8000:8000"]
+    # `moderation` không có profile nên `--profile phobert up` chạy cả hai: cổng và DB phải tách nhau
+    assert svc["ports"] == ["127.0.0.1:8002:8000"]
+    assert svc["ports"][0].split(":")[1] != compose["moderation"]["ports"][0].split(":")[1]
     assert svc["environment"]["MODERATION_SCORER_KIND"] == "${MODERATION_SCORER_KIND:-phobert}"
     assert svc["environment"]["MODERATOR_TOKEN"] == "${MODERATOR_TOKEN:-}"
     vols = svc["volumes"]
     assert "./models:/app/models:ro" in vols and "./results:/app/results:ro" in vols
-    assert any(v.startswith("moderation-db:/app/var") for v in vols)
+    assert any(v.startswith("moderation-phobert-db:/app/var") for v in vols)
 
 
 def test_moderation_scorer_kind_env_overrides_and_rejects_unknown_value(monkeypatch):

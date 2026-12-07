@@ -33,6 +33,9 @@ Nhánh `antigravity/batch-2` (dựa trên `main` mới nhất). Mỗi mục là 
   - Chưa chạy `scripts/export_onnx.py` trên trọng số thật `models/phobert_vihos`, chưa có file kết quả đo độ lệch/độ trễ ONNX trong `results/` và `scorer.onnx.expected_sha256_prefix` đang để `null` (điền sau khi xuất thật).
   - Đã kiểm đầy đủ không cần `onnxruntime`: import trễ, `OnnxPhoBertScorer` (dynamic padding độ dài thật, lọc input, kiểm sha256, hiệu chỉnh nhiệt độ) với session giả + tokenizer thật, nhánh `factory.load_scorer` với `kind="onnx"`, và `compare_scorers` với đồng hồ giả.
 
+## Sau review (Claude)
+- Compose: `moderation` không có profile nên `--profile phobert up` chạy cả hai và đụng cổng 8000; đã đổi `moderation-phobert` sang cổng 8002 và volume `moderation-phobert-db`.
+
 ## Kiểm tra tổng thể
 - `python tasks.py lint`: xanh.
 - `python tasks.py test`: chạy toàn bộ bộ test sau các thay đổi.

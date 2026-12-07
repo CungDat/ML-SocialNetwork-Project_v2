@@ -24,15 +24,15 @@ services:
       retries: 20
       start_period: 5s
     restart: unless-stopped
-  # Moderation dùng PhoBERT CPU: chạy khi gọi  docker compose --profile phobert up -d --build --wait
-  # Không chạy song song với service `moderation` (cùng cổng 8000 và volume moderation-db).
+  # Moderation dùng PhoBERT CPU: docker compose --profile phobert up -d --build --wait moderation-phobert
+  # Cổng 8002 và DB riêng: service `moderation` không có profile nên có thể chạy cùng lúc.
   moderation-phobert:
     profiles: ["phobert"]
     build:
       context: .
       dockerfile: services/moderation/Dockerfile.phobert
     ports:
-      - "127.0.0.1:8000:8000"       # chỉ máy cục bộ
+      - "127.0.0.1:8002:8000"       # chỉ máy cục bộ
     environment:
       MODERATION_SCORER_KIND: "${MODERATION_SCORER_KIND:-phobert}"
       MODERATOR_TOKEN: "${MODERATOR_TOKEN:-}"   # để trống -> endpoint moderator bị tắt
@@ -41,7 +41,7 @@ services:
     volumes:
       - ./models:/app/models:ro
       - ./results:/app/results:ro   # file hiệu chỉnh
-      - moderation-db:/app/var      # chứa văn bản người dùng
+      - moderation-phobert-db:/app/var   # chứa văn bản người dùng
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
       interval: 5s
@@ -68,3 +68,4 @@ services:
     restart: unless-stopped
 volumes:
   moderation-db:
+  moderation-phobert-db:
