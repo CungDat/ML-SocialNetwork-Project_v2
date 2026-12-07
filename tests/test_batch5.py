@@ -163,3 +163,52 @@ def test_h2_pilot_command_and_pilot_e2e_script_exists_and_runs():
     # Full end-to-end check against real local uvicorn subprocesses with temp SQLite DBs & TF-IDF
     assert pilot_e2e.main([]) == 0
 
+
+# --- H3: docs/INTEGRATION.md route coverage + README/OPERATIONS updates --------
+
+def test_h3_integration_doc_covers_all_routes_and_links_in_readme_and_ops(tmp_path):
+    from fastapi.routing import APIRoute
+    from src.common.config import ROOT
+    from services.gateway.app import create_gateway_app
+    from services.gateway.outbox import GatewayStore
+    from services.gateway.service import GatewayService
+    from services.moderation.app import create_app as create_mod_app
+    from services.recommendation.app import create_live_app
+    from services.recommendation.live_service import LiveRecommendationService
+    from services.recommendation.live_store import LiveFeedStore
+
+    doc_path = ROOT / "docs" / "INTEGRATION.md"
+    assert doc_path.exists()
+    doc = doc_path.read_text(encoding="utf-8")
+    assert "```mermaid" in doc
+    assert "DELETE /users/{user_id}" in doc
+    assert "Retry-After" in doc
+
+    mod_app = create_mod_app(make_mod_svc(tmp_path / "m", FakeScorer(0.1)), MOD_TOKEN, backend_token=MOD_BACKEND_TOKEN)
+    feed_app = create_live_app(
+        LiveRecommendationService(LiveFeedStore(tmp_path / "f.sqlite"), load_config("newsfeed"), _live_rec_cfg(tmp_path)),
+        api_token=FEED_API_TOKEN, admin_token=FEED_ADMIN_TOKEN,
+    )
+    gw_app = create_gateway_app(
+        GatewayService(GatewayStore(tmp_path / "g.sqlite"), None, None),
+        api_token=GW_TOKEN,
+    )
+
+    missing = []
+    for label, app in (("moderation", mod_app), ("live_feed", feed_app), ("gateway", gw_app)):
+        for route in app.routes:
+            if isinstance(route, APIRoute):
+                for method in sorted(route.methods - {"HEAD", "OPTIONS"}):
+                    sig = f"{method} {route.path}"
+                    if sig not in doc:
+                        missing.append(f"{label}: {sig}")
+    assert not missing, f"Các route chưa có trong docs/INTEGRATION.md: {missing}"
+
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "docs/INTEGRATION.md" in readme
+    assert "pilot" in readme and "pilot_e2e.py" in readme
+
+    ops = (ROOT / "docs" / "OPERATIONS.md").read_text(encoding="utf-8")
+    assert "docs/INTEGRATION.md" in ops and "RECOMMENDATION_MODE" in ops
+
+

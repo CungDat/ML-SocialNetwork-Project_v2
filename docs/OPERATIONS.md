@@ -48,4 +48,8 @@ Service dùng worker nền và SQLite trong một tiến trình; không chạy n
 - Mặc định `scorer.kind: phobert` (cần `torch`, `transformers`, `underthesea` và trọng số ở `models/phobert_vihos/`).
 - **Máy mới clone không có trọng số:** service vẫn lên nhưng chạy **chỉ bằng rule** (`/health` báo `model: degraded`). Train lại bằng `python -m src.moderation.train_phobert` (vài giờ trên CPU; trọng số mới có sha256 khác, phải cập nhật `expected_sha256_prefix`), hoặc đặt `MODERATION_SCORER_KIND=tfidf` sau khi `python tasks.py results`.
 - Docker mặc định (`moderation`) dùng TF-IDF (`services/moderation/Dockerfile`, ảnh nhẹ không có torch). Muốn chạy PhoBERT CPU trong Docker, dùng profile riêng: `docker compose --profile phobert up -d --build --wait moderation-phobert`, cổng 8002, DB riêng `moderation-phobert-db` (`services/moderation/Dockerfile.phobert`, mount `./models` và `./results` chỉ đọc; chọn mô hình qua biến `MODERATION_SCORER_KIND`). Image này **chưa được build thử**.
-- `retrain`/`promote` và nhãn phản hồi hiện chỉ cải thiện **TF-IDF**, chưa vào PhoBERT.
+- `retrain`/`promote` và nhãn phản hồi cho TF-IDF dùng `python tasks.py retrain`; để đưa nhãn phản hồi vào PhoBERT dùng `python -m src.moderation.train_phobert --feedback ... --output-dir <thư_mục_riêng>` (xem mục K1, không ghi đè `models/phobert_vihos/` và không tự kích hoạt).
+
+## Chế độ Live Newsfeed và Gateway (pilot nội bộ)
+- Đặt `RECOMMENDATION_MODE=live` kèm `RECOMMENDATION_API_TOKEN` và `RECOMMENDATION_ADMIN_TOKEN` (>= 16 ký tự); chạy một lệnh cả 3 service bằng `python tasks.py pilot`, kiểm thử đầu-cuối bằng `python scripts/pilot_e2e.py`.
+- Tài liệu API và luồng tích hợp đầy đủ cho web/app xem `docs/INTEGRATION.md`. Ba file SQLite trong `var/` (`moderation.sqlite`, `newsfeed_live.sqlite`, `gateway.sqlite`) sao lưu bằng `sqlite3 <db> ".backup <đích>"`.
