@@ -147,8 +147,9 @@ class Report:
 
     def latency(self) -> None:
         rows, used = [], []
-        for name, label in (("latency_service_local", "/moderate, máy cục bộ"),
-                            ("latency_service_docker", "/moderate, Docker")):
+        for name, label in (("latency_service_local_phobert", "/moderate PhoBERT, máy cục bộ"),
+                            ("latency_service_local", "/moderate TF-IDF, máy cục bộ"),
+                            ("latency_service_docker", "/moderate TF-IDF, Docker")):
             p = _load(self.results, name)
             if p:
                 ms = p["metrics"]["latency_ms"]

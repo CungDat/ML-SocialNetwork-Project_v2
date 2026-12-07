@@ -127,6 +127,24 @@ def test_report_meta_describes_conditions_and_is_marked_real(monkeypatch):
         assert key in meta, key
 
 
+def test_latency_is_attributed_to_the_model_that_actually_answered(tmp_path, monkeypatch):
+    client = TestClient(create_app(make(tmp_path, FakeScorer()), None))
+    answered = client.post("/moderate", json={"content_id": "v", "text": "a b"}).json()["trace"]["model_version"]
+    measured = bench_latency.run_bench(client, ["c d"], warmup=0, n=None)
+    assert measured["model_version"] == answered
+    seen = {}
+    monkeypatch.setattr(bench_latency, "write_report", lambda name, metrics, meta: seen.update(meta=meta))
+    bench_latency.report({**measured, "model_version": "phobert_vihos"}, label="local_phobert",
+                         cfg=load_config("service"))
+    assert seen["meta"]["model_version"] == "phobert_vihos"
+    assert seen["meta"]["server_note"] == "tiến trình python trên máy client"
+
+
+def test_phobert_measurement_does_not_overwrite_the_tfidf_one():
+    assert bench_latency.default_label({"scorer": {"kind": "tfidf"}}) == "local"
+    assert bench_latency.default_label({"scorer": {"kind": "phobert"}}) == "local_phobert"
+
+
 @pytest.mark.parametrize("label", ["../x", "a b", ""])
 def test_report_label_cannot_escape_results(label):
     with pytest.raises(ValueError):

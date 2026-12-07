@@ -51,7 +51,7 @@ def run_bench(client, texts: list[str], warmup: int, n: int | None, clock=time.p
     measured = texts[:n]
     plan = [texts[i % len(texts)] for i in range(warmup)] + measured
     run = uuid.uuid4().hex[:10]
-    times, actions = [], Counter()
+    times, actions, versions = [], Counter(), set()
     for i, text in enumerate(plan):
         start = clock()
         response = client.post("/moderate", json={"content_id": f"bench-{run}-{i}", "text": text})
@@ -64,10 +64,11 @@ def run_bench(client, texts: list[str], warmup: int, n: int | None, clock=time.p
         if i >= warmup:
             times.append(elapsed)
             actions[body["action"]] += 1
+            versions.add(str(body["trace"].get("model_version")))
     t = np.array(times)
     chars = np.array([len(x) for x in measured])
     return {
-        "n": len(times), "warmup": warmup, "degraded": 0,
+        "n": len(times), "warmup": warmup, "degraded": 0, "model_version": "+".join(sorted(versions)),
         "latency_ms": {"min": float(t.min()), "mean": float(t.mean()), "p50": float(np.percentile(t, 50)),
                        "p95": float(np.percentile(t, 95)), "p99": float(np.percentile(t, 99)), "max": float(t.max())},
         "text_chars": {"p50": float(np.percentile(chars, 50)), "p95": float(np.percentile(chars, 95)),
@@ -115,6 +116,11 @@ def summarise_repeats(runs: list[dict]) -> dict:
     return out
 
 
+def default_label(cfg: dict) -> str:
+    """PhoBERT ghi file riêng để không đè số đo TF-IDF."""
+    return "local_phobert" if cfg["scorer"]["kind"] == "phobert" else "local"
+
+
 def report(metrics: dict, label: str, cfg: dict) -> Path:
     if not re.fullmatch(r"[a-z0-9_]+", label):
         raise ValueError("label chỉ gồm a-z, 0-9, _")
@@ -122,10 +128,10 @@ def report(metrics: dict, label: str, cfg: dict) -> Path:
         "dataset": "vihos", "split": "test", "synthetic": False, "target": label, "concurrency": 1,
         "text_source": "ViHOS test sau làm sạch",
         "client_note": "client HTTP tuần tự trên cùng máy, qua loopback; môi trường dưới đây là của client",
-        "server_note": "tiến trình python trên máy client" if label == "local" else "xem services/moderation/Dockerfile",
+        "server_note": "tiến trình python trên máy client" if label.startswith("local") else "xem services/moderation/Dockerfile",
         "cpu": platform.processor(), "cpu_count": os.cpu_count(), "python": platform.python_version(),
         "platform": platform.platform(), "libraries": {name: metadata.version(name) for name in LIBRARIES},
-        "model_version": cfg["scorer"]["model_version"],
+        "model_version": metrics.get("model_version"), "conditions": machine_conditions(),
     })
 
 
@@ -177,6 +183,8 @@ def main() -> int:
         parser.error("--url và --label phải đi cùng nhau")
     import httpx
 
+    from services.moderation.factory import service_config
+
     cfg = load_config("service")
     bench = cfg["bench"]
     texts = build_vihos_splits()[0]["test"]["text"].tolist()
@@ -201,7 +209,7 @@ def main() -> int:
             if server is not None:
                 server.terminate()
                 server.wait(timeout=20)
-    label = a.label or "local"
+    label = a.label or default_label(service_config())
     if len(runs) > 1:
         out = write_report(f"latency_service_{label}_repeats", {**summarise_repeats(runs), "runs": runs}, meta={
             "dataset": "vihos", "split": "test", "synthetic": False, "target": label, "concurrency": 1,
