@@ -189,6 +189,25 @@ class LiveFeedStore:
             )
             return cur.rowcount == 1
 
+    def record_impressions_batch(self, items: list[dict]) -> list[bool]:
+        """Ghi nhiều lượt hiển thị trong một giao dịch nguyên tử, idempotent theo event_id."""
+        with self._transaction(write=True) as con:
+            for item in items:
+                if not con.execute("SELECT 1 FROM users WHERE user_id=?", (item["user_id"],)).fetchone():
+                    raise NotFoundError(f"không tìm thấy người dùng {item['user_id']}")
+                if not con.execute("SELECT 1 FROM posts WHERE post_id=?", (item["post_id"],)).fetchone():
+                    raise NotFoundError(f"không tìm thấy bài viết {item['post_id']}")
+            recorded: list[bool] = []
+            for item in items:
+                cur = con.execute(
+                    "INSERT OR IGNORE INTO impressions (event_id, request_id, user_id, post_id, position, shown_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (item["event_id"], item.get("request_id"), item["user_id"], item["post_id"],
+                     item.get("position"), int(item["shown_at"])),
+                )
+                recorded.append(cur.rowcount == 1)
+            return recorded
+
     def record_event(self, event_id: str, user_id: str, post_id: str, kind: str, at: int,
                      request_id: str | None = None) -> bool:
         if kind not in EVENT_TYPES:

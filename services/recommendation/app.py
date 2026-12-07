@@ -108,6 +108,11 @@ class ImpressionIn(BaseModel):
     position: StrictInt | None = None
 
 
+class ImpressionBatchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    items: list[ImpressionIn]
+
+
 class EventIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     event_id: StrictStr
@@ -256,6 +261,14 @@ def create_live_app(service, api_token: str, admin_token: str,
             body.event_id, body.user_id, body.post_id, body.shown_at,
             request_id=body.request_id, position=body.position,
         )
+
+    @app.post("/impressions/batch", dependencies=[Depends(require_api)])
+    def record_impressions_batch(body: ImpressionBatchIn, request: Request):
+        user_id = body.items[0].user_id if body.items else None
+        limited = _check_rate(request, user_id)
+        if limited is not None:
+            return limited
+        return service.record_impressions_batch([item.model_dump() for item in body.items])
 
     @app.post("/events", dependencies=[Depends(require_api)])
     def record_event(body: EventIn, request: Request):

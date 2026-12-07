@@ -523,6 +523,65 @@ def test_review2_promoted_model_is_default_ranker_and_reflected_in_health(tmp_pa
     assert svc.rank("u_warm", now=now, ranker="heuristic")["ranker_used"] == "heuristic"
 
 
+# --- Review #3: Higher rate limits for single backend + /impressions/batch -----
+
+def test_review3_higher_rate_limits_and_impressions_batch_idempotent(tmp_path):
+    from services.recommendation.app import create_live_app
+    from services.recommendation.live_service import LiveRecommendationService
+    from services.recommendation.live_store import LiveFeedStore
+
+    shipped = load_config("recommendation")["live"]
+    assert shipped["rate_limit"]["max_requests_per_ip"] >= 10000
+    assert shipped["rate_limit"]["max_requests_per_user"] >= 600
+    assert shipped["max_impression_batch"] >= 10
+
+    rec_cfg = _live_cfg(tmp_path)
+    rec_cfg["live"]["max_impression_batch"] = 3
+    store = LiveFeedStore(tmp_path / "live.sqlite")
+    svc = LiveRecommendationService(store, load_config("newsfeed"), rec_cfg)
+    client = TestClient(create_live_app(svc, api_token=API_TOKEN, admin_token=ADMIN_TOKEN))
+
+    now = 1_700_000_000
+    client.put("/users/u1", json={"created_at": now - 1000}, headers=API_AUTH)
+    client.put("/users/a1", json={"created_at": now - 1000}, headers=API_AUTH)
+    for pid in ("p1", "p2", "p3"):
+        client.post("/posts", json={"post_id": pid, "author_id": "a1", "topic": "t1",
+                                    "created_at": now - 500, "moderation_action": "ALLOW"}, headers=API_AUTH)
+
+    # Exceeding configured max_impression_batch -> 422
+    too_many = {"items": [
+        {"event_id": f"e{i}", "user_id": "u1", "post_id": "p1", "shown_at": now} for i in range(4)
+    ]}
+    assert client.post("/impressions/batch", json=too_many, headers=API_AUTH).status_code == 422
+
+    # Valid batch of 2
+    batch1 = {"items": [
+        {"event_id": "b1", "user_id": "u1", "post_id": "p1", "shown_at": now, "position": 0},
+        {"event_id": "b2", "user_id": "u1", "post_id": "p2", "shown_at": now, "position": 1},
+    ]}
+    r1 = client.post("/impressions/batch", json=batch1, headers=API_AUTH)
+    assert r1.status_code == 200 and r1.json() == {"recorded": 2, "duplicates": 0, "total": 2}
+    assert svc.state._get("viewer_impression", "u1") == 2
+
+    # Re-sending b2 + new b3 -> idempotent (1 new, 1 duplicate)
+    batch2 = {"items": [
+        {"event_id": "b2", "user_id": "u1", "post_id": "p2", "shown_at": now, "position": 1},
+        {"event_id": "b3", "user_id": "u1", "post_id": "p3", "shown_at": now, "position": 2},
+    ]}
+    r2 = client.post("/impressions/batch", json=batch2, headers=API_AUTH)
+    assert r2.status_code == 200 and r2.json() == {"recorded": 1, "duplicates": 1, "total": 2}
+    assert svc.state._get("viewer_impression", "u1") == 3
+
+    # Missing post in batch -> atomic rollback (404, neither item recorded)
+    batch_bad = {"items": [
+        {"event_id": "b4", "user_id": "u1", "post_id": "p1", "shown_at": now},
+        {"event_id": "b5", "user_id": "u1", "post_id": "missing", "shown_at": now},
+    ]}
+    assert client.post("/impressions/batch", json=batch_bad, headers=API_AUTH).status_code == 404
+    assert svc.state._get("viewer_impression", "u1") == 3
+
+
+
 
 
 

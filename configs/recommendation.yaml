@@ -28,14 +28,18 @@ live:
   max_post_age_h: 48
   unknown_topic: "__unknown__"
   fail_closed_unmoderated: true      # bài chưa có kết quả kiểm duyệt bị loại mặc định
+  max_impression_batch: 100          # số lượt hiển thị tối đa cho mỗi POST /impressions/batch
   auth:
     min_token_chars: 16
   rate_limit:
+    # Một backend mạng xã hội gọi tập trung từ 1 IP cho toàn bộ người dùng pilot,
+    # nên giới hạn IP cần cao (12000/phút ≈ 200 req/s) để không chặn nhầm chính backend;
+    # 600/phút/người đủ cho nạp feed và báo sự kiện mà vẫn ngăn vòng lặp lỗi.
     enabled: true
     window_s: 60
     max_keys: 10000
-    max_requests_per_ip: 600
-    max_requests_per_user: 120
+    max_requests_per_ip: 12000
+    max_requests_per_user: 600
   train:
     min_sessions: 20
     min_clicks: 30

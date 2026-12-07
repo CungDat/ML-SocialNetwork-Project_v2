@@ -26,7 +26,7 @@ Tài liệu thiết kế ngắn cho chế độ `live` của Recommendation Serv
   - `POST /posts`: tạo bài (`post_id`, `author_id`, `topic?`, `created_at`, `moderation_action?`)
   - `PATCH /posts/{post_id}/moderation`: cập nhật hành động kiểm duyệt
   - `DELETE /posts/{post_id}`: xóa bài khỏi ứng viên
-  - `POST /impressions`, `POST /events`: ghi lượt hiển thị và phản ứng (`click`/`like`/`comment`), idempotent theo `event_id`; báo 404/422 rõ ràng nếu user/post không tồn tại.
+  - `POST /impressions`, `POST /impressions/batch` (tối đa `live.max_impression_batch` bản ghi trong một giao dịch, idempotent), `POST /events`: ghi lượt hiển thị và phản ứng (`click`/`like`/`comment`), idempotent theo `event_id`; báo 404/422 rõ ràng nếu user/post không tồn tại.
 
 ## 4. Xếp hạng cho người dùng thật (G2) & Log đánh giá (G3)
 - `POST /rank` ở chế độ `live`:
@@ -45,6 +45,6 @@ Tài liệu thiết kế ngắn cho chế độ `live` của Recommendation Serv
 
 ## 6. An toàn và quyền riêng tư (G5)
 - Chế độ `live` bắt buộc có hai Bearer token hợp lệ (`>= 16` ký tự) từ biến môi trường: `RECOMMENDATION_API_TOKEN` (backend) và `RECOMMENDATION_ADMIN_TOKEN` (quản trị). Thiếu hoặc quá ngắn -> từ chối khởi động.
-- Bật `BodyLimitMiddleware` và `RateLimiter` (`services/security.py`) mặc định ở chế độ `live` (trả 413 / 429 kèm `Retry-After`).
+- Bật `BodyLimitMiddleware` và `RateLimiter` (`services/security.py`) mặc định ở chế độ `live` (trả 413 / 429 kèm `Retry-After`). Do một backend mạng xã hội gọi tập trung từ cùng một IP cho mọi người dùng, mặc định đặt cao (`12000` req/phút/IP ≈ 200 req/s và `600` req/phút/người) kết hợp `POST /impressions/batch` để tránh chặn nhầm chính backend.
 - `DELETE /users/{user_id}` (token quản trị): xóa toàn bộ dữ liệu liên quan người dùng (bài viết, quan hệ, lượt hiển thị, phản ứng, feed_requests, bản ghi user) trong một giao dịch SQLite (`secure_delete=ON` + `wal_checkpoint(TRUNCATE)`) và dựng lại trạng thái bộ nhớ ngay lập tức.
 - Lỗi không lộ stack trace, token hay dữ liệu của người dùng khác; log không ghi token.

@@ -54,6 +54,7 @@ class LiveRecommendationService:
         self.window_s = int(self.live_cfg["max_post_age_h"] * 3600)
         self.unknown_topic = str(self.live_cfg["unknown_topic"])
         self.fail_closed = bool(self.live_cfg["fail_closed_unmoderated"])
+        self.max_impression_batch = int(self.live_cfg.get("max_impression_batch", 100))
         self.ablation_groups: dict[str, tuple[str, ...]] = {
             name: tuple(cols) for name, cols in newsfeed_cfg.get("robustness", {}).get("ablation_groups", {}).items()
         }
@@ -188,6 +189,34 @@ class LiveRecommendationService:
                     self.state.add_impression(uid, pid)
                     self.seen[uid].add(pid)
         return {"event_id": eid, "recorded": recorded}
+
+    def record_impressions_batch(self, items: list[dict]) -> dict:
+        if not 1 <= len(items) <= self.max_impression_batch:
+            raise InvalidRequest(f"items phải có 1..{self.max_impression_batch} lượt hiển thị")
+        cleaned: list[dict] = []
+        for item in items:
+            eid = _check_id(item["event_id"], self.max_id_len, "event_id")
+            uid = _check_id(item["user_id"], self.max_id_len, "user_id")
+            pid = _check_id(item["post_id"], self.max_id_len, "post_id")
+            ts = _check_ts(item["shown_at"], "shown_at")
+            req_id = item.get("request_id")
+            if req_id is not None:
+                _check_id(req_id, self.max_id_len, "request_id")
+            pos = item.get("position")
+            if pos is not None and (type(pos) is not int or pos < 0):
+                raise InvalidRequest("position phải là số nguyên >= 0")
+            cleaned.append({
+                "event_id": eid, "user_id": uid, "post_id": pid,
+                "shown_at": ts, "request_id": req_id, "position": pos,
+            })
+        with self._lock:
+            flags = self.store.record_impressions_batch(cleaned)
+            for item, ok in zip(cleaned, flags):
+                if ok and item["post_id"] in self.state.author_of:
+                    self.state.add_impression(item["user_id"], item["post_id"])
+                    self.seen[item["user_id"]].add(item["post_id"])
+        n_recorded = sum(1 for ok in flags if ok)
+        return {"recorded": n_recorded, "duplicates": len(cleaned) - n_recorded, "total": len(cleaned)}
 
     def record_event(self, event_id: str, user_id: str, post_id: str, kind: str, at: int,
                      request_id: str | None = None) -> dict:
