@@ -99,7 +99,7 @@ class LiveRecommendationService:
             "mode": "live",
             "simulated": False,
             "model": self.model_id or "none",
-            "default_ranker": "heuristic",
+            "default_ranker": "model" if self.model is not None else "heuristic",
         }
 
     # --- G1: Ingestion APIs ----------------------------------------------------
@@ -273,14 +273,16 @@ class LiveRecommendationService:
             return "model"
         if requested == "newest":
             return "newest"
-        # Default ("heuristic" or None): newest for cold-start users with no interactions
+        if requested == "heuristic":
+            return "heuristic"
+        # Mặc định (không gửi ranker): newest khi chưa có tương tác; có mô hình đã promote -> model, không thì heuristic
         has_history = (
             self.state._get("viewer_impression", user_id) > 0
             or self.state._get("viewer_click", user_id) > 0
         )
         if not has_history:
             return "newest"
-        return "heuristic"
+        return "model" if self.model is not None else "heuristic"
 
     def rank(self, user_id: str, now: int | None = None, limit: int | None = None,
              explain: bool = False, max_per_author: int | None = None,

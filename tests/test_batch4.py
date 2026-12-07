@@ -489,5 +489,40 @@ def test_review1_cursor_pagination_no_duplicates_or_skips_when_post_removed(tmp_
     assert seen == ["G", "F", "D", "C", "B", "A"]
 
 
+# --- Review #2: Promoted live model becomes default ranker for non-cold users --
+
+def test_review2_promoted_model_is_default_ranker_and_reflected_in_health(tmp_path):
+    import numpy as np
+    from services.recommendation.live_service import LiveRecommendationService
+    from services.recommendation.live_store import LiveFeedStore
+
+    class _DummyLiveModel:
+        def predict(self, table):
+            return np.arange(len(table), dtype=float)
+
+    rec_cfg = _live_cfg(tmp_path)
+    store = LiveFeedStore(tmp_path / "live.sqlite")
+    svc = LiveRecommendationService(
+        store, load_config("newsfeed"), rec_cfg, model=_DummyLiveModel(), model_id="live-v9",
+    )
+    assert svc.health()["default_ranker"] == "model"
+
+    now = 1_700_000_000
+    svc.upsert_user("u_cold", now - 1000)
+    svc.upsert_user("u_warm", now - 1000)
+    svc.upsert_user("a1", now - 1000)
+    svc.create_post("p_hist", "a1", now - 900, topic="t1", moderation_action="ALLOW")
+    svc.create_post("p1", "a1", now - 100, topic="t1", moderation_action="ALLOW")
+    svc.record_impression("imp-1", "u_warm", "p_hist", now - 800)
+
+    # Cold-start user without ranker -> still newest
+    assert svc.rank("u_cold", now=now)["ranker_used"] == "newest"
+    # Warm user without ranker -> uses promoted model!
+    assert svc.rank("u_warm", now=now)["ranker_used"] == "model"
+    # Explicit ranker="heuristic" -> stays heuristic
+    assert svc.rank("u_warm", now=now, ranker="heuristic")["ranker_used"] == "heuristic"
+
+
+
 
 
