@@ -1,6 +1,8 @@
 """Client gọi Recommendation Service (và tùy chọn Moderation Service). Không import Streamlit."""
 from __future__ import annotations
 
+import hashlib
+
 import httpx
 
 DEFAULT_REC_URL = "http://127.0.0.1:8100"
@@ -56,7 +58,9 @@ class NewsfeedClient:
         return self._call(self._rec, "recommendation service", "POST", "/rank", json=payload).json()
 
     def moderate_text(self, text: str, content_id: str = "demo-post") -> dict:
-        payload = {"content_id": content_id, "text": text}
+        # Service coi (content_id, version) là bất biến: mỗi câu khác nhau phải là một nội dung khác.
+        digest = hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()[:16]
+        payload = {"content_id": f"{content_id}-{digest}", "text": text}
         return self._call(self._mod, "moderation service", "POST", "/moderate", json=payload).json()
 
 

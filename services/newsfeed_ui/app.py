@@ -16,7 +16,9 @@ import streamlit as st  # noqa: E402
 
 from services.newsfeed_ui import client as ui_client  # noqa: E402
 from services.newsfeed_ui.client import DEFAULT_MOD_URL, DEFAULT_REC_URL, UiError  # noqa: E402
+from src.moderation.policy import load_policy  # noqa: E402
 
+ACTIONS = tuple(load_policy()["actions"])
 GROUP_LABELS = {
     "friendship": "Quan hệ bạn bè",
     "author_history": "Lịch sử với tác giả",
@@ -47,17 +49,38 @@ def _format_reasons(reasons: list[dict]) -> str:
     return "Lý do chính: " + "; ".join(parts)
 
 
-def _render_feed_items(items: list[dict], show_reasons: bool) -> None:
+def _render_feed_items(items: list[dict], show_reasons: bool, show_score: bool = True) -> None:
     if not items:
         st.info("Không có bài viết nào trong feed.")
         return
     for rank_idx, item in enumerate(items, start=1):
         badge = " [DEMOTE]" if item.get("demoted") else ""
-        st.text(f"#{rank_idx}  Bài #{item['post_id']}  |  điểm: {item['score']:.4f}{badge}")
+        # Xếp theo thời gian thì "điểm" chỉ là mốc giây, không đáng hiển thị
+        score = f"  |  điểm: {item['score']:.4f}" if show_score else ""
+        st.text(f"#{rank_idx}  Bài #{item['post_id']}{score}{badge}")
         if "facts" in item:
             st.caption(_format_facts(item["facts"]))
         if show_reasons and "reasons" in item:
             st.caption(_format_reasons(item["reasons"]))
+
+
+def _ask_moderation(client, mod_url: str) -> None:
+    """Callback: chạy trước khi vẽ lại, nên đặt được giá trị cho ô chọn hành động."""
+    text = st.session_state.get("mod_text", "")
+    if not text.strip():
+        st.session_state["mod_message"] = ("warning", "Hãy nhập văn bản trước khi gọi /moderate.", "")
+        return
+    try:
+        res = client.moderate_text(text, content_id=f"post-{st.session_state.get('mod_post_id')}")
+    except UiError as e:
+        st.session_state["mod_message"] = (
+            "error", f"Không gọi được Moderation Service (kiểm tra service ở {mod_url}): {e}", "")
+        return
+    action = str(res.get("action", ""))
+    if action in ACTIONS:
+        st.session_state["mod_action"] = action
+    detail = f"Văn bản đã gửi: {text}\nChi tiết: label={res.get('label')}, p_toxic={res.get('p_toxic')}"
+    st.session_state["mod_message"] = ("success", f"Moderation service trả về hành động: {action}", detail)
 
 
 def main() -> None:
@@ -122,11 +145,12 @@ def main() -> None:
         st.subheader("Feed LambdaMART (kèm giải thích)")
         if model_feed.get("degraded"):
             st.warning("Mô hình đang ở chế độ fallback (mới nhất).")
-        _render_feed_items(model_feed.get("items", []), show_reasons=True)
+        _render_feed_items(model_feed.get("items", []), show_reasons=True,
+                           show_score=not model_feed.get("degraded"))
 
     with col_newest:
         st.subheader("Feed Mới nhất (ranker='newest')")
-        _render_feed_items(newest_feed.get("items", []), show_reasons=False)
+        _render_feed_items(newest_feed.get("items", []), show_reasons=False, show_score=False)
 
     st.divider()
     st.subheader("Kiểm duyệt tác động lên feed")
@@ -136,26 +160,20 @@ def main() -> None:
         return
 
     selected_post = st.selectbox("Chọn một bài trong feed LambdaMART", options=feed_posts, key="mod_post_id")
-    default_actions = ["ALLOW", "DEMOTE", "REVIEW", "REMOVE"]
-    detected = st.session_state.get("mod_detected_action")
-    default_idx = default_actions.index(detected) if detected in default_actions else 1
-    chosen_action = st.selectbox("Hành động kiểm duyệt áp lên bài đã chọn",
-                                 options=default_actions, index=default_idx, key="mod_action")
+    if "mod_action" not in st.session_state:
+        st.session_state["mod_action"] = "DEMOTE"
+    chosen_action = st.selectbox("Hành động kiểm duyệt áp lên bài đã chọn", options=list(ACTIONS),
+                                 key="mod_action")
 
-    mod_text = st.text_area("Hoặc nhập văn bản mẫu để gọi /moderate thật (tùy chọn)", value="", key="mod_text")
-    if st.button("Gọi /moderate để lấy hành động thật", key="btn_moderate"):
-        if not mod_text.strip():
-            st.warning("Hãy nhập văn bản trước khi gọi /moderate.")
-        else:
-            st.text(f"Văn bản đã gửi: {mod_text}")
-            try:
-                res = client.moderate_text(mod_text, content_id=f"post-{selected_post}")
-                action = str(res.get("action", "ALLOW"))
-                st.session_state["mod_detected_action"] = action
-                st.success(f"Moderation service trả về hành động: {action}")
-                st.text(f"Chi tiết /moderate: action={action}, label={res.get('label')}, p_toxic={res.get('p_toxic')}")
-            except UiError as e:
-                st.error(f"Không gọi được Moderation Service (kiểm tra service ở {mod_url}): {e}")
+    st.text_area("Hoặc nhập văn bản mẫu để gọi /moderate thật (tùy chọn)", value="", key="mod_text")
+    st.button("Gọi /moderate để lấy hành động thật", key="btn_moderate",
+              on_click=_ask_moderation, args=(client, mod_url))
+    message = st.session_state.pop("mod_message", None)
+    if message:
+        kind, headline, detail = message
+        getattr(st, kind)(headline)
+        if detail:
+            st.text(detail)  # văn bản người dùng nhập: chỉ hiển thị thô
 
     if st.button("Xếp lại với kiểm duyệt", key="btn_rerank_mod"):
         cands = [
