@@ -19,7 +19,7 @@ BACKEND = secrets.token_hex(16)
 LIMIT = load_config("service")["limits"]["max_body_bytes"]
 BACKEND_CALLS = [
     ("post", "/moderate", {"content_id": "c", "text": "chào"}), ("post", "/events", {"content_id": "e", "text": "chào"}),
-    ("post", "/cases/1/appeal", {"reason": "r"}), ("post", "/cases/1/report", {"reason": "r"}),
+    ("post", "/cases/1/appeal", {"reason": "r"}), ("post", "/cases/1/report", {"reporter_id": "u1", "reason": "r"}),
 ]
 
 
@@ -126,7 +126,7 @@ def test_older_database_is_migrated_keeping_data_and_a_backup(tmp_path, version)
     old = sqlite3.connect(backups[0])
     assert old.execute("PRAGMA user_version").fetchone()[0] == version
     old.close()
-    assert store.add_report(case["id"], "r")["status"] == "open"  # chức năng mới dùng được
+    assert store.add_report(case["id"], "r", "u1")["status"] == "open"  # chức năng mới dùng được
 
 
 def test_migrated_database_is_usable_by_the_service(tmp_path):

@@ -174,17 +174,21 @@ def test_proactive_rate_counts_what_the_system_caught_before_any_user_report(tmp
     missed = svc.moderate("b", "máy bỏ sót")["case_id"]
     fine = svc.moderate("c", "bình thường")["case_id"]
     assert svc.queue()["total"] == 1
-    svc.report_content(missed, "người dùng báo cáo")
+    n_reopen = svc.cfg["reports"]["reopen_threshold"]
+    for i in range(n_reopen):
+        svc.report_content(missed, "người dùng báo cáo", f"u{i}")
     assert svc.queue()["total"] == 2, "báo cáo đưa nội dung đã cho qua vào hàng đợi"
     svc.review(caught, "REMOVE", "OFFENSIVE", "r", "m")
     svc.review(missed, "REMOVE", "OFFENSIVE", "r", "m")
     s = svc.ops_summary()
     assert (s["restricted_by_moderator"], s["restricted_found_by_machine"]) == (2, 1)
-    assert s["user_reports"] == 1 and s["proactive_rate"] == 0.5
-    assert svc.report_content(fine, "x")["status"] == "open"
+    assert s["user_reports"] == n_reopen and s["proactive_rate"] == 0.5
+    for i in range(n_reopen - 1):
+        assert svc.report_content(fine, "x", f"u{i}")["status"] == "closed"
+    assert svc.report_content(fine, "x", f"u{n_reopen - 1}")["status"] == "open"
     svc.review(fine, "ALLOW", "CLEAN", "ổn", "m")
     assert svc.ops_summary()["restricted_by_moderator"] == 2
-    assert svc.report_content(fine, "lại báo")["status"] == "resolved"
+    assert svc.report_content(fine, "lại báo", "u_after")["status"] == "resolved"
 
 
 def test_overturned_removals_do_not_count_in_proactive_rate(tmp_path):
@@ -219,8 +223,8 @@ def test_prevalence_sample_and_report_endpoints(tmp_path, monkeypatch):
     assert a == client.get("/export/sample?n=5&seed=1", headers=auth).json()["items"] and len(a) == 5
     assert a != client.get("/export/sample?n=5&seed=2", headers=auth).json()["items"]
     assert set(a[0]) == {"case_id", "text"}
-    assert client.post("/cases/1/report", json={"reason": "spam"}).status_code == 201
-    assert client.post("/cases/999/report", json={"reason": "x"}).status_code == 404
+    assert client.post("/cases/1/report", json={"reporter_id": "u1", "reason": "spam"}).status_code == 201
+    assert client.post("/cases/999/report", json={"reporter_id": "u1", "reason": "x"}).status_code == 404
     path = tmp_path / "sample.csv"
     prevalence_script.write_sample(a, path)
     df = pd.read_csv(path, encoding="utf-8", keep_default_na=False)

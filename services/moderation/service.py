@@ -89,6 +89,14 @@ def validate_service_config(cfg: dict, policy: dict) -> None:
         raise ValueError("queue.p_floor phải trong (0, 1] và queue.age_scale_hours phải > 0")
     if not 1 <= q["default_limit"] <= q["max_limit"]:
         raise ValueError("queue: cần 1 <= default_limit <= max_limit")
+    rw = q.get("report_weight")
+    if isinstance(rw, bool) or not isinstance(rw, numbers.Real) or not math.isfinite(rw) or rw < 0:
+        raise ValueError("queue.report_weight phải là số hữu hạn >= 0")
+    rep = cfg.get("reports", {})
+    if type(rep.get("reopen_threshold")) is not int or rep["reopen_threshold"] < 1:
+        raise ValueError("reports.reopen_threshold phải là số nguyên >= 1")
+    if type(cfg["limits"].get("max_reporter_id_chars")) is not int or cfg["limits"]["max_reporter_id_chars"] < 1:
+        raise ValueError("limits.max_reporter_id_chars phải là số nguyên >= 1")
     for a in cfg["review"]["actions"]:
         known("review.actions", a)
 
@@ -270,9 +278,11 @@ class ModerationService:
         return appeal
 
     # --- báo cáo người dùng, prevalence, proactive ---------------------------------
-    def report_content(self, case_id: int, reason: str) -> dict:
+    def report_content(self, case_id: int, reason: str, reporter_id: str) -> dict:
+        self._text_field("reporter_id", reporter_id, self.cfg["limits"]["max_reporter_id_chars"])
         self._text_field("reason", reason, self.cfg["review"]["max_reason_chars"])
-        result = self.store.add_report(case_id, reason)
+        result = self.store.add_report(case_id, reason, reporter_id,
+                                       reopen_threshold=self.cfg["reports"]["reopen_threshold"])
         if result is None:
             raise CaseNotFound(case_id)
         return result
@@ -309,7 +319,8 @@ class ModerationService:
             age = max(0.0, now - c["created_at"]) / 3600
             p = q["p_floor"] if c["p_toxic"] is None else max(c["p_toxic"], q["p_floor"])
             c["age_hours"] = age
-            c["priority"] = q["severity"][c["label"]] * p * (1 + age / q["age_scale_hours"])
+            c["priority"] = (q["severity"][c["label"]] * p * (1 + age / q["age_scale_hours"])
+                             + q["report_weight"] * c["report_count"])
             items.append(c)
         items.sort(key=lambda c: (-c["priority"], c["case_id"]))
         return {"total": len(items), "items": items[offset:offset + limit]}

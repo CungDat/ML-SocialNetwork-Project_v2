@@ -14,11 +14,14 @@ from typing import Callable
 
 TABLES = ("moderation_cases", "decisions", "reviews", "model_versions", "rulesets", "jobs", "strikes", "appeals", "user_reports")
 
-SCHEMA_VERSION = 4  # tăng khi đổi cột/ràng buộc và thêm bước vào MIGRATIONS; phiên bản lạ bị từ chối, không tự sửa
-# MIGRATIONS[v]: các lcâu lệnh đưa DB từ phiên bản v lên v+1. Bảng/chỉ mục/trigger mới do SCHEMA (IF NOT EXISTS) tạo.
+SCHEMA_VERSION = 5  # tăng khi đổi cột/ràng buộc và thêm bước vào MIGRATIONS; phiên bản lạ bị từ chối, không tự sửa
+# MIGRATIONS[v]: các câu lệnh đưa DB từ phiên bản v lên v+1. Bảng/chỉ mục/trigger mới do SCHEMA (IF NOT EXISTS) tạo.
 MIGRATIONS: dict[int, list[str]] = {
     2: ["ALTER TABLE moderation_cases ADD COLUMN author_id TEXT"],  # v3: strike theo tác giả (+ bảng strikes, appeals)
-    3: [],                                                           # v4: bảng user_reports
+    3: ["CREATE TABLE IF NOT EXISTS user_reports ("
+        "id INTEGER PRIMARY KEY, case_id INTEGER NOT NULL REFERENCES moderation_cases(id), "
+        "reason TEXT NOT NULL, created_at REAL NOT NULL)"],          # v4: bảng user_reports
+    4: ["ALTER TABLE user_reports ADD COLUMN reporter_id TEXT"],     # v5: reporter_id + UNIQUE(case_id, reporter_id)
 }
 
 SCHEMA = """
@@ -101,9 +104,12 @@ CREATE TABLE IF NOT EXISTS appeals (
 CREATE TABLE IF NOT EXISTS user_reports (
     id INTEGER PRIMARY KEY,
     case_id INTEGER NOT NULL REFERENCES moderation_cases(id),
+    reporter_id TEXT,
     reason TEXT NOT NULL,
-    created_at REAL NOT NULL
+    created_at REAL NOT NULL,
+    UNIQUE (case_id, reporter_id)
 );
+CREATE UNIQUE INDEX IF NOT EXISTS ix_user_reports_case_reporter ON user_reports(case_id, reporter_id);
 CREATE INDEX IF NOT EXISTS ix_strikes_author ON strikes(author_id);
 CREATE TRIGGER IF NOT EXISTS strikes_no_delete BEFORE DELETE ON strikes
     BEGIN SELECT RAISE(ABORT, 'strikes không được xóa'); END;
@@ -131,6 +137,10 @@ class AppealNotAllowed(RuntimeError):
 
 class CaseNotOpen(RuntimeError):
     """Case không ở trạng thái open (chưa từng vào hàng đợi hoặc đã có người duyệt) (API: 409)."""
+
+
+class DuplicateReport(RuntimeError):
+    """Cùng người báo cáo đã báo cáo case này (API: 409)."""
 
 
 class Store:
@@ -279,9 +289,10 @@ class Store:
             return self._case(con, "id=?", (case_id,)), True
 
     def open_cases(self) -> list[dict]:
-        """Case đang chờ duyệt kèm quyết định máy mới nhất."""
+        """Case đang chờ duyệt kèm quyết định máy mới nhất và số báo cáo."""
         sql = ("SELECT c.id AS case_id, c.content_id, c.content_version, c.text, c.created_at, "
-               "d.action, d.label, d.zone, d.p_toxic, d.degraded "
+               "d.action, d.label, d.zone, d.p_toxic, d.degraded, "
+               "(SELECT COUNT(*) FROM user_reports r WHERE r.case_id = c.id) AS report_count "
                "FROM moderation_cases c JOIN decisions d "
                "ON d.id = (SELECT MAX(id) FROM decisions WHERE case_id = c.id) "
                "WHERE c.status = 'open'")
@@ -434,17 +445,23 @@ class Store:
                     for r in con.execute(sql, (after, limit))]
 
     # --- báo cáo của người dùng, mẫu prevalence, proactive ------------------------
-    def add_report(self, case_id: int, reason: str) -> dict | None:
-        """Ghi báo cáo; case đang closed được đưa vào hàng đợi."""
+    def add_report(self, case_id: int, reason: str, reporter_id: str, reopen_threshold: int = 1) -> dict | None:
+        """Ghi báo cáo gắn với reporter_id; case đang closed chỉ mở lại khi đủ reopen_threshold người báo cáo độc lập."""
         with self._transaction(write=True) as con:
             row = con.execute("SELECT status FROM moderation_cases WHERE id=?", (case_id,)).fetchone()
             if row is None:
                 return None
-            con.execute("INSERT INTO user_reports (case_id, reason, created_at) VALUES (?, ?, ?)",
-                        (case_id, reason, self.clock()))
-            status = "open" if row["status"] == "closed" else row["status"]
-            con.execute("UPDATE moderation_cases SET status=? WHERE id=?", (status, case_id))
-            return {"case_id": case_id, "status": status}
+            if con.execute("SELECT 1 FROM user_reports WHERE case_id=? AND reporter_id=?",
+                           (case_id, reporter_id)).fetchone():
+                raise DuplicateReport("người dùng đã báo cáo case này")
+            con.execute("INSERT INTO user_reports (case_id, reporter_id, reason, created_at) VALUES (?, ?, ?, ?)",
+                        (case_id, reporter_id, reason, self.clock()))
+            reporters = con.execute("SELECT COUNT(DISTINCT reporter_id) FROM user_reports WHERE case_id=?",
+                                    (case_id,)).fetchone()[0]
+            status = "open" if (row["status"] == "closed" and reporters >= reopen_threshold) else row["status"]
+            if status != row["status"]:
+                con.execute("UPDATE moderation_cases SET status=? WHERE id=?", (status, case_id))
+            return {"case_id": case_id, "status": status, "report_count": reporters}
 
     def all_case_ids(self) -> list[int]:
         with self._transaction(write=False) as con:

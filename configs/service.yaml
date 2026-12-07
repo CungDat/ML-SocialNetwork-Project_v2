@@ -6,6 +6,7 @@ limits:
   max_chars: 2000                  # khớp preprocess.max_chars của configs/data.yaml
   max_content_id_chars: 200
   max_author_id_chars: 200
+  max_reporter_id_chars: 200
   max_body_bytes: 32768            # chặn trước khi đọc body; đủ cho max_chars ký tự dạng escape JSON
 scorer:
   kind: tfidf                      # tfidf | phobert
@@ -40,13 +41,16 @@ ui:
   url: http://127.0.0.1:8000
   page_size: 20
 queue_actions: [REVIEW, REMOVE]    # hành động đưa case vào hàng đợi moderator
-# Ưu tiên = severity[label] * max(p_toxic, p_floor) * (1 + tuổi_giờ / age_scale_hours). Hệ số là BẢN NHÁP.
+# Ưu tiên = severity[label] * max(p_toxic, p_floor) * (1 + tuổi_giờ / age_scale_hours) + report_weight * số_báo_cáo. Hệ số là BẢN NHÁP.
 queue:
   severity: {CLEAN: 0.5, OFFENSIVE: 1.0, HATE: 2.0}
   p_floor: 0.5                     # cũng dùng khi không có p (fallback)
   age_scale_hours: 24
+  report_weight: 0.25              # trọng số cộng thêm vào priority cho mỗi báo cáo độc lập
   default_limit: 20
   max_limit: 100
+reports:
+  reopen_threshold: 3              # case closed chỉ mở lại khi đủ N người báo cáo độc lập
 review:
   actions: [ALLOW, LABEL, DEMOTE, REMOVE]   # moderator phải kết luận, không có REVIEW
   max_reason_chars: 1000

@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt, StrictStr
 from src.common.config import load_config
 from services.moderation.factory import build_service
 from services.moderation.service import CaseNotFound, IdempotencyConflict, InvalidContent, ModerationService
-from services.moderation.store import AppealNotAllowed, CaseNotOpen, StoreError
+from services.moderation.store import AppealNotAllowed, CaseNotOpen, DuplicateReport, StoreError
 from services.moderation.worker import Worker
 from services.security import BodyLimitMiddleware, bearer_dependency, usable_token
 
@@ -39,6 +39,12 @@ class ModerateIn(BaseModel):
 
 class AppealIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    reason: StrictStr
+
+
+class ReportIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reporter_id: StrictStr
     reason: StrictStr
 
 
@@ -117,6 +123,7 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
     app.add_exception_handler(IdempotencyConflict, handler(409))
     app.add_exception_handler(CaseNotOpen, handler(409))
     app.add_exception_handler(AppealNotAllowed, handler(409))
+    app.add_exception_handler(DuplicateReport, handler(409))
     app.add_exception_handler(CaseNotFound, handler(404, "không có case"))
 
     @app.exception_handler(StoreError)
@@ -152,8 +159,8 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
         return service.appeal(case_id, body.reason)
 
     @app.post("/cases/{case_id}/report", status_code=201, dependencies=[Depends(backend)])
-    def report_content(body: AppealIn, case_id: int = Path(ge=1, le=MAX_ID)) -> dict:
-        return service.report_content(case_id, body.reason)
+    def report_content(body: ReportIn, case_id: int = Path(ge=1, le=MAX_ID)) -> dict:
+        return service.report_content(case_id, body.reason, body.reporter_id)
 
     @app.get("/export/sample", dependencies=[Depends(moderator)])
     def sample(n: int = Query(ge=1, le=10000), seed: int = Query(default=0, ge=0, le=MAX_ID)) -> dict:
