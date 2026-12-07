@@ -113,4 +113,4 @@ def load_active_model(registry_dir: Path):
         return _Model(booster), bid, None
     except Exception as e:
         log.exception("Không nạp được mô hình live đã promote; chuyển về heuristic")
-        return None, bid, f"{type(e).__name__}: {e}"
+        return None, bid, type(e).__name__  # chi tiết chỉ ở log: /health không cần token
