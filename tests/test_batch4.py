@@ -238,3 +238,81 @@ def test_g2_live_ranking_cold_start_heuristic_explain_fail_closed_diversity_demo
     assert stats["by_ranker"]["heuristic"]["clicks"] == 1
     assert stats["by_ranker"]["newest"]["feeds"] == 1
 
+
+# --- G4: Train live ranker & promote-feed --------------------------------------
+
+def test_g4_train_live_ranker_refuses_too_little_data_and_trains_then_promotes(tmp_path):
+    import json
+    import scripts.promote_feed as promote_feed
+    import scripts.train_live_ranker as train_live
+    from services.recommendation.factory import build_live_service
+    from services.recommendation.live_store import LiveFeedStore
+    from src.newsfeed import live_registry
+    import tasks
+
+    db_path = tmp_path / "live.sqlite"
+    reg_dir = tmp_path / "registry"
+    store = LiveFeedStore(db_path)
+
+    # 1. Empty/tiny DB -> exit code 2 (refused)
+    store.upsert_user("u0", 1_700_000_000)
+    assert train_live.main(["--db", str(db_path), "--registry", str(reg_dir)]) == 2
+    assert live_registry.active_id(reg_dir) is None
+
+    # 2. Populate synthetic live log with enough users/sessions/clicks spaced > label_window_s
+    t0 = 1_700_000_000
+    for i in range(8):
+        store.upsert_user(f"u{i}", t0)
+    for i in range(6):
+        store.add_friendship(f"u{i}", f"u{i + 1}", t0)
+    for p in range(20):
+        store.create_post(f"p{p}", f"u{p % 8}", f"t{p % 4}", t0 + p * 10, "ALLOW")
+
+    # 30 sessions spaced 2 hours apart (7200s > 3600s label_window_s), 4 impressions per session, 1-2 clicks each
+    eid = 0
+    for s in range(30):
+        st = t0 + 10_000 + s * 7200
+        uid = f"u{s % 8}"
+        req_id = f"req-{s}"
+        posts_in_s = [f"p{(s + j) % 20}" for j in range(4)]
+        store.record_feed_request(req_id, uid, "heuristic", st, posts_in_s)
+        for pos, pid in enumerate(posts_in_s):
+            eid += 1
+            store.record_impression(f"imp-{eid}", uid, pid, st, request_id=req_id, position=pos)
+            if pos == 0 or (s % 2 == 0 and pos == 1):
+                store.record_event(f"clk-{eid}", uid, pid, "click", st + 30, request_id=req_id)
+
+    code = train_live.main([
+        "--db", str(db_path), "--registry", str(reg_dir), "--bundle-id", "live-v1",
+    ])
+    assert code == 0
+    # Must NOT auto-activate!
+    assert live_registry.active_id(reg_dir) is None
+    cand_dir = live_registry.candidate_dir(reg_dir, "live-v1")
+    assert (cand_dir / "ranker.txt").exists() and (cand_dir / "metrics.json").exists()
+    val_metrics = json.loads((cand_dir / "metrics.json").read_text(encoding="utf-8"))
+    assert "val" in val_metrics and "ndcg@10" in val_metrics["val"]
+
+    # 3. promote-feed without --yes only prints, does NOT activate
+    assert promote_feed.main(["live-v1", "--registry", str(reg_dir)]) == 0
+    assert live_registry.active_id(reg_dir) is None
+
+    # 4. promote-feed --yes activates live-v1, and LiveRecommendationService can now run ranker="model"
+    assert promote_feed.main(["live-v1", "--yes", "--registry", str(reg_dir)]) == 0
+    assert live_registry.active_id(reg_dir) == "live-v1"
+
+    rec_cfg = _live_cfg(tmp_path)
+    svc = build_live_service(rec_cfg=rec_cfg, newsfeed_cfg=load_config("newsfeed"))
+    assert svc.model is not None and svc.model_id == "live-v1"
+    ranked = svc.rank("u0", now=t0 + 20_000, limit=3, explain=True, ranker="model")
+    assert ranked["ranker_used"] == "model"
+    assert ranked["simulated"] is False
+
+    # 5. Rollback --yes reverts to None
+    assert promote_feed.main(["--rollback", "--yes", "--registry", str(reg_dir)]) == 0
+    assert live_registry.active_id(reg_dir) is None
+
+    # 6. tasks.py exposes promote-feed
+    assert hasattr(tasks, "cmd_promote_feed")
+
+
