@@ -1,0 +1,72 @@
+{
+  "meta": {
+    "dataset": "gold",
+    "split": "dev",
+    "synthetic": false,
+    "model_version": "phobert_vihos",
+    "thresholds_status": "chosen_on_gold",
+    "model": "phobert+calibration+decision",
+    "n_rules": 3,
+    "seed": 42,
+    "created_at": "2026-12-07T13:46:52.071340+00:00",
+    "reportable": true,
+    "git_commit": "5d6a26c8e752961acbb64b5beccec807a06b8954",
+    "git_dirty": false,
+    "config_sha256": "65168c87a78d79e82e442cfdd033166fba7428bcd3e19283c6574ba61818f63d"
+  },
+  "metrics": {
+    "evaluated": true,
+    "n": 300,
+    "n_rules": 3,
+    "thresholds_status": "chosen_on_gold",
+    "is_new_account": false,
+    "config_hash": "0faeec61bf9418cb629dea05faf074e057ce56037df79496a570c488c542462e",
+    "any_action": {
+      "tp": 6,
+      "fp": 27,
+      "fn": 1,
+      "tn": 266,
+      "precision": 0.18181818181818182,
+      "recall": 0.8571428571428571,
+      "f1": 0.30000000000000004,
+      "accuracy": 0.9066666666666666
+    },
+    "hard_action": {
+      "tp": 6,
+      "fp": 12,
+      "fn": 1,
+      "tn": 281,
+      "precision": 0.3333333333333333,
+      "recall": 0.8571428571428571,
+      "f1": 0.48,
+      "accuracy": 0.9566666666666667
+    },
+    "actions": {
+      "ALLOW": {
+        "n": 267,
+        "toxic_rate": 0.003745318352059925
+      },
+      "LABEL": {
+        "n": 0,
+        "toxic_rate": null
+      },
+      "DEMOTE": {
+        "n": 15,
+        "toxic_rate": 0.0
+      },
+      "REVIEW": {
+        "n": 18,
+        "toxic_rate": 0.3333333333333333
+      },
+      "REMOVE": {
+        "n": 0,
+        "toxic_rate": null
+      }
+    },
+    "labels": {
+      "CLEAN": 267,
+      "OFFENSIVE": 33
+    },
+    "label_source_rule": 0
+  }
+}

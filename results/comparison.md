@@ -10,7 +10,8 @@
 | TF-IDF + LR | ViHOS test | 1633 | 0.8653 | 0.8652 | 0.8618 | 0.9401 | 0.0807 | 0.0220 |
 | TF-IDF + LR | Gold dev | 300 | 0.9133 | 0.6158 | 0.2778 | 0.5474 | 0.0566 | 0.0220 |
 | TF-IDF + LR | Gold test | 300 | 0.8767 | 0.5157 | 0.0976 | 0.2465 | 0.0375 | 0.0220 |
-| PhoBERT | ViHOS test | 1633 | 0.8861 | 0.8861 | 0.8842 | 0.9552 | 0.0495 | 0.0284 |
+| PhoBERT | ViHOS test | 1633 | 0.8788 | 0.8786 | 0.8745 | 0.9541 | 0.0287 | 0.0211 |
+| PhoBERT | Gold dev | 300 | 0.9067 | 0.6250 | 0.3000 | 0.6225 | 0.0326 | 0.0211 |
 | Pipeline (mọi hành động khác ALLOW) | ViHOS test | 1633 | 0.8653 | 0.8652 | 0.8618 | - | - | - |
 | Pipeline (mọi hành động khác ALLOW) | Gold dev | 300 | 0.9133 | 0.6158 | 0.2778 | - | - | - |
 | Pipeline (mọi hành động khác ALLOW) | Gold test | 300 | 0.8767 | 0.5157 | 0.0976 | - | - | - |
@@ -30,7 +31,8 @@ ECE thô là ECE theo độ tin cậy của lớp dự đoán (`evaluate.py`); E
 | TF-IDF + LR | ViHOS test | 0.8586 | 0.8717 | 0.0633 | 0.2605 | 0.4265 |
 | TF-IDF + LR | Gold dev | 0.7143 | 0.9181 | 0.0810 | 0.3146 | 0.4921 |
 | TF-IDF + LR | Gold test | 0.2857 | 0.8908 | 0.0257 | 0.1210 | 0.2252 |
-| PhoBERT | ViHOS test | 0.8886 | 0.8837 | 0.0716 | 0.2868 | 0.4591 |
+| PhoBERT | ViHOS test | 0.8636 | 0.8933 | 0.0756 | 0.2987 | 0.4735 |
+| PhoBERT | Gold dev | 0.8571 | 0.9078 | 0.0859 | 0.3287 | 0.5082 |
 | Pipeline (mọi hành động khác ALLOW) | ViHOS test | 0.8586 | 0.8717 | 0.0633 | 0.2605 | 0.4265 |
 | Pipeline (mọi hành động khác ALLOW) | Gold dev | 0.7143 | 0.9181 | 0.0810 | 0.3146 | 0.4921 |
 | Pipeline (mọi hành động khác ALLOW) | Gold test | 0.2857 | 0.8908 | 0.0257 | 0.1210 | 0.2252 |
@@ -63,14 +65,14 @@ Văn bản ViHOS test thật, biến đổi tự động có seed; Δ là thay �
 
 ## 4. Chưa có số liệu
 
-- **PhoBERT** trên **Gold dev**: test vàng chưa gán (Slice 1.4)
 - **PhoBERT** trên **Gold test**: test vàng chưa gán (Slice 1.4)
 
 ## Phụ lục: mọi kết quả phân loại reportable
 
 | Mô hình | Dữ liệu | Split | n | Accuracy | Macro-F1 | F1 (độc hại) | PR-AUC | ECE |
 |---|---|---|---|---|---|---|---|---|
-| vinai/phobert-base | vihos | test | 1633 | 0.8861 | 0.8861 | 0.8842 | 0.9552 | 0.0495 |
+| phobert | gold | dev | 300 | 0.9067 | 0.6250 | 0.3000 | 0.6225 | 0.0326 |
+| vinai/phobert-base | vihos | test | 1633 | 0.8788 | 0.8786 | 0.8745 | 0.9541 | 0.0287 |
 | tfidf_char_word_lr | gold | dev | 300 | 0.9133 | 0.6158 | 0.2778 | 0.5474 | 0.0566 |
 | tfidf_char_word_lr | gold | test | 300 | 0.8767 | 0.5157 | 0.0976 | 0.2465 | 0.0375 |
 | tfidf_char_word_lr | vihos | test | 1633 | 0.8653 | 0.8652 | 0.8618 | 0.9401 | 0.0807 |
