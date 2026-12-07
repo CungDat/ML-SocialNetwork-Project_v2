@@ -87,6 +87,19 @@ def cmd_merge_gold(a: argparse.Namespace) -> int:
     return run("scripts/merge_gold.py", *(["--force"] if a.force else []))
 
 
+def cmd_redact(a: argparse.Namespace) -> int:
+    extra: list[str] = []
+    if a.db is not None:
+        extra += ["--db", a.db]
+    if a.days is not None:
+        extra += ["--days", str(a.days)]
+    if a.dry_run:
+        extra.append("--dry-run")
+    if a.enable:
+        extra.append("--enable")
+    return run("scripts/redact_pii.py", *extra)
+
+
 def cmd_smoke(_: argparse.Namespace) -> int:
     return run("scripts/smoke.py")
 
@@ -215,6 +228,12 @@ def main() -> int:
     p = sub.add_parser("merge-gold", help="ghép bảng của hai người gán")
     p.add_argument("--force", action="store_true")
     p.set_defaults(fn=cmd_merge_gold)
+    p = sub.add_parser("redact", help="che văn bản cá nhân của case đã đóng quá N ngày")
+    p.add_argument("--db")
+    p.add_argument("--days", type=float)
+    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--enable", action="store_true")
+    p.set_defaults(fn=cmd_redact)
     sub.add_parser("smoke").set_defaults(fn=cmd_smoke)
     sub.add_parser("lint").set_defaults(fn=cmd_lint)
     sub.add_parser("clean").set_defaults(fn=cmd_clean)

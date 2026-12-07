@@ -104,6 +104,12 @@ def validate_service_config(cfg: dict, policy: dict) -> None:
         raise ValueError("auth.require_tokens phải là bool")
     if not isinstance(auth.get("require_tokens_env"), str) or not auth["require_tokens_env"].strip():
         raise ValueError("auth.require_tokens_env phải là tên biến môi trường không rỗng")
+    ret = cfg.get("retention", {})
+    if not isinstance(ret.get("enabled"), bool):
+        raise ValueError("retention.enabled phải là bool")
+    days = ret.get("redact_after_days")
+    if isinstance(days, bool) or not isinstance(days, numbers.Real) or not math.isfinite(days) or days <= 0:
+        raise ValueError("retention.redact_after_days phải là số hữu hạn > 0")
     for a in cfg["review"]["actions"]:
         known("review.actions", a)
 

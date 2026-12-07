@@ -103,6 +103,7 @@ def build_old_db(path, version):
     con.execute("INSERT INTO moderation_cases (content_id, content_version, text, text_sha256, is_new_account, status, "
                 "created_at) VALUES ('c', 1, 'nội dung cũ', 'h', 0, 'closed', 1.0)")
     con.execute("DROP TABLE user_reports")
+    con.execute("ALTER TABLE moderation_cases DROP COLUMN redacted_at")
     if version <= 2:
         for table in ("strikes", "appeals"):
             con.execute(f"DROP TABLE {table}")

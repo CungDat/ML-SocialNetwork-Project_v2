@@ -18,7 +18,7 @@ Hai token khác nhau; token này không mở được endpoint của token kia. 
 
 ## Cơ sở dữ liệu
 - SQLite, một file (mặc định trong `var/`, Docker: volume `moderation-db`). Chứa **văn bản người dùng**: bảo vệ như dữ liệu cá nhân, sao lưu có mã hóa.
-- Bảng `decisions`, `reviews`, `strikes`, `appeals` chỉ thêm (trigger chặn sửa/xóa). Chưa có cơ chế xóa theo yêu cầu hoặc hết hạn lưu trữ: cần quyết định chính sách trước khi nhận dữ liệu thật.
+- Bảng `decisions`, `reviews`, `strikes`, `appeals` chỉ thêm (trigger chặn sửa/xóa). Lệnh che văn bản cá nhân cho case đã đóng quá hạn lưu trữ (`configs/service.yaml: retention`, mặc định tắt): `python tasks.py redact --dry-run` (xem trước) hoặc `python tasks.py redact --enable --days 90` (thay `text` bằng `[REDACTED]`, ghi `redacted_at`, giữ nguyên `text_sha256` và nhật ký `decisions`/`reviews`).
 - **Nâng schema:** khi mở DB cũ (v2, v3), service sao lưu thành `<file>.bak-v<phiên bản>-<thời điểm>` rồi nâng từng bậc trong một giao dịch; lỗi thì hoàn tác. DB v0/v1 hoặc mới hơn bản mã bị từ chối, không đụng tới. Sau khi nâng, giữ bản sao lưu đến khi kiểm tra xong, rồi xóa tay.
 - Sao lưu định kỳ: dừng service hoặc dùng `sqlite3 <db> ".backup <đích>"` (an toàn với WAL).
 

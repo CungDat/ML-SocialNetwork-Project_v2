@@ -74,3 +74,6 @@ fallback:
     OFFENSIVE: {action: LABEL}
   no_hit: {action: ALLOW}
   rescore: true                    # ghi job chấm lại cho worker
+retention:
+  enabled: false                   # mặc định tắt; bật true (hoặc thêm --enable) để che văn bản case đã đóng
+  redact_after_days: 90            # case đã đóng (closed/resolved, không có kháng nghị mở) quá N ngày -> [REDACTED]

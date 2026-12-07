@@ -726,5 +726,184 @@ def test_invalid_fail_closed_auth_config_rejected(mutate):
         validate_service_config(cfg, load_policy())
 
 
+# --- Mục 6: Che dữ liệu cá nhân ([REDACTED], redacted_at, giữ hash + nhật ký) ------
+
+
+def test_redaction_disabled_by_default_and_dry_run_modifies_nothing(tmp_path, capsys):
+    import scripts.redact_pii as redact_pii
+
+    cfg = load_config("service")
+    assert cfg["retention"]["enabled"] is False
+    assert cfg["retention"]["redact_after_days"] > 0
+
+    db_path = tmp_path / "r.sqlite3"
+    clock = Clock(10_000_000.0)
+    store = Store(db_path, clock=clock)
+    svc = make(tmp_path, FakeScorer(0.05), store=store)
+
+    c1 = svc.moderate("old_closed", "số điện thoại 0901234567")["case_id"]
+    svc.scorer.p = 0.96
+    c2 = svc.moderate("old_resolved", "email a@b.vn")["case_id"]
+    svc.review(c2, "REMOVE", "OFFENSIVE", "xúc phạm", "mod1")
+    clock.t += 120 * 86400.0
+
+    # Mặc định tắt: gọi lệnh không có --enable (và config retention.enabled=false) -> từ chối, không đụng DB
+    code = redact_pii.main(["--db", str(db_path), "--days", "30"], clock=clock)
+    assert code == 2
+    assert store.get_case(c1)["text"] == "số điện thoại 0901234567"
+    assert store.get_case(c1)["redacted_at"] is None
+
+    # --dry-run báo đúng số lượng sẽ che nhưng không sửa DB
+    capsys.readouterr()
+    code_dry = redact_pii.main(["--db", str(db_path), "--days", "30", "--dry-run"], clock=clock)
+    out = capsys.readouterr().out
+    assert code_dry == 0 and "2" in out
+    assert store.get_case(c1)["text"] == "số điện thoại 0901234567" and store.get_case(c1)["redacted_at"] is None
+    assert store.get_case(c2)["text"] == "email a@b.vn" and store.get_case(c2)["redacted_at"] is None
+
+
+def test_redaction_replaces_text_records_timestamp_and_keeps_hash_decisions_and_reviews(tmp_path):
+    from services.moderation.service import IdempotencyConflict
+
+    db_path = tmp_path / "redact_cases.sqlite3"
+    clock = Clock(5_000_000.0)
+    store = Store(db_path, clock=clock)
+    svc = make(tmp_path, FakeScorer(0.05), store=store)
+
+    # 1. Case closed quá 30 ngày -> PHẢI CHE
+    old_closed = svc.moderate("c_old_closed", "văn bản cá nhân 1")["case_id"]
+    sha_closed = store.get_case(old_closed)["text_sha256"]
+    decisions_closed_before = store.get_case(old_closed)["decisions"]
+
+    # 2. Case resolved quá 30 ngày -> PHẢI CHE, giữ nguyên decisions + reviews
+    svc.scorer.p = 0.96
+    old_resolved = svc.moderate("c_old_resolved", "văn bản cá nhân 2")["case_id"]
+    svc.review(old_resolved, "REMOVE", "OFFENSIVE", "lý do duyệt", "mod_a")
+    sha_resolved = store.get_case(old_resolved)["text_sha256"]
+    decisions_resolved_before = store.get_case(old_resolved)["decisions"]
+    review_resolved_before = store.get_case(old_resolved)["review"]
+
+    # 3. Case open cũ, pending cũ, và resolved cũ nhưng đang có appeal open -> KHÔNG ĐƯỢC CHE
+    old_open = svc.moderate("c_old_open", "đang chờ duyệt")["case_id"]
+    old_pending = svc.enqueue("c_old_pending", "chờ worker")["case_id"]
+    old_appealed = svc.moderate("c_old_appealed", "đang kháng nghị")["case_id"]
+    svc.review(old_appealed, "REMOVE", "OFFENSIVE", "gỡ", "mod_a")
+    svc.appeal(old_appealed, "xin xem xét lại")
+
+    # 4. Case tạo đã 40 ngày nhưng moderator mới đóng (resolved) cách đây 5 ngày -> KHÔNG ĐƯỢC CHE
+    late_reviewed = svc.moderate("c_late_reviewed", "mới đóng gần đây")["case_id"]
+    clock.t += 35 * 86400.0
+    svc.review(late_reviewed, "ALLOW", "CLEAN", "ổn", "mod_b")
+
+    # 5. Case closed mới 5 ngày -> KHÔNG ĐƯỢC CHE
+    svc.scorer.p = 0.05
+    recent_closed = svc.moderate("c_recent_closed", "mới đóng")["case_id"]
+
+    clock.t += 5 * 86400.0  # tổng: nhóm đầu đã đóng 40 ngày (> 30), nhóm sau mới đóng 5 ngày (< 30)
+    redact_time = clock.t
+
+    summary = store.redact_closed_cases(older_than_days=30, dry_run=False)
+    assert summary["matched"] == 2 and summary["redacted"] == 2 and summary["dry_run"] is False
+
+    c_closed_after = store.get_case(old_closed)
+    assert c_closed_after["text"] == "[REDACTED]"
+    assert c_closed_after["redacted_at"] == pytest.approx(redact_time)
+    assert c_closed_after["text_sha256"] == sha_closed
+    assert c_closed_after["decisions"] == decisions_closed_before
+
+    c_resolved_after = store.get_case(old_resolved)
+    assert c_resolved_after["text"] == "[REDACTED]"
+    assert c_resolved_after["redacted_at"] == pytest.approx(redact_time)
+    assert c_resolved_after["text_sha256"] == sha_resolved
+    assert c_resolved_after["decisions"] == decisions_resolved_before
+    assert c_resolved_after["review"] == review_resolved_before
+
+    # Các case chưa đủ điều kiện giữ nguyên văn bản gốc và redacted_at = None
+    for cid, expected_text in (
+        (old_open, "đang chờ duyệt"),
+        (old_pending, "chờ worker"),
+        (old_appealed, "đang kháng nghị"),
+        (late_reviewed, "mới đóng gần đây"),
+        (recent_closed, "mới đóng"),
+    ):
+        unchanged = store.get_case(cid)
+        assert unchanged["text"] == expected_text and unchanged["redacted_at"] is None
+
+    # Idempotency qua text_sha256 vẫn hoạt động bình thường sau khi che văn bản gốc
+    replay = svc.moderate("c_old_closed", "văn bản cá nhân 1")
+    assert replay["replayed"] is True and replay["case_id"] == old_closed
+    with pytest.raises(IdempotencyConflict):
+        svc.moderate("c_old_closed", "văn bản khác")
+
+    # Không xuất "[REDACTED]" vào tập nhãn phản hồi cho retrain
+    exported_texts = [item["text"] for item in svc.export_labels(0, 100)["items"]]
+    assert "[REDACTED]" not in exported_texts
+
+    # Chạy lại lần hai không ghi đè redacted_at cũ
+    clock.t += 86400.0
+    again = store.redact_closed_cases(older_than_days=30, dry_run=False)
+    assert again["redacted"] == 0
+    assert store.get_case(old_closed)["redacted_at"] == pytest.approx(redact_time)
+
+
+def test_redact_cli_enable_tasks_wiring_and_v5_migration(tmp_path):
+    import scripts.redact_pii as redact_pii
+    from src.common.config import ROOT
+
+    # Nâng cấp DB v5 (chưa có cột redacted_at) lên v6 giữ nguyên dữ liệu + bản sao lưu
+    v5_path = tmp_path / "v5.sqlite3"
+    con = sqlite3.connect(v5_path, isolation_level=None)
+    con.executescript("""
+        CREATE TABLE moderation_cases (
+            id INTEGER PRIMARY KEY,
+            content_id TEXT NOT NULL,
+            content_version INTEGER NOT NULL,
+            text TEXT NOT NULL,
+            text_sha256 TEXT NOT NULL,
+            is_new_account INTEGER NOT NULL,
+            author_id TEXT,
+            status TEXT NOT NULL CHECK (status IN ('pending', 'closed', 'open', 'resolved')),
+            created_at REAL NOT NULL,
+            UNIQUE (content_id, content_version)
+        );
+        CREATE TABLE user_reports (
+            id INTEGER PRIMARY KEY,
+            case_id INTEGER NOT NULL REFERENCES moderation_cases(id),
+            reporter_id TEXT,
+            reason TEXT NOT NULL,
+            created_at REAL NOT NULL,
+            UNIQUE (case_id, reporter_id)
+        );
+    """)
+    con.execute("INSERT INTO moderation_cases VALUES (1, 'c1', 1, 'thông tin nhạy cảm', 'sha1', 0, 'u1', 'closed', 100.0)")
+    con.execute("PRAGMA user_version=5")
+    con.close()
+
+    clock = Clock(100.0 + 45 * 86400.0)
+    assert redact_pii.main(["--db", str(v5_path), "--days", "0", "--enable"], clock=clock) == 1
+    assert redact_pii.main(["--db", str(v5_path), "--days", "30", "--enable"], clock=clock) == 0
+
+    backups = list(tmp_path.glob("v5.sqlite3.bak-v5-*"))
+    assert len(backups) == 1
+    store = Store(v5_path, clock=clock)
+    case = store.get_case(1)
+    assert case["text"] == "[REDACTED]" and case["redacted_at"] == pytest.approx(clock.t) and case["text_sha256"] == "sha1"
+    assert '"redact"' in (ROOT / "tasks.py").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda c: c["retention"].update(enabled="false"),
+    lambda c: c["retention"].update(redact_after_days=0),
+    lambda c: c["retention"].update(redact_after_days=-10),
+    lambda c: c["retention"].update(redact_after_days=True),
+])
+def test_invalid_retention_config_rejected(mutate):
+    cfg = copy.deepcopy(load_config("service"))
+    mutate(cfg)
+    with pytest.raises(ValueError):
+        validate_service_config(cfg, load_policy())
+
+
+
 
 

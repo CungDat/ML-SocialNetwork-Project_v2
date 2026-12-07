@@ -5,6 +5,7 @@ Mỗi thao tác mở một kết nối riêng nên dùng được từ nhiều l
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 import time
 import uuid
@@ -14,8 +15,9 @@ from typing import Callable
 
 TABLES = ("moderation_cases", "decisions", "reviews", "model_versions", "rulesets", "jobs", "strikes", "appeals", "user_reports")
 SQLITE_MAX_VARS = 900  # dưới ngưỡng 999 tham số cổ điển của SQLite
+REDACTED_TEXT = "[REDACTED]"
 
-SCHEMA_VERSION = 5  # tăng khi đổi cột/ràng buộc và thêm bước vào MIGRATIONS; phiên bản lạ bị từ chối, không tự sửa
+SCHEMA_VERSION = 6  # tăng khi đổi cột/ràng buộc và thêm bước vào MIGRATIONS; phiên bản lạ bị từ chối, không tự sửa
 # MIGRATIONS[v]: các câu lệnh đưa DB từ phiên bản v lên v+1. Bảng/chỉ mục/trigger mới do SCHEMA (IF NOT EXISTS) tạo.
 MIGRATIONS: dict[int, list[str]] = {
     2: ["ALTER TABLE moderation_cases ADD COLUMN author_id TEXT"],  # v3: strike theo tác giả (+ bảng strikes, appeals)
@@ -23,6 +25,7 @@ MIGRATIONS: dict[int, list[str]] = {
         "id INTEGER PRIMARY KEY, case_id INTEGER NOT NULL REFERENCES moderation_cases(id), "
         "reason TEXT NOT NULL, created_at REAL NOT NULL)"],          # v4: bảng user_reports
     4: ["ALTER TABLE user_reports ADD COLUMN reporter_id TEXT"],     # v5: reporter_id + UNIQUE(case_id, reporter_id)
+    5: ["ALTER TABLE moderation_cases ADD COLUMN redacted_at REAL"], # v6: dấu thời gian che dữ liệu cá nhân
 }
 
 SCHEMA = """
@@ -36,6 +39,7 @@ CREATE TABLE IF NOT EXISTS moderation_cases (
     author_id TEXT,
     status TEXT NOT NULL CHECK (status IN ('pending', 'closed', 'open', 'resolved')),
     created_at REAL NOT NULL,
+    redacted_at REAL,
     UNIQUE (content_id, content_version)
 );
 CREATE TABLE IF NOT EXISTS model_versions (
@@ -469,7 +473,7 @@ class Store:
                "FROM reviews r JOIN moderation_cases c ON c.id = r.case_id "
                "JOIN decisions d ON d.id = (SELECT MAX(id) FROM decisions "
                "WHERE case_id = c.id AND created_at <= r.created_at) "
-               "WHERE r.id > ? AND NOT EXISTS (SELECT 1 FROM appeals a WHERE a.case_id = c.id "
+               "WHERE r.id > ? AND c.redacted_at IS NULL AND NOT EXISTS (SELECT 1 FROM appeals a WHERE a.case_id = c.id "
                "AND a.status = 'overturned') ORDER BY r.id LIMIT ?")
         with self._transaction(write=False) as con:
             return [{**dict(r), "machine_degraded": bool(r["machine_degraded"])}
@@ -512,6 +516,37 @@ class Store:
                 ):
                     by_id[row["case_id"]] = dict(row)
         return [by_id[i] for i in ids if i in by_id]
+
+    def redact_closed_cases(self, older_than_days: float, dry_run: bool = False) -> dict:
+        """Thay text của case đã đóng (closed/resolved, không còn kháng nghị mở) quá older_than_days ngày
+        bằng [REDACTED] và ghi redacted_at; giữ nguyên text_sha256, decisions và reviews."""
+        if isinstance(older_than_days, bool) or not isinstance(older_than_days, (int, float)) \
+                or not math.isfinite(older_than_days) or older_than_days <= 0:
+            raise ValueError("older_than_days phải là số hữu hạn > 0")
+        where = (
+            "status IN ('closed', 'resolved') "
+            "AND redacted_at IS NULL "
+            "AND NOT EXISTS (SELECT 1 FROM appeals a WHERE a.case_id = moderation_cases.id AND a.status = 'open') "
+            "AND COALESCE("
+            "  (SELECT MAX(resolved_at) FROM appeals a WHERE a.case_id = moderation_cases.id AND a.resolved_at IS NOT NULL),"
+            "  (SELECT MAX(created_at) FROM reviews r WHERE r.case_id = moderation_cases.id),"
+            "  (SELECT MAX(created_at) FROM decisions d WHERE d.case_id = moderation_cases.id),"
+            "  moderation_cases.created_at"
+            ") < ?"
+        )
+        if dry_run:
+            with self._transaction(write=False) as con:
+                now = float(self.clock())
+                cutoff = now - float(older_than_days) * 86400.0
+                matched = con.execute(f"SELECT COUNT(*) FROM moderation_cases WHERE {where}", (cutoff,)).fetchone()[0]
+            return {"matched": matched, "redacted": 0, "dry_run": True, "cutoff": cutoff}
+        with self._transaction(write=True) as con:
+            now = float(self.clock())
+            cutoff = now - float(older_than_days) * 86400.0
+            cur = con.execute(f"UPDATE moderation_cases SET text = ?, redacted_at = ? WHERE {where}",
+                              (REDACTED_TEXT, now, cutoff))
+            redacted = cur.rowcount
+        return {"matched": redacted, "redacted": redacted, "dry_run": False, "cutoff": cutoff}
 
     def proactive_counts(self) -> tuple[int, int, int]:
         """(case moderator đã hạn chế, trong đó máy hạn chế ngay từ quyết định đầu, tổng báo cáo)."""
