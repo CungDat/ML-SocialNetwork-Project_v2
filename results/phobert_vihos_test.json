@@ -1,61 +1,61 @@
 {
   "meta": {
-    "checkpoint_dir": "models/phobert_vihos",
-    "config_sha256": "f2c6fc3ee8c370e530251c07fd10d0bd62b81de0ed622e8f3f43da35b4387074",
-    "created_at": "2026-11-15T06:47:57.604370+00:00",
     "dataset": "vihos",
-    "device": "cuda",
-    "fp16": true,
-    "git_commit": "unknown",
-    "git_dirty": null,
-    "model": "vinai/phobert-base",
-    "reportable": true,
-    "seed": 42,
     "split": "test",
     "synthetic": false,
-    "threshold": 0.5
+    "model": "vinai/phobert-base",
+    "threshold": 0.5,
+    "fp16": true,
+    "device": "cpu",
+    "checkpoint_dir": "models/phobert_vihos",
+    "seed": 42,
+    "created_at": "2026-12-07T13:43:27.603351+00:00",
+    "reportable": true,
+    "git_commit": "788ae60d946a712ffafac8abe576c440f58cce3b",
+    "git_dirty": false,
+    "config_sha256": "c491f55046f01bc083dc0ab0ec913e4f3fdccedcb0447d86320e61b68208e673"
   },
   "metrics": {
-    "accuracy": 0.8860992039191672,
-    "best_epoch": 3,
-    "ece": 0.049476055318315164,
-    "macro_f1": 0.8860680580353794,
     "n": 1633,
+    "accuracy": 0.8787507654623392,
+    "macro_f1": 0.8786130683149227,
     "n_absent_classes": 0,
     "per_class": {
       "clean": {
-        "f1": 0.8879518072289156,
-        "precision": 0.8922518159806295,
-        "recall": 0.8836930455635491,
+        "precision": 0.8723653395784543,
+        "recall": 0.8932853717026379,
+        "f1": 0.8827014218009479,
         "support": 834
       },
       "toxic": {
-        "f1": 0.8841843088418431,
-        "precision": 0.8798017348203222,
-        "recall": 0.8886107634543179,
+        "precision": 0.8857509627727856,
+        "recall": 0.8635794743429287,
+        "f1": 0.8745247148288974,
         "support": 799
       }
     },
-    "pr_auc": 0.9551567324885275,
+    "ece": 0.02867445945557252,
+    "pr_auc": 0.9540580974887927,
     "train_steps": 717,
+    "best_epoch": 2,
     "val_history": [
       {
-        "ece": 0.03792792791358112,
         "epoch": 1,
-        "macro_f1": 0.8395698555608127,
-        "step": 239
+        "step": 239,
+        "macro_f1": 0.826326388993649,
+        "ece": 0.04783345197041708
       },
       {
-        "ece": 0.0369273509775486,
         "epoch": 2,
-        "macro_f1": 0.8771611513302402,
-        "step": 478
+        "step": 478,
+        "macro_f1": 0.87544678668648,
+        "ece": 0.03630917090683061
       },
       {
-        "ece": 0.05594574235578166,
         "epoch": 3,
-        "macro_f1": 0.8780577314558571,
-        "step": 717
+        "step": 717,
+        "macro_f1": 0.8742710583254745,
+        "ece": 0.05572044119336947
       }
     ]
   }
