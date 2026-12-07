@@ -41,3 +41,5 @@ Hai người gán độc lập bằng `python tasks.py label --annotator a` và 
 
 ## Đợt gán để huấn luyện (2026-12-07)
 `python scripts/make_train_batch.py` -> `data/gold/train_batch/to_label.csv` (git-ignore): câu từ cùng nguồn PTIT, không trùng gold và ViHOS, phần lớn là câu mô hình hiện tại chấm cao nhất, phần còn lại ngẫu nhiên. Người gán (không AI), không xem điểm. **Chỉ dùng để huấn luyện**, không để đánh giá vì được chọn theo mô hình.
+
+Đưa nhãn đợt này vào train: `python scripts/export_train_batch.py` rồi `python tasks.py retrain` (ra ứng viên, không tự thay bản đang dùng; không đánh giá lại bằng gold_test đã dùng).
