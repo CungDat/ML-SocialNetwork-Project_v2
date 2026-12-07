@@ -5,9 +5,9 @@
 | Mô hình | n | Accuracy | Macro-F1 | Precision độc hại | Recall độc hại | PR-AUC | ECE |
 |---|---|---|---|---|---|---|---|
 | TF-IDF + LR | 1633 | 0.8653 | 0.8652 | 0.8651 | 0.8586 | 0.9401 | 0.0807 |
-| PhoBERT (1 seed) | 1633 | 0.8861 | 0.8861 | 0.8798 | 0.8886 | 0.9552 | 0.0495 |
+| PhoBERT (1 seed) | 1633 | 0.8788 | 0.8786 | 0.8858 | 0.8636 | 0.9541 | 0.0287 |
 
-Nguồn: `tfidf_vihos_test.json` (commit 4844f70); `phobert_vihos_test.json` (commit unknown)
+Nguồn: `tfidf_vihos_test.json` (commit 4844f70); `phobert_vihos_test.json` (commit 788ae60)
 
 ## Hiệu chỉnh xác suất (test ViHOS)
 
@@ -15,10 +15,10 @@ Nguồn: `tfidf_vihos_test.json` (commit 4844f70); `phobert_vihos_test.json` (co
 |---|---|---|---|---|---|
 | tfidf | trước | 0.5468 | 0.3525 | 0.1063 | 0.0808 |
 | tfidf | sau | 0.5468 | 0.3225 | 0.0982 | 0.0220 |
-| phobert | trước | 1.4027 | 0.3078 | 0.0898 | 0.0553 |
-| phobert | sau | 1.4027 | 0.2883 | 0.0862 | 0.0284 |
+| phobert | trước | 1.1735 | 0.2921 | 0.0888 | 0.0297 |
+| phobert | sau | 1.1735 | 0.2891 | 0.0876 | 0.0211 |
 
-Nguồn: `calibration_tfidf_vihos.json` (commit 4844f70); `calibration_phobert_vihos.json` (commit unknown)
+Nguồn: `calibration_tfidf_vihos.json` (commit 4844f70); `calibration_phobert_vihos.json` (commit 788ae60)
 
 ## Độ bền trước né tránh
 

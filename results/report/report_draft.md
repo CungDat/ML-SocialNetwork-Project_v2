@@ -9,9 +9,9 @@ ViHOS được gộp rồi chia lại: train 7619, val 1633, test 1633 câu. Nh�
 | Mô hình | Accuracy | Macro-F1 | PR-AUC | ECE |
 |---|---|---|---|---|
 | TF-IDF + LR | 0.8653 | 0.8652 | 0.9401 | 0.0807 |
-| PhoBERT (một seed) | 0.8861 | 0.8861 | 0.9552 | 0.0495 |
+| PhoBERT (một seed) | 0.8788 | 0.8786 | 0.9541 | 0.0287 |
 
-**Nhận định nháp.** PhoBERT cao hơn mô hình nền ở cả accuracy, Macro-F1 và PR-AUC trên cùng tập test. Mới có một lần train nên chưa nói được mức hơn này có bền qua các seed hay không. Mô hình nền vẫn là mô hình chạy trong service vì nhẹ và chạy được trên CPU.
+**Nhận định nháp.** PhoBERT cao hơn mô hình nền ở cả accuracy, Macro-F1 và PR-AUC trên cùng tập test. Mới có một lần train nên chưa nói được mức hơn này có bền qua các seed hay không. Mô hình nền vẫn là mô hình mặc định của service vì nhẹ; PhoBERT đã chạy được trong service trên CPU (chọn bằng `scorer.kind`), chậm hơn đáng kể.
 
 **Hiệu chỉnh.** Temperature scaling fit trên val đưa ECE (theo lớp dương) của TF-IDF trên test từ 0.0808 xuống 0.0220, không đổi thứ tự xếp hạng.
 
@@ -50,7 +50,7 @@ Có 25 câu test gần trùng với train. Accuracy toàn bộ là 0.8653, bỏ 
 ## 6. Độ trễ (CPU, tải tuần tự)
 Qua 5 lần đo trên máy phát triển: trung vị của p50 23.8 ms, p95 34.6 ms, p99 73.1 ms (p99 dao động đến 345.4 ms).
 
-**Nhận định nháp.** Lần đo lặp đầu tiên cho thấy đuôi độ trễ cao do worker nền giữ khóa ghi mỗi lần thăm hàng đợi; đã sửa. Vẫn còn một số ít lần ghi DB rất chậm. Máy đo không được cô lập tải nền (tác giả cần ghi điều kiện thực tế). Chưa đo tải đồng thời và chưa đo PhoBERT.
+**Nhận định nháp.** Lần đo lặp đầu tiên cho thấy đuôi độ trễ cao do worker nền giữ khóa ghi mỗi lần thăm hàng đợi; đã sửa. Vẫn còn một số ít lần ghi DB rất chậm. Máy đo không được cô lập tải nền (tác giả cần ghi điều kiện thực tế). Chưa đo tải đồng thời và chưa có số đo độ trễ PhoBERT trong `results/`.
 
 ## 7. Newsfeed (MÔ PHỎNG)
 | Hệ thống (MÔ PHỎNG, trung bình 5 seed) | NDCG@10 |
@@ -75,5 +75,13 @@ Cohen's kappa ba lớp 0.7177 trên 600 câu, 8 câu bất đồng được ch�
 
 **Nhận định nháp.** Mức tối thiểu cho recall và FPR đặt trước khi xem test (`configs/quality.yaml`) **không đạt** ở phần recall. Recall trên test thấp hơn nhiều so với trên dev (0.7143), nơi ngưỡng được chọn. Với số câu độc hại ít như vậy, mỗi câu làm recall đổi rất mạnh, nên không kết luận được mức chính xác; chỉ kết luận được rằng mô hình huấn luyện trên ViHOS chưa được chứng minh là dùng được trên nguồn này. Gold không có câu HATE nên tầng rule và việc tự gỡ chưa được kiểm chứng. Không chỉnh ngưỡng theo kết quả test.
 
+### So PhoBERT với TF-IDF trên gold_dev (tập dùng để chọn, không phải đánh giá cuối)
+| gold_dev | PR-AUC | ECE | Recall (mọi hành động) | Precision (mọi hành động) |
+|---|---|---|---|---|
+| TF-IDF | 0.5474 | 0.0566 | 0.7143 | 0.1724 |
+| PhoBERT | 0.6225 | 0.0326 | 0.8571 | 0.1818 |
+
+**Nhận định nháp.** PhoBERT cao hơn trên dev, nhưng dev chỉ có 7 câu độc hại nên chênh lệch chỉ là vài câu, chưa đủ để kết luận. PhoBERT chưa được chạy trên gold_test.
+
 ## 9. Điều chưa làm được
-Gold đủ lớn và có nhiều câu độc hại, có HATE; PhoBERT nhiều seed và trong service; tải đồng thời; dữ liệu newsfeed thật.
+Gold đủ lớn và có nhiều câu độc hại, có HATE; PhoBERT nhiều seed và đánh giá trên gold_test; tải đồng thời; dữ liệu newsfeed thật.
