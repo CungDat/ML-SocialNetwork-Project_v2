@@ -63,6 +63,14 @@ def cmd_promote(a: argparse.Namespace) -> int:
     return run("scripts/promote.py", *extra)
 
 
+def cmd_promote_feed(a: argparse.Namespace) -> int:
+    extra = [a.bundle_id] if a.bundle_id else []
+    extra += [flag for flag, on in (("--yes", a.yes), ("--rollback", a.rollback)) if on]
+    if a.registry:
+        extra += ["--registry", a.registry]
+    return run("scripts/promote_feed.py", *extra)
+
+
 def cmd_ui(a: argparse.Namespace) -> int:
     return run("-m", "streamlit", "run", "services/moderation_ui/app.py", "--server.address", "127.0.0.1",
                "--server.port", a.port, "--browser.gatherUsageStats", "false")
@@ -219,6 +227,12 @@ def main() -> int:
     p.add_argument("--rollback", action="store_true")
     p.add_argument("--allow-demo", action="store_true")
     p.set_defaults(fn=cmd_promote)
+    p = sub.add_parser("promote-feed", help="xem/kích hoạt mô hình newsfeed live (G4)")
+    p.add_argument("bundle_id", nargs="?")
+    p.add_argument("--yes", action="store_true")
+    p.add_argument("--rollback", action="store_true")
+    p.add_argument("--registry", default=None)
+    p.set_defaults(fn=cmd_promote_feed)
     p = sub.add_parser("ui", help="giao diện duyệt cho moderator (chỉ máy cục bộ)")
     p.add_argument("--port", default="8501")
     p.set_defaults(fn=cmd_ui)
