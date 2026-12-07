@@ -5,6 +5,8 @@ trên gold, và fallback rule-only khi không có P(độc hại) đáng tin (m�
 """
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
+import concurrent.futures.thread as _futures_thread
 import hashlib
 import json
 import logging
@@ -108,6 +110,25 @@ def _utf8(name: str, value: str) -> bytes:
         raise InvalidContent(f"{name} không phải chuỗi Unicode hợp lệ") from e
 
 
+def _make_scorer_pool(max_workers: int) -> ThreadPoolExecutor:
+    """Tạo ThreadPoolExecutor một lần; khởi tạo sẵn đủ max_workers luồng từ một luồng daemon để các luồng
+    worker kế thừa daemon=True và gỡ khỏi _threads_queues để scorer treo không bao giờ chặn tiến trình tắt."""
+    pool = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="moderation-scorer")
+    barrier = threading.Barrier(max_workers)
+
+    def warm() -> None:
+        futures = [pool.submit(barrier.wait, 10.0) for _ in range(max_workers)]
+        for f in futures:
+            f.result(timeout=10.0)
+
+    launcher = threading.Thread(target=warm, name="moderation-scorer-init", daemon=True)
+    launcher.start()
+    launcher.join(timeout=10.0)
+    for t in list(getattr(pool, "_threads", ())):
+        _futures_thread._threads_queues.pop(t, None)
+    return pool
+
+
 class ModerationService:
     def __init__(self, engine: DecisionEngine, ruleset: RuleSet, ruleset_text: str, scorer, store: Store,
                  cfg: dict):
@@ -118,9 +139,17 @@ class ModerationService:
         store.register_ruleset(self.ruleset_sha256, ruleset_text)
         self.model_version_id = None if scorer is None else store.register_model(
             scorer.model_version, scorer.model_sha256, scorer.temperature)
-        self._slots = threading.BoundedSemaphore(cfg["scorer"]["max_inflight"])
+        max_inflight = cfg["scorer"]["max_inflight"]
+        self._slots = threading.BoundedSemaphore(max_inflight)
+        self._pool = _make_scorer_pool(max_inflight)
         self._last_score_failed = False
         self.breaker = CircuitBreaker(**cfg["breaker"])
+
+    def close(self) -> None:
+        """Đóng pool chấm điểm mà không chờ luồng đang treo."""
+        self._pool.shutdown(wait=False, cancel_futures=True)
+        for t in list(getattr(self._pool, "_threads", ())):
+            _futures_thread._threads_queues.pop(t, None)
 
     # --- đầu vào ---------------------------------------------------------------
     def _validate(self, content_id, text, content_version, is_new_account, author_id) -> str:
@@ -162,26 +191,25 @@ class ModerationService:
         return p, failure
 
     def _call_scorer(self, text: str) -> tuple[float | None, str | None]:
-        """Người gọi đã giữ một chỗ trong _slots; luồng chấm trả chỗ khi kết thúc."""
-        box: dict = {}
-        done = threading.Event()
-
-        def work() -> None:
+        """Người gọi đã giữ một chỗ trong _slots; luồng trong pool trả chỗ khi kết thúc."""
+        def work() -> float:
             try:
-                box["p"] = self.scorer.score(text)
-            except Exception as e:
-                box["error"] = type(e).__name__
+                return self.scorer.score(text)
             finally:
                 self._slots.release()
-                done.set()
 
-        threading.Thread(target=work, daemon=True).start()
-        if not done.wait(self.cfg["scorer"]["timeout_s"]):
+        try:
+            future = self._pool.submit(work)
+        except RuntimeError:
+            self._slots.release()
+            return None, "scorer_unavailable"
+        try:
+            p = future.result(timeout=self.cfg["scorer"]["timeout_s"])
+        except FuturesTimeoutError:
             return None, "scorer_timeout"
-        if "p" not in box:
-            log.warning("scorer lỗi: %s", box.get("error"))  # không ghi văn bản vào log
+        except Exception as e:
+            log.warning("scorer lỗi: %s", type(e).__name__)  # không ghi văn bản vào log
             return None, "scorer_error"
-        p = box["p"]
         if isinstance(p, bool) or not isinstance(p, numbers.Real) or not math.isfinite(p) or not 0 <= p <= 1:
             return None, "scorer_invalid_output"
         return float(p), None

@@ -75,7 +75,10 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         if not run_worker:
-            yield
+            try:
+                yield
+            finally:
+                service.close()
             return
         stop = threading.Event()
         thread = threading.Thread(target=Worker(service).run_forever, args=(stop,), name="moderation-worker",
@@ -86,6 +89,7 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
         finally:
             stop.set()
             thread.join(timeout=service.cfg["scorer"]["timeout_s"] + 5)
+            service.close()
 
     app = FastAPI(title="Moderation Service", lifespan=lifespan)
     app.state.service = service
