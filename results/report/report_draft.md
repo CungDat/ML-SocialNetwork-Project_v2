@@ -11,7 +11,7 @@ ViHOS được gộp rồi chia lại: train 7619, val 1633, test 1633 câu. Nh�
 | TF-IDF + LR | 0.8653 | 0.8652 | 0.9401 | 0.0807 |
 | PhoBERT (một seed) | 0.8788 | 0.8786 | 0.9541 | 0.0287 |
 
-**Nhận định nháp.** PhoBERT cao hơn mô hình nền ở cả accuracy, Macro-F1 và PR-AUC trên cùng tập test. Mới có một lần train nên chưa nói được mức hơn này có bền qua các seed hay không. Mô hình nền vẫn là mô hình mặc định của service vì nhẹ; PhoBERT đã chạy được trong service trên CPU (chọn bằng `scorer.kind`), chậm hơn đáng kể.
+**Nhận định nháp.** PhoBERT cao hơn mô hình nền ở cả accuracy, Macro-F1 và PR-AUC trên cùng tập test. Mới có một lần train nên chưa nói được mức hơn này có bền qua các seed hay không. Service mặc định chấm bằng PhoBERT trên CPU (chậm hơn đáng kể); mô hình nền dùng trong Docker và vòng phản hồi.
 
 **Hiệu chỉnh.** Temperature scaling fit trên val đưa ECE (theo lớp dương) của TF-IDF trên test từ 0.0808 xuống 0.0220, không đổi thứ tự xếp hạng.
 
@@ -81,7 +81,16 @@ Cohen's kappa ba lớp 0.7177 trên 600 câu, 8 câu bất đồng được ch�
 | TF-IDF | 0.5474 | 0.0566 | 0.7143 | 0.1724 |
 | PhoBERT | 0.6225 | 0.0326 | 0.8571 | 0.1818 |
 
-**Nhận định nháp.** PhoBERT cao hơn trên dev, nhưng dev chỉ có 7 câu độc hại nên chênh lệch chỉ là vài câu, chưa đủ để kết luận. PhoBERT chưa được chạy trên gold_test.
+**Nhận định nháp.** PhoBERT cao hơn trên dev, nhưng dev chỉ có 7 câu độc hại nên chênh lệch chỉ là vài câu, chưa đủ để kết luận.
+
+### PhoBERT trên gold_test (chạy một lần, ngưỡng cố định trước đó)
+| gold_test | Precision | Recall | F1 |
+|---|---|---|---|
+| PhoBERT, lớp độc hại (ngưỡng 0,5) | 0.1212 | 0.5714 | 0.2000 |
+| Pipeline PhoBERT, mọi hành động khác ALLOW | 0.1212 | 0.5714 | 0.2000 |
+| Pipeline PhoBERT, REVIEW hoặc REMOVE | 0.1333 | 0.2857 | 0.1818 |
+
+**Nhận định nháp.** Với PhoBERT, mức tối thiểu đặt trước về recall và FPR **đạt**, nhưng sát mức: số câu độc hại ít đến mức lệch một câu là trượt. PR-AUC của PhoBERT trên test (0.2327) không hơn TF-IDF (0.2465), precision vẫn rất thấp, và phần lớn câu bắt được chỉ bị giảm hiển thị chứ chưa tới người duyệt. Đây là cải thiện có điều kiện, chưa phải bằng chứng mô hình dùng được.
 
 ## 9. Điều chưa làm được
-Gold đủ lớn và có nhiều câu độc hại, có HATE; PhoBERT nhiều seed và đánh giá trên gold_test; tải đồng thời; dữ liệu newsfeed thật.
+Gold đủ lớn và có nhiều câu độc hại, có HATE; PhoBERT nhiều seed; gold_test mới cho các thay đổi sau này; tải đồng thời; dữ liệu newsfeed thật.
