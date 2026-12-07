@@ -316,3 +316,133 @@ def test_g4_train_live_ranker_refuses_too_little_data_and_trains_then_promotes(t
     assert hasattr(tasks, "cmd_promote_feed")
 
 
+# --- G5: Security, rate limit, body limit, user deletion, no leaks -------------
+
+def test_g5_live_requires_tokens_and_enforces_role_separation(tmp_path):
+    from services.recommendation.app import create_live_app
+    from services.recommendation.live_service import LiveRecommendationService
+    from services.recommendation.live_store import LiveFeedStore
+
+    rec_cfg = _live_cfg(tmp_path)
+    svc = LiveRecommendationService(LiveFeedStore(tmp_path / "live.sqlite"), load_config("newsfeed"), rec_cfg)
+
+    # Missing or too-short tokens -> refuses startup
+    with pytest.raises(ValueError, match="RECOMMENDATION_API_TOKEN"):
+        create_live_app(svc, api_token="", admin_token=ADMIN_TOKEN)
+    with pytest.raises(ValueError, match="RECOMMENDATION_API_TOKEN"):
+        create_live_app(svc, api_token="short", admin_token=ADMIN_TOKEN)
+    with pytest.raises(ValueError, match="RECOMMENDATION_ADMIN_TOKEN"):
+        create_live_app(svc, api_token=API_TOKEN, admin_token="short")
+
+    client = TestClient(create_live_app(svc, api_token=API_TOKEN, admin_token=ADMIN_TOKEN))
+    # Unauthenticated -> 401
+    assert client.put("/users/u1", json={"created_at": 1_700_000_000}).status_code == 401
+    assert client.get("/stats").status_code == 401
+    # Wrong role token -> 401 (admin cannot use API-only endpoint and API cannot use admin endpoint)
+    assert client.get("/stats", headers=API_AUTH).status_code == 401
+    assert client.delete("/users/u1", headers=API_AUTH).status_code == 401
+    assert client.put("/users/u1", json={"created_at": 1_700_000_000}, headers=ADMIN_AUTH).status_code == 401
+
+
+def test_g5_body_limit_rate_limit_and_no_error_or_token_leak(tmp_path, caplog):
+    from services.recommendation.app import create_live_app
+    from services.recommendation.live_service import LiveRecommendationService
+    from services.recommendation.live_store import LiveFeedStore
+    from services.security import RateLimiter
+
+    rec_cfg = _live_cfg(tmp_path)
+    rec_cfg["limits"]["max_body_bytes"] = 256
+    rec_cfg["live"]["rate_limit"]["max_requests_per_ip"] = 2
+    rec_cfg["live"]["rate_limit"]["max_requests_per_user"] = 2
+    svc = LiveRecommendationService(LiveFeedStore(tmp_path / "live.sqlite"), load_config("newsfeed"), rec_cfg)
+    limiter = RateLimiter(window_s=60, max_keys=100)
+    client = TestClient(
+        create_live_app(svc, api_token=API_TOKEN, admin_token=ADMIN_TOKEN, rate_limiter=limiter),
+        raise_server_exceptions=False,
+    )
+
+    # Body limit -> 413
+    oversized = {"post_id": "p" * 300, "author_id": "u1", "created_at": 1_700_000_000}
+    assert client.post("/posts", json=oversized, headers=API_AUTH).status_code == 413
+
+    # Rate limit -> 429 with Retry-After
+    assert client.put("/users/u1", json={"created_at": 1_700_000_000}, headers=API_AUTH).status_code == 200
+    assert client.put("/users/u2", json={"created_at": 1_700_000_000}, headers=API_AUTH).status_code == 200
+    r429 = client.put("/users/u3", json={"created_at": 1_700_000_000}, headers=API_AUTH)
+    assert r429.status_code == 429
+    assert int(r429.headers["Retry-After"]) >= 1
+
+    # Unexpected error returns generic 500 without stack trace or tokens
+    def _boom(*args, **kwargs):
+        raise RuntimeError("secret-internal-detail-user-xyz")
+
+    svc.stats = _boom  # type: ignore[method-assign]
+    limiter2 = RateLimiter(window_s=60, max_keys=100)
+    client2 = TestClient(
+        create_live_app(svc, api_token=API_TOKEN, admin_token=ADMIN_TOKEN, rate_limiter=limiter2),
+        raise_server_exceptions=False,
+    )
+    with caplog.at_level("WARNING"):
+        r500 = client2.get("/stats", headers=ADMIN_AUTH)
+    assert r500.status_code == 500
+    assert "secret-internal-detail" not in r500.text
+    assert "Traceback" not in r500.text
+    assert API_TOKEN not in caplog.text and ADMIN_TOKEN not in caplog.text
+
+
+def test_g5_delete_user_wipes_db_and_rebuilds_memory_counters(tmp_path):
+    from services.recommendation.app import create_live_app
+    from services.recommendation.live_service import LiveRecommendationService
+    from services.recommendation.live_store import LiveFeedStore
+
+    rec_cfg = _live_cfg(tmp_path)
+    store = LiveFeedStore(tmp_path / "live.sqlite")
+    svc = LiveRecommendationService(store, load_config("newsfeed"), rec_cfg)
+    client = TestClient(create_live_app(svc, api_token=API_TOKEN, admin_token=ADMIN_TOKEN))
+
+    now = 1_700_000_000
+    for uid in ("u_del", "u_keep"):
+        client.put(f"/users/{uid}", json={"created_at": now - 1000}, headers=API_AUTH)
+    client.put("/friendships", json={"user_a": "u_del", "user_b": "u_keep", "created_at": now - 900}, headers=API_AUTH)
+    client.post("/posts", json={"post_id": "p_del", "author_id": "u_del", "topic": "t1",
+                                "created_at": now - 500, "moderation_action": "ALLOW"}, headers=API_AUTH)
+    client.post("/posts", json={"post_id": "p_keep", "author_id": "u_keep", "topic": "t1",
+                                "created_at": now - 500, "moderation_action": "ALLOW"}, headers=API_AUTH)
+
+    # u_del clicks p_keep, u_keep clicks p_del, and u_del requests a feed
+    r_feed = client.post("/rank", json={"user_id": "u_del", "now": now}, headers=API_AUTH)
+    assert r_feed.status_code == 200
+    req_id = r_feed.json()["request_id"]
+    client.post("/impressions", json={"event_id": "i1", "request_id": req_id, "user_id": "u_del",
+                                      "post_id": "p_keep", "shown_at": now + 1}, headers=API_AUTH)
+    client.post("/events", json={"event_id": "e1", "request_id": req_id, "user_id": "u_del",
+                                 "post_id": "p_keep", "type": "click", "at": now + 2}, headers=API_AUTH)
+    client.post("/impressions", json={"event_id": "i2", "user_id": "u_keep",
+                                      "post_id": "p_del", "shown_at": now + 3}, headers=API_AUTH)
+    assert svc.state._get("post_click", "p_keep") == 1
+    assert "u_del" in svc.state.friends["u_keep"]
+
+    # DELETE /users/u_del (admin token)
+    del_resp = client.delete("/users/u_del", headers=ADMIN_AUTH)
+    assert del_resp.status_code == 200 and del_resp.json() == {"user_id": "u_del", "deleted": True}
+
+    # In-memory state reflects deletion immediately
+    assert "u_del" not in svc.users
+    assert "p_del" not in svc.active_posts
+    assert "u_del" not in svc.state.friends["u_keep"]
+    assert svc.state._get("post_click", "p_keep") == 0
+
+    # DB rows for u_del are completely gone
+    snap = store.load_all_for_replay()
+    assert "u_del" not in snap["users"]
+    assert all(p["post_id"] != "p_del" for p in snap["posts"])
+    assert snap["friendships"] == []
+    assert snap["impressions"] == []
+    assert snap["events"] == []
+    assert store.get_feed_request(req_id) is None
+
+    # Deleting non-existent user -> 404
+    assert client.delete("/users/u_del", headers=ADMIN_AUTH).status_code == 404
+
+
+
