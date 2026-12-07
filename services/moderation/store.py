@@ -587,3 +587,31 @@ class Store:
             raise ValueError(f"bảng không hợp lệ: {table}")
         with self._transaction(write=False) as con:
             return con.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+
+    def decision_changes(self, since: float = 0.0, limit: int = 200) -> list[dict]:
+        """Đọc các case có thay đổi quyết định hiệu lực (chấm lại, duyệt tay, kháng nghị) từ mốc since."""
+        sql = (
+            "WITH latest AS ("
+            "  SELECT c.id AS case_id, c.content_id, c.content_version, "
+            "         d.action AS decision_action, d.degraded AS decision_degraded, d.created_at AS decision_at, "
+            "         r.action AS review_action, r.created_at AS review_at, "
+            "         a.status AS appeal_status, a.resolved_at AS appeal_at "
+            "  FROM moderation_cases c "
+            "  JOIN decisions d ON d.id = (SELECT MAX(id) FROM decisions WHERE case_id = c.id) "
+            "  LEFT JOIN reviews r ON r.case_id = c.id "
+            "  LEFT JOIN appeals a ON a.case_id = c.id "
+            "), "
+            "effective AS ("
+            "  SELECT case_id, content_id, content_version, "
+            "         CASE WHEN appeal_status = 'overturned' THEN 'ALLOW' "
+            "              WHEN review_action IS NOT NULL THEN review_action "
+            "              ELSE decision_action END AS final_action, "
+            "         decision_degraded AS degraded, "
+            "         MAX(decision_at, COALESCE(review_at, 0.0), COALESCE(appeal_at, 0.0)) AS updated_at "
+            "  FROM latest"
+            ") "
+            "SELECT * FROM effective WHERE updated_at >= ? ORDER BY updated_at ASC, case_id ASC LIMIT ?"
+        )
+        with self._transaction(write=False) as con:
+            return [{**dict(r), "degraded": bool(r["degraded"])}
+                    for r in con.execute(sql, (float(since), int(limit)))]
