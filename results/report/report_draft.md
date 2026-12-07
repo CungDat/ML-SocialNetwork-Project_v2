@@ -1,6 +1,6 @@
 # NHÁP chương thực nghiệm (AI soạn, tác giả phải đọc, sửa và chịu trách nhiệm)
 
-> Số liệu được `python tasks.py report` điền từ `results/`; không sửa số trong file sinh ra. Nhận định là **bản nháp do AI viết** dựa trên số tại thời điểm soạn: nếu số đổi, đọc lại từng câu. **Chưa có test vàng**: không phần nào dưới đây chứng minh hiệu quả ngoài ViHOS.
+> Số liệu được `python tasks.py report` điền từ `results/`; không sửa số trong file sinh ra. Nhận định là **bản nháp do AI viết** dựa trên số tại thời điểm soạn: nếu số đổi, đọc lại từng câu. Mục 1 đến 6 đo trên ViHOS; hiệu quả ngoài ViHOS xem mục test vàng (mục 8), và ở đó **cổng chất lượng không đạt**.
 
 ## 1. Dữ liệu và cách chia
 ViHOS được gộp rồi chia lại: train 7619, val 1633, test 1633 câu. Nhãn câu suy từ span; đây là giả định của dự án. Tỉ lệ độc hại gần một nửa, không phải của một nền tảng thật.
@@ -22,16 +22,16 @@ Trên test, pipeline đầy đủ:
 
 | Mức | Precision | Recall | F1 |
 |---|---|---|---|
-| Mọi hành động khác ALLOW | 0.7835 | 0.9287 | 0.8499 |
-| REVIEW hoặc REMOVE | 0.9353 | 0.7234 | 0.8158 |
+| Mọi hành động khác ALLOW | 0.8651 | 0.8586 | 0.8618 |
+| REVIEW hoặc REMOVE | 0.9395 | 0.6996 | 0.8020 |
 
 **Nhận định nháp.**
-- Tiêu chí precision đo gộp "từ ngưỡng trở lên", nên dải giữa yếu hơn nhiều: trong các bài bị `DEMOTE` trên test chỉ 0.4985 là độc hại thật. Hạ phân phối ở dải này sẽ ảnh hưởng nhiều bài lành; nên xem lại ngưỡng thấp khi có gold, có thể theo precision của riêng dải.
-- So precision của mức `REVIEW` hoặc `REMOVE` ở bảng trên với mục tiêu vùng cao đã đặt trên val: trên test nó thấp hơn một chút. Tiêu chí đạt trên val không bảo đảm giữ nguyên trên tập khác.
-- Ở prevalence giả định 5%, precision tại ngưỡng cao ước tính trên val chỉ còn 0.5176. Vì vậy service không tự gỡ khi ngưỡng chưa được chọn trên gold.
+- Tiêu chí precision đo gộp "từ ngưỡng trở lên", nên dải giữa yếu hơn nhiều: trong các bài bị `DEMOTE` trên test chỉ 0.6414 là độc hại thật. Hạ phân phối ở dải này sẽ ảnh hưởng nhiều bài lành; ngưỡng hiện hành đã được chọn lại trên gold_dev (mục 8).
+- Bảng trên dùng ngưỡng hiện hành (chọn trên gold_dev), không phải ngưỡng chọn trên val.
+- Ở prevalence giả định 5%, precision tại ngưỡng cao ước tính trên val chỉ còn 0.5176. Service hiện tắt tự gỡ.
 
 ## 4. Tầng rule và độ bền trước né tránh
-Ba rule nháp đạt precision 0.9000 nhưng recall chỉ 0.0113 trên test: đây là lưới an toàn, không phải bộ phân loại.
+Ba rule (người dùng duyệt) đạt precision 0.9000 nhưng recall chỉ 0.0113 trên test: đây là lưới an toàn, không phải bộ phân loại.
 
 Recall của TF-IDF trên văn bản bị biến đổi (thô, rồi sau chuẩn hóa của tầng rule):
 
@@ -64,5 +64,16 @@ LambdaMART trừ baseline tốt nhất: 0.0106 (dương ở 4 seed). Bỏ nhóm 
 
 **Nhận định nháp.** Trên dữ liệu mô phỏng, mô hình học hơn heuristic một khoảng nhỏ và không nhất quán ở mọi seed; phần lớn lợi ích đến từ việc đoán sở thích chủ đề, đúng với cách dữ liệu được sinh. Kết quả chỉ chứng minh pipeline và cách đánh giá hoạt động. Một lỗi để vị trí hiển thị lọt vào mô hình đã được phát hiện và sửa; cần nêu trong báo cáo.
 
-## 8. Điều chưa làm được
-Test vàng và ngưỡng chọn trên gold; đồng thuận giữa người gán; PhoBERT nhiều seed và trong service; tải đồng thời; dữ liệu newsfeed thật.
+## 8. Test vàng (bình luận nhóm sinh viên PTIT, hai người gán)
+Cohen's kappa ba lớp 0.7177 trên 600 câu, 8 câu bất đồng được chốt. Mỗi nửa dev/test có 300 câu; số câu độc hại trong test là 7.
+
+| gold_test | Precision | Recall | F1 |
+|---|---|---|---|
+| TF-IDF, lớp độc hại (ngưỡng 0,5) | 0.0588 | 0.2857 | 0.0976 |
+| Pipeline, mọi hành động khác ALLOW | 0.0588 | 0.2857 | 0.0976 |
+| Pipeline, REVIEW hoặc REMOVE | 0.4000 | 0.2857 | 0.3333 |
+
+**Nhận định nháp.** Mức tối thiểu cho recall và FPR đặt trước khi xem test (`configs/quality.yaml`) **không đạt** ở phần recall. Recall trên test thấp hơn nhiều so với trên dev (0.7143), nơi ngưỡng được chọn. Với số câu độc hại ít như vậy, mỗi câu làm recall đổi rất mạnh, nên không kết luận được mức chính xác; chỉ kết luận được rằng mô hình huấn luyện trên ViHOS chưa được chứng minh là dùng được trên nguồn này. Gold không có câu HATE nên tầng rule và việc tự gỡ chưa được kiểm chứng. Không chỉnh ngưỡng theo kết quả test.
+
+## 9. Điều chưa làm được
+Gold đủ lớn và có nhiều câu độc hại, có HATE; PhoBERT nhiều seed và trong service; tải đồng thời; dữ liệu newsfeed thật.

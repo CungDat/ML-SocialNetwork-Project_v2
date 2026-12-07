@@ -1,6 +1,6 @@
 # Data card: test vàng (gold)
 
-**Trạng thái (2026-12-05): đã có NGUỒN và bảng chờ gán. CHƯA CÓ NHÃN NÀO.** Ngưỡng tạm hiện chọn trên ViHOS val.
+**Trạng thái (2026-12-07): đã gán và đánh giá.** Hai người gán độc lập (do người dùng tổ chức; tên người gán: người dùng điền), người dùng chốt các câu bất đồng, chia dev/test bằng `scripts/split_gold.py`. Số liệu: `results/gold_agreement.json`, `results/gold_split.json`. Rất ít câu độc hại và không có câu HATE trong nhãn cuối.
 
 ## Mục đích
 Đo mô hình trên nguồn khác ViHOS (domain shift), chọn ngưỡng (gold_dev) và đánh giá cuối (gold_test).
@@ -34,7 +34,7 @@ Hai người gán độc lập bằng `python tasks.py label --annotator a` và 
 - Không lấy từ ViHOS hay VOZ-HSD. Không dùng AI gán hoặc gợi ý nhãn vàng.
 
 ## Bộ nhãn thay thế do AI gán (2026-12-06, theo yêu cầu của người dùng)
-- `data/gold/ai_proxy/proxy_labeled.csv` (git-ignore): cùng 600 câu của `to_label.csv`, nhãn do AI gán, **một người gán, không kappa, chưa có ai kiểm**. File `to_label.csv` giữ nguyên, vẫn chưa có nhãn của con người.
+- `data/gold/ai_proxy/proxy_labeled.csv` (git-ignore): cùng 600 câu của `to_label.csv`, nhãn do AI gán, **một người gán, không kappa, chưa có ai kiểm**. Bộ này không được dùng cho gold: nhãn gold nằm riêng trong `to_label.csv`.
 - **Đây không phải test vàng** và không thay thế nó: AI vừa là người gán vừa là hệ thống được đo, nên chỉ dùng để phát hiện sớm vấn đề (ví dụ domain shift), không để chọn ngưỡng cuối hay đặt `chosen_on_gold`.
 - Chạy: `python scripts/eval_ai_proxy.py` -> `results/ai_proxy_ptit_eval.json` (gắn nhãn `AI_PROXY`). Số liệu lấy từ file đó, không gõ tay ở đây.
 - Tỉ lệ nội dung vi phạm trong mẫu rất thấp, nên số mẫu dương quá ít để chọn ngưỡng; file kết quả có trường `reliability`.

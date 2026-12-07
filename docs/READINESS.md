@@ -6,13 +6,13 @@ Tự rà soát bởi AI, theo từng mốc. Không có con số đo mới gõ ta
 | Mục đích | Kết luận |
 |---|---|
 | Demo, bảo vệ đồ án, chạy trên máy cá nhân | **Sẵn sàng** |
-| Pilot nội bộ, lưu lượng thấp, có moderator người xem mọi quyết định gỡ | **Sẵn sàng có điều kiện** (mục "Điều kiện cho pilot") |
+| Pilot nội bộ, lưu lượng thấp, có người trực | **Chỉ để thu dữ liệu**: mô hình không đạt cổng chất lượng trên gold_test |
 | Production công khai, nội dung người dùng thật | **Chưa sẵn sàng** (mục "Chặn production") |
 
 ## Rà soát theo mốc
 | Mốc | Trạng thái | Nhận xét |
 |---|---|---|
-| Sprint 1: dữ liệu, baseline | Xong | Chỉ đo trên ViHOS; chống rò rỉ có test. Hạn chế: một nguồn, domain shift chưa đo được vì chưa có gold. |
+| Sprint 1: dữ liệu, baseline | Xong | Train/test chính trên ViHOS; chống rò rỉ có test. Đã đo ngoài miền trên gold người gán: **không đạt cổng chất lượng** (mục cuối). |
 | Sprint 2: decision engine | Xong | Rule HATE và từ điển là **bản nháp AI, người chưa duyệt**. Chống lách luật cơ bản có, còn khoảng hở đã khai báo (`configs/adversarial.yaml: known_gaps`, bỏ dấu). |
 | Sprint 3: moderation service | Xong, đã vá khi rà soát | Hàng đợi, retry, dead-letter, idempotency, fallback rule-only, breaker. Rà soát này **thêm**: giới hạn body (413), token tùy chọn cho endpoint backend, nâng schema DB có sao lưu. |
 | Sprint 4: vòng phản hồi, strike/kháng nghị | Xong | Chỉ strike từ quyết định REMOVE của người; ứng viên không tự thành bản đang dùng. Chưa có xóa dữ liệu theo yêu cầu. |
@@ -25,21 +25,21 @@ Tự rà soát bởi AI, theo từng mốc. Không có con số đo mới gõ ta
 
 ## Điều kiện cho pilot
 1. Đặt `MODERATOR_TOKEN` và `BACKEND_TOKEN`; không mở cổng ra Internet; đặt sau reverse proxy có rate limit.
-2. Giữ `thresholds.status` khác `chosen_on_gold` cho đến khi có gold: service sẽ không tự gỡ, mọi gỡ đều qua người duyệt.
-3. Người duyệt `docs/community_standards.md` và `configs/rules.yaml` trước khi nhận nội dung thật.
+2. Giữ `placeholder_cap.allow_auto_remove: false` (`configs/service.yaml`): mọi quyết định gỡ đều qua người duyệt.
+3. Không coi mô hình là lưới lọc duy nhất: trên nguồn PTIT nó bỏ sót phần lớn câu độc hại trong gold_test; cần nút báo cáo của người dùng và người trực.
 4. Quyết định chính sách lưu trữ/xóa văn bản người dùng (DB đang giữ nguyên văn; xem `docs/OPERATIONS.md`).
 5. Có người trực xem `/health` và hàng đợi review.
 
 ## Chặn production
-- Chưa có test vàng và ngưỡng chọn trên gold; chưa biết độ chính xác trên nguồn ngoài ViHOS.
-- Rule và tiêu chuẩn cộng đồng chưa được người duyệt.
+- Gold quá nhỏ về số câu độc hại và không có câu HATE: chưa biết đủ về độ chính xác thật.
+- Trên gold_test, recall lớp độc hại dưới mức tối thiểu đã đặt trước.
 - Newsfeed chỉ kiểm chứng trên dữ liệu mô phỏng.
 - Không xác thực người dùng cuối, không rate limit, không xóa/hết hạn dữ liệu, một tiến trình + SQLite.
 - PhoBERT chưa được kiểm tra trong service với trọng số thật; ảnh Docker không có torch. TF-IDF là mô hình duy nhất đã chạy trong service.
 - CI chưa từng chạy trên GitHub (repo chưa có remote).
 
 ## Việc chỉ người làm được
-Gán nhãn gold (hai người, `docs/gold_workflow.md`), duyệt rule và tiêu chuẩn, chọn ngưỡng cuối trên gold_dev, đặt mức cổng chất lượng, đọc và sửa báo cáo nháp, quay video demo, đưa repo lên remote riêng, tùy chọn tải trọng số PhoBERT và chạy nhiều seed trên Colab.
+Bổ sung gold có nhiều câu vi phạm hơn (kể cả HATE), đọc và sửa báo cáo nháp, quay video demo, đưa repo lên remote riêng, tùy chọn tải trọng số PhoBERT và chạy nhiều seed trên Colab.
 
 ## Đánh giá lại sau khi vá (2026-12-06)
 - `python tasks.py test`: toàn bộ xanh sau các sửa.
@@ -51,3 +51,9 @@ Gán nhãn gold (hai người, `docs/gold_workflow.md`), duyệt rule và tiêu 
 Theo yêu cầu của người dùng, AI gán nhãn thay thế cho 600 câu nguồn PTIT (`docs/data_cards/gold.md`, mục cuối; kết quả `results/ai_proxy_ptit_eval.json`). Đây **không** phải test vàng và **không** đổi `thresholds.status`; `chosen_on_gold` vẫn chỉ đặt được sau khi người gán nhãn, vì nó mở khóa việc tự gỡ.
 - Có rất ít câu độc hại trong mẫu, nên không đủ để chọn hay xác nhận ngưỡng.
 - Đáng chú ý cho vận hành: trên nguồn này, tỉ lệ câu lành bị đẩy vào hàng đợi duyệt ở ngưỡng hiện tại cao (xem `clean_at_or_above_low` so với `n_clean` trong file kết quả). Ngưỡng chọn trên ViHOS có thể làm ngập hàng đợi review khi chuyển sang miền khác. Cần gold thật để chọn lại; trong pilot, theo dõi độ dài hàng đợi và cân nhắc nâng ngưỡng thấp tạm thời.
+
+## Đánh giá trên test vàng do người gán (2026-12-07)
+Hai người gán 600 câu nguồn PTIT; người dùng chốt các câu bất đồng, chọn ngưỡng trên gold_dev, đặt mức cổng trước khi xem test, rồi chạy gold_test một lần. Số liệu: `results/gold_agreement.json`, `results/tfidf_gold_test.json`, `results/pipeline_gold_test.json`.
+- `python scripts/quality_gate.py --require`: **TRƯỢT** ở `min_recall_toxic`. Không chỉnh ngưỡng hay mức cổng sau khi thấy test.
+- Kết luận: đủ cho demo và bảo vệ đồ án (kết quả âm được nêu trung thực). Pilot chỉ để thu dữ liệu và có người trực, không dựa vào mô hình để lọc. Production: chưa.
+- Mục "Phát hiện từ bộ nhãn thay thế AI" ở trên là bước trước đó, đã được thay bằng số gold.

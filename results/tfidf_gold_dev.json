@@ -7,11 +7,11 @@
     "thresholds_status": null,
     "model": "tfidf_char_word_lr",
     "seed": 42,
-    "created_at": "2026-12-07T08:03:32.288360+00:00",
+    "created_at": "2026-12-07T08:29:31.018407+00:00",
     "reportable": true,
-    "git_commit": "77577d1f9bc114e0854185ed39b5f9872f5e1e33",
+    "git_commit": "4ddac3c0dcd65bcf752051da978aed28a40b11c6",
     "git_dirty": false,
-    "config_sha256": "1c1102d4b36bdddff3519bb461db93862eb207d3d84ccf0462d478a44492e85e"
+    "config_sha256": "8ea5b45dca1641fc00834b394249aa587dba26364e9ca808a4ca23b84f36029d"
   },
   "metrics": {
     "n": 300,

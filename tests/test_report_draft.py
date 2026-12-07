@@ -15,7 +15,7 @@ def test_template_contains_no_typed_metrics_and_says_it_is_a_draft():
     text = TEMPLATE.read_text(encoding="utf-8")
     prose = re.sub(r"\{\{[^{}]+\}\}", "", text)  # đường dẫn trong chỗ điền được phép chứa "0.05"
     assert not re.findall(r"\b0[.,]\d{2,}\b", prose)
-    assert "AI soạn" in text and "Chưa có test vàng" in text and "MÔ PHỎNG" in text
+    assert "AI soạn" in text and "cổng chất lượng không đạt" in text and "MÔ PHỎNG" in text
 
 
 def test_every_placeholder_is_filled_from_the_committed_results():

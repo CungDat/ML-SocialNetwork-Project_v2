@@ -22,5 +22,5 @@ Không chép số vào đây. Xem:
 ## Hạn chế
 - Chỉ đo trên ViHOS; chưa đo domain shift, chưa đo độ bền adversarial cho mô hình này.
 - Chưa tích hợp vào pipeline (pipeline hiện dùng TF-IDF); chưa có mã suy luận phục vụ.
-- Ngưỡng chưa chọn trên gold.
+- Chưa đánh giá trên gold.
 - Kế thừa thiên lệch của dữ liệu và của mô hình nền; từ chỉ nhóm danh tính có thể bị đánh giá cao hơn mức đáng.

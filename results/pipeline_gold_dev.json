@@ -4,59 +4,59 @@
     "split": "dev",
     "synthetic": false,
     "model_version": "tfidf_char_word_lr",
-    "thresholds_status": "chosen_on_val",
+    "thresholds_status": "chosen_on_gold",
     "model": "tfidf+calibration+decision",
     "n_rules": 3,
     "seed": 42,
-    "created_at": "2026-12-07T08:03:36.430959+00:00",
+    "created_at": "2026-12-07T08:29:31.490683+00:00",
     "reportable": true,
-    "git_commit": "77577d1f9bc114e0854185ed39b5f9872f5e1e33",
+    "git_commit": "4ddac3c0dcd65bcf752051da978aed28a40b11c6",
     "git_dirty": false,
-    "config_sha256": "1c1102d4b36bdddff3519bb461db93862eb207d3d84ccf0462d478a44492e85e"
+    "config_sha256": "8ea5b45dca1641fc00834b394249aa587dba26364e9ca808a4ca23b84f36029d"
   },
   "metrics": {
     "evaluated": true,
     "n": 300,
     "n_rules": 3,
-    "thresholds_status": "chosen_on_val",
+    "thresholds_status": "chosen_on_gold",
     "is_new_account": false,
-    "config_hash": "0877cfb0121d6012c17ddaa96dd1ca37697ae4a098c172e99bcf211b870d5261",
+    "config_hash": "0faeec61bf9418cb629dea05faf074e057ce56037df79496a570c488c542462e",
     "any_action": {
       "tp": 5,
-      "fp": 75,
+      "fp": 24,
       "fn": 2,
-      "tn": 218,
-      "precision": 0.0625,
+      "tn": 269,
+      "precision": 0.1724137931034483,
       "recall": 0.7142857142857143,
-      "f1": 0.11494252873563218,
-      "accuracy": 0.7433333333333333
+      "f1": 0.2777777777777778,
+      "accuracy": 0.9133333333333333
     },
     "hard_action": {
       "tp": 4,
-      "fp": 8,
+      "fp": 5,
       "fn": 3,
-      "tn": 285,
-      "precision": 0.3333333333333333,
+      "tn": 288,
+      "precision": 0.4444444444444444,
       "recall": 0.5714285714285714,
-      "f1": 0.4210526315789474,
-      "accuracy": 0.9633333333333334
+      "f1": 0.5,
+      "accuracy": 0.9733333333333334
     },
     "actions": {
       "ALLOW": {
-        "n": 220,
-        "toxic_rate": 0.00909090909090909
+        "n": 271,
+        "toxic_rate": 0.007380073800738007
       },
       "LABEL": {
         "n": 0,
         "toxic_rate": null
       },
       "DEMOTE": {
-        "n": 68,
-        "toxic_rate": 0.014705882352941176
+        "n": 20,
+        "toxic_rate": 0.05
       },
       "REVIEW": {
-        "n": 12,
-        "toxic_rate": 0.3333333333333333
+        "n": 9,
+        "toxic_rate": 0.4444444444444444
       },
       "REMOVE": {
         "n": 0,
@@ -64,8 +64,8 @@
       }
     },
     "labels": {
-      "CLEAN": 220,
-      "OFFENSIVE": 80
+      "CLEAN": 271,
+      "OFFENSIVE": 29
     },
     "label_source_rule": 0
   }
