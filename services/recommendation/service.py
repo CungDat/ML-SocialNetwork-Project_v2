@@ -37,6 +37,43 @@ def validate_recommendation_config(cfg: dict, policy: dict) -> None:
         raise ValueError("demote_penalty, cache_ttl_s phải >= 0 và cache_max_entries >= 1")
     if not 1 <= cfg["default_limit"] <= cfg["max_limit"] or not cfg["max_candidates"] >= 1:
         raise ValueError("cần 1 <= default_limit <= max_limit và max_candidates >= 1")
+    div = cfg.get("diversity")
+    if div is not None:
+        if not isinstance(div, dict):
+            raise ValueError("diversity phải là dict")
+        for field in ("max_per_author", "max_per_topic"):
+            val = div.get(field)
+            if val is not None and (type(val) is not int or val < 1):
+                raise ValueError(f"diversity.{field} phải là null hoặc số nguyên >= 1")
+
+
+def apply_diversity_caps(items: list[tuple], author_of: dict, topic_of: dict,
+                         max_per_author: int | None, max_per_topic: int | None,
+                         limit: int) -> list[tuple]:
+    """Duyệt theo thứ tự điểm; bài vượt giới hạn tác giả/chủ đề bị hoãn, bổ sung từ cuối nếu thiếu."""
+    if max_per_author is None and max_per_topic is None:
+        return items[:limit]
+    chosen: list[tuple] = []
+    deferred: list[tuple] = []
+    author_counts: dict[int, int] = defaultdict(int)
+    topic_counts: dict[int, int] = defaultdict(int)
+    for row in items:
+        post = row[2]
+        author = author_of[post]
+        topic = topic_of[post]
+        over_author = max_per_author is not None and author_counts[author] >= max_per_author
+        over_topic = max_per_topic is not None and topic_counts[topic] >= max_per_topic
+        if over_author or over_topic:
+            deferred.append(row)
+        else:
+            chosen.append(row)
+            author_counts[author] += 1
+            topic_counts[topic] += 1
+            if len(chosen) == limit:
+                return chosen
+    if len(chosen) < limit:
+        chosen.extend(deferred[:limit - len(chosen)])
+    return chosen
 
 
 class RecommendationService:
@@ -148,7 +185,8 @@ class RecommendationService:
         return out
 
     def rank(self, user_id: int, now: int | None = None, candidates: list[dict] | None = None,
-             limit: int | None = None, explain: bool = False) -> dict:
+             limit: int | None = None, explain: bool = False,
+             max_per_author: int | None = None, max_per_topic: int | None = None) -> dict:
         if type(user_id) is not int or (self.users is not None and user_id not in self.users):
             raise UnknownUser(user_id)
         limit = self.cfg["default_limit"] if limit is None else limit
@@ -156,10 +194,18 @@ class RecommendationService:
             raise InvalidRequest(f"limit phải trong 1..{self.cfg['max_limit']}")
         if type(explain) is not bool:
             raise InvalidRequest("explain phải là bool")
+        div_cfg = self.cfg.get("diversity") or {}
+        if max_per_author is None:
+            max_per_author = div_cfg.get("max_per_author")
+        if max_per_topic is None:
+            max_per_topic = div_cfg.get("max_per_topic")
+        for field_name, cap in (("max_per_author", max_per_author), ("max_per_topic", max_per_topic)):
+            if cap is not None and (type(cap) is not int or cap < 1):
+                raise InvalidRequest(f"{field_name} phải là số nguyên >= 1 hoặc null")
         now = self.as_of if now is None else now
         if type(now) is not int or not self.as_of <= now < 2**53:
             raise InvalidRequest(f"now phải >= mốc nạp lịch sử {self.as_of}")
-        key = (user_id, now, limit, explain, None if candidates is None else
+        key = (user_id, now, limit, explain, max_per_author, max_per_topic, None if candidates is None else
                tuple((c.get("post_id"), c.get("moderation_action")) for c in candidates))
         with self._lock:
             hit = self._cache.get(key)
@@ -181,7 +227,9 @@ class RecommendationService:
                 # Khi fallback điểm là thời gian tạo (đơn vị khác), nên bài bị hạ xếp sau mọi bài thường
                 items.append(((demoted and degraded), -value, post, value, demoted))
             items.sort()
-        selected = items[:limit]
+        selected = apply_diversity_caps(
+            items, self.state.author_of, self.state.topic_of, max_per_author, max_per_topic, limit
+        )
         reasons_list = (
             [[] for _ in selected] if (not explain or degraded)
             else self._reasons(user_id, [int(post) for _, _, post, _, _ in selected], now)

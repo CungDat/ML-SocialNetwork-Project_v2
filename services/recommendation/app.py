@@ -25,6 +25,8 @@ class RankIn(BaseModel):
     limit: StrictInt | None = None
     candidates: list[Candidate] | None = None
     explain: StrictBool = False
+    max_per_author: StrictInt | None = None
+    max_per_topic: StrictInt | None = None
 
 
 def create_app(service: RecommendationService) -> FastAPI:
@@ -48,7 +50,12 @@ def create_app(service: RecommendationService) -> FastAPI:
     @app.post("/rank")
     def rank(body: RankIn) -> dict:
         candidates = None if body.candidates is None else [c.model_dump() for c in body.candidates]
-        return service.rank(body.user_id, body.now, candidates, body.limit, explain=body.explain)
+        return service.rank(
+            body.user_id, body.now, candidates, body.limit,
+            explain=body.explain,
+            max_per_author=body.max_per_author,
+            max_per_topic=body.max_per_topic,
+        )
 
     @app.get("/health")
     def health() -> dict:

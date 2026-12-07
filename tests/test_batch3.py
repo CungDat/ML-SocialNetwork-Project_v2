@@ -133,3 +133,105 @@ def test_http_rank_accepts_explain_and_rejects_non_bool():
 
     with pytest.raises(InvalidRequest):
         svc.rank(uid, limit=3, explain=1)  # type: ignore[arg-type]
+
+
+# --- Item 2: Diversity caps (max_per_author, max_per_topic) --------------------
+
+def test_diversity_config_defaults_to_off():
+    cfg = load_config("recommendation")
+    assert cfg["diversity"] == {"max_per_author": None, "max_per_topic": None}
+
+
+def test_diversity_caps_defer_backfill_keep_scores_and_respect_moderation():
+    cfg, obs, _ = _tiny_world(seed=17)
+    posts = obs["posts"].copy()
+    # Pick 6 posts with timestamps < as_of and control their authors/topics via synthetic service state
+    uid = int(obs["users"]["user_id"].iloc[0])
+    last = int(max(obs["impressions"]["shown_at"].max(), obs["events"]["at"].max()))
+    eligible = posts[(posts["created_at"] < last + 1) & (posts["author_id"] != uid)].head(6).copy()
+    pids = [int(p) for p in eligible["post_id"].tolist()]
+    # Override author & topic for deterministic cap testing:
+    # p0, p1, p2: author=100, topic=1
+    # p3: author=101, topic=1
+    # p4: author=102, topic=2
+    # p5: author=103, topic=3 (will be REMOVED by moderation)
+    mapping = {
+        pids[0]: (100, 1), pids[1]: (100, 1), pids[2]: (100, 1),
+        pids[3]: (101, 1), pids[4]: (102, 2), pids[5]: (103, 3),
+    }
+    score_map = {pids[0]: 10.0, pids[1]: 9.0, pids[2]: 8.0, pids[3]: 7.0, pids[4]: 6.0, pids[5]: 5.0}
+
+    class _FixedModel:
+        def predict(self, table):
+            # Service passes kept post_ids in order; look up via captured ids
+            return np.array([score_map[p] for p in self._last_ids], dtype=float)
+
+    model = _FixedModel()
+    svc = RecommendationService(obs, cfg, load_config("recommendation"), model)
+    for pid, (auth, top) in mapping.items():
+        svc.state.author_of[pid] = auth
+        svc.state.topic_of[pid] = top
+
+    orig_features = svc.features
+
+    def _capture_features(u, ids, now):
+        model._last_ids = list(ids)
+        return orig_features(u, ids, now)
+
+    svc.features = _capture_features  # type: ignore[method-assign]
+
+    cands = [{"post_id": p} for p in pids[:5]] + [{"post_id": pids[5], "moderation_action": "REMOVE"}]
+
+    # Default (off): pure score order, p5 excluded
+    off = svc.rank(uid, candidates=cands, limit=4)
+    assert [it["post_id"] for it in off["items"]] == pids[:4]
+    assert off["n_removed_by_moderation"] == 1
+
+    # max_per_author=1, max_per_topic=2, limit=3 -> picks p0 (100,1), defers p1,p2; picks p3 (101,1); picks p4 (102,2)
+    capped = svc.rank(uid, candidates=cands, limit=3, max_per_author=1, max_per_topic=2)
+    assert [it["post_id"] for it in capped["items"]] == [pids[0], pids[3], pids[4]]
+    assert [it["score"] for it in capped["items"]] == [10.0, 7.0, 6.0]
+
+    # Backfill when limit=5 exceeds cap-passing items (3 pass, 2 deferred: p1, p2), and REMOVED p5 NEVER returns
+    backfilled = svc.rank(uid, candidates=cands, limit=5, max_per_author=1, max_per_topic=2)
+    assert [it["post_id"] for it in backfilled["items"]] == [pids[0], pids[3], pids[4], pids[1], pids[2]]
+    assert pids[5] not in [it["post_id"] for it in backfilled["items"]]
+    assert [it["score"] for it in backfilled["items"]] == [10.0, 7.0, 6.0, 9.0, 8.0]
+
+    # Cache separates diversity caps
+    cached = svc.rank(uid, candidates=cands, limit=3, max_per_author=1, max_per_topic=2)
+    assert cached["cached"] is True
+    assert [it["post_id"] for it in cached["items"]] == [pids[0], pids[3], pids[4]]
+
+    # HTTP validation rejects <= 0 or non-int
+    client = TestClient(create_app(svc))
+    ok = client.post("/rank", json={"user_id": uid, "candidates": cands, "limit": 3,
+                                    "max_per_author": 1, "max_per_topic": 2})
+    assert ok.status_code == 200
+    assert [it["post_id"] for it in ok.json()["items"]] == [pids[0], pids[3], pids[4]]
+    assert client.post("/rank", json={"user_id": uid, "max_per_author": 0}).status_code == 422
+    assert client.post("/rank", json={"user_id": uid, "max_per_topic": -1}).status_code == 422
+    assert client.post("/rank", json={"user_id": uid, "max_per_author": True}).status_code == 422
+
+
+def test_diversity_preserves_demote_in_degraded_fallback():
+    cfg, obs, _ = _tiny_world(seed=19)
+    svc = RecommendationService(obs, cfg, load_config("recommendation"), model=None)
+    uid = int(obs["users"]["user_id"].iloc[0])
+    posts = obs["posts"]
+    eligible = posts[(posts["created_at"] < svc.as_of) & (posts["author_id"] != uid)].sort_values("created_at")
+    pids = [int(p) for p in eligible["post_id"].tail(3).tolist()]  # oldest -> newest
+    # Make all 3 same author; newest is DEMOTE
+    for p in pids:
+        svc.state.author_of[p] = 777
+    cands = [
+        {"post_id": pids[0]},
+        {"post_id": pids[1]},
+        {"post_id": pids[2], "moderation_action": "DEMOTE"},
+    ]
+    out = svc.rank(uid, candidates=cands, limit=3, max_per_author=1)
+    assert out["degraded"] is True
+    # Normal items (pids[1], pids[0]) before DEMOTE item (pids[2]); pids[1] passes cap, pids[0] deferred before pids[2]
+    assert [it["post_id"] for it in out["items"]] == [pids[1], pids[0], pids[2]]
+    assert out["items"][-1]["demoted"] is True
+
