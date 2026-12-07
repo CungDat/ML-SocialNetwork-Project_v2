@@ -23,7 +23,13 @@ def _load(results: Path, name: str) -> dict | None:
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
-FORMATS = {"f": lambda v: f"{v:.4f}", "d": lambda v: f"{v:d}", "ms": lambda v: f"{v:.1f}"}
+FORMATS = {
+    "f": lambda v: f"{v:.4f}",
+    "f2": lambda v: f"{v:.2f}",
+    "d": lambda v: f"{v:d}",
+    "ms": lambda v: f"{v:.1f}",
+    "s": str,
+}
 
 
 def _lookup(value, path: str):
@@ -43,14 +49,18 @@ def _lookup(value, path: str):
     return value
 
 
-def render_template(text: str, results: Path) -> str:
+def render_template(text: str, results: Path, allow_missing: bool = False) -> str:
     """Thay {{tên_file|đường.dẫn|định_dạng}} bằng số trong results/<tên_file>.json (metrics)."""
     def fill(match: re.Match) -> str:
         name, path, *fmt = match.group(1).split("|")
         try:
             payload = _load(results, name)
+            if payload is None:
+                raise KeyError(name)
             return FORMATS[fmt[0] if fmt else "f"](_lookup(payload["metrics"], path))
         except (KeyError, IndexError, TypeError, ValueError) as e:
+            if allow_missing:
+                return "_(chưa có số liệu)_"
             raise ValueError(f"không điền được {match.group(0)}: {type(e).__name__}") from e
 
     return re.sub(r"\{\{([^{}]+)\}\}", fill, text)
@@ -222,6 +232,12 @@ def main(argv: list[str] | None = None) -> int:
         target = Path(a.out) / "report_draft.md"
         target.write_text(draft, encoding="utf-8")
         print(f"Written: {target}")
+    nf_template = ROOT / "docs" / "report" / "newsfeed_template.md"
+    if nf_template.exists():
+        nf_rendered = render_template(nf_template.read_text(encoding="utf-8"), Path(a.results), allow_missing=True)
+        nf_target = Path(a.out) / "newsfeed.md"
+        nf_target.write_text(nf_rendered, encoding="utf-8")
+        print(f"Written: {nf_target}")
     return 0
 
 

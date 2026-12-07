@@ -68,6 +68,11 @@ def cmd_ui(a: argparse.Namespace) -> int:
                "--server.port", a.port, "--browser.gatherUsageStats", "false")
 
 
+def cmd_ui_feed(a: argparse.Namespace) -> int:
+    return run("-m", "streamlit", "run", "services/newsfeed_ui/app.py", "--server.address", "127.0.0.1",
+               "--server.port", a.port, "--browser.gatherUsageStats", "false")
+
+
 def cmd_serve_rec(a: argparse.Namespace) -> int:
     return run("-m", "uvicorn", "services.recommendation.app:create_default_app", "--factory",
                "--host", a.host, "--port", a.port)
@@ -140,6 +145,7 @@ NEWSFEED_STEPS = [
     ("scripts/build_newsfeed_features.py",),
     ("scripts/eval_newsfeed.py",),
     ("scripts/eval_newsfeed.py", "--robustness"),
+    ("scripts/eval_newsfeed_serving.py",),
 ]
 
 
@@ -216,6 +222,9 @@ def main() -> int:
     p = sub.add_parser("ui", help="giao diện duyệt cho moderator (chỉ máy cục bộ)")
     p.add_argument("--port", default="8501")
     p.set_defaults(fn=cmd_ui)
+    p = sub.add_parser("ui-feed", help="giao diện demo gợi ý bảng tin (dữ liệu MÔ PHỎNG, chỉ máy cục bộ)")
+    p.add_argument("--port", default="8502")
+    p.set_defaults(fn=cmd_ui_feed)
     p = sub.add_parser("serve-rec", help="chạy recommendation service (dữ liệu MÔ PHỎNG) ở máy cục bộ")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", default="8100")

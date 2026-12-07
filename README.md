@@ -23,7 +23,9 @@ python scripts/build_newsfeed_features.py   # feature point-in-time + chia theo 
 python tasks.py install --newsfeed    # LightGBM
 python scripts/eval_newsfeed.py       # baseline + LambdaMART -> results/simulated/ (MÔ PHỎNG; cần cấu hình đã được duyệt)
 python scripts/eval_newsfeed.py --robustness   # 5 seed, bootstrap, ablation (MÔ PHỎNG)
+python scripts/eval_newsfeed_serving.py        # đánh giá kịch bản phục vụ trên ứng viên thật (MÔ PHỎNG)
 python tasks.py serve-rec             # xếp hạng newsfeed ở http://127.0.0.1:8100 (dữ liệu MÔ PHỎNG)
+python tasks.py ui-feed               # giao diện demo newsfeed ở http://127.0.0.1:8502 (dữ liệu MÔ PHỎNG)
 python scripts/bench_rank.py          # đo độ trễ /rank -> results/simulated/
 python tasks.py report                # bảng + biểu đồ cho báo cáo -> results/report/ (cần: install --report)
 ```
@@ -36,7 +38,7 @@ Cần dữ liệu ViHOS trong `data/raw/vihos/` (xem `docs/data_cards/vihos.md`)
 
 Trạng thái (2026-12-07): mã của kế hoạch đã có, gồm cả scorer PhoBERT tùy chọn (mặc định của service từ 2026-12-07; máy không có trọng số xem `docs/OPERATIONS.md`). Đã đánh giá trên test vàng do hai người gán: TF-IDF **không đạt** cổng chất lượng, PhoBERT **đạt sát mức** trên rất ít mẫu (xem `docs/READINESS.md`). Ngưỡng do người dùng chốt trên gold_dev (`status: chosen_on_gold`), tự gỡ đang tắt. Nháp chương thực nghiệm: `results/report/report_draft.md`.
 **Chưa có:** test vàng do người gán (và mọi thứ phụ thuộc nó), từ điển rule và tiêu chuẩn được người duyệt, đọc và sửa nháp báo cáo, video demo, remote.
-Sơ đồ: `docs/architecture.md`. Demo: `docs/demo_runbook.md`. Gold: `docs/gold_workflow.md`. Báo cáo: `docs/report/outline.md`.
+Sơ đồ: `docs/architecture.md`. Demo: `docs/demo_runbook.md`. Gold: `docs/gold_workflow.md`. Báo cáo: `docs/report/outline.md`, `docs/report/newsfeed_template.md`.
 Model card: `docs/model_cards/`.
 Nguồn dữ liệu: ViHOS train/test chính; VOZ-HSD chỉ phân tích. Chi tiết: `docs/specs/sprint1_data_baseline.md`, `docs/data_cards/`.
 Review kỹ thuật: `docs/REVIEW_2026-11-15.md`.

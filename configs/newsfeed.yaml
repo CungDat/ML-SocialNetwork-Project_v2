@@ -74,6 +74,14 @@ robustness:
     popularity: [post_impressions, post_clicks, post_likes, post_comments, post_ctr]
     freshness: [post_age_h]
     viewer_activity: [viewer_impressions, viewer_clicks, viewer_ctr]
+# Đánh giá đúng kịch bản phục vụ (chọn top-k từ toàn bộ ứng viên service sinh tại as_of).
+# Khai báo trước khi chạy; không thuộc phần đóng băng.
+serving_eval:
+  k: 10
+  max_per_author: 2
+  max_per_topic: 4
+  bootstrap_samples: 2000
+  confidence: 0.95
 # Đóng băng: chỉ người dùng ghi giá trị này (scripts/eval_newsfeed.py in ra hash cần ghi). null = chưa duyệt.
 evaluation:
   # Người dùng duyệt 2026-12-02 trong phiên làm việc; AI ghi hộ giá trị theo yêu cầu đó.

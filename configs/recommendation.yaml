@@ -10,6 +10,10 @@ cache_max_entries: 1000
 exclude_actions: [REMOVE, REVIEW]    # không đưa vào feed
 demote_actions: [DEMOTE]             # trừ điểm
 demote_penalty: 1.0                  # trừ vào điểm LambdaMART. BẢN NHÁP, người dùng duyệt; không đo được tác động
+# Giới hạn đa dạng tác giả / chủ đề (tắt mặc định để không thay đổi hành vi cũ)
+diversity:
+  max_per_author: null
+  max_per_topic: null
 # Đo độ trễ (scripts/bench_rank.py)
 bench:
   warmup: 50
