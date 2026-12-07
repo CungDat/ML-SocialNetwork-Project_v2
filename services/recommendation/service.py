@@ -186,7 +186,8 @@ class RecommendationService:
 
     def rank(self, user_id: int, now: int | None = None, candidates: list[dict] | None = None,
              limit: int | None = None, explain: bool = False,
-             max_per_author: int | None = None, max_per_topic: int | None = None) -> dict:
+             max_per_author: int | None = None, max_per_topic: int | None = None,
+             ranker: str = "model") -> dict:
         if type(user_id) is not int or (self.users is not None and user_id not in self.users):
             raise UnknownUser(user_id)
         limit = self.cfg["default_limit"] if limit is None else limit
@@ -194,6 +195,8 @@ class RecommendationService:
             raise InvalidRequest(f"limit phải trong 1..{self.cfg['max_limit']}")
         if type(explain) is not bool:
             raise InvalidRequest("explain phải là bool")
+        if ranker not in ("model", "newest"):
+            raise InvalidRequest("ranker phải là 'model' hoặc 'newest'")
         div_cfg = self.cfg.get("diversity") or {}
         if max_per_author is None:
             max_per_author = div_cfg.get("max_per_author")
@@ -205,7 +208,7 @@ class RecommendationService:
         now = self.as_of if now is None else now
         if type(now) is not int or not self.as_of <= now < 2**53:
             raise InvalidRequest(f"now phải >= mốc nạp lịch sử {self.as_of}")
-        key = (user_id, now, limit, explain, max_per_author, max_per_topic, None if candidates is None else
+        key = (user_id, now, limit, explain, max_per_author, max_per_topic, ranker, None if candidates is None else
                tuple((c.get("post_id"), c.get("moderation_action")) for c in candidates))
         with self._lock:
             hit = self._cache.get(key)
@@ -216,22 +219,27 @@ class RecommendationService:
         else:
             ids, flags = self._explicit(candidates, now)
         kept = [p for p in ids if flags.get(p) not in self.cfg["exclude_actions"]]
-        items, degraded = [], self.model is None
+        items, degraded = [], (self.model is None and ranker == "model")
         if kept:
-            scores, degraded = self._scores(user_id, kept, now)
+            if ranker == "newest":
+                scores = np.array([self.state.created_of[p] for p in kept], dtype=float)
+                degraded = False
+            else:
+                scores, degraded = self._scores(user_id, kept, now)
+            time_based = degraded or ranker == "newest"
             for post, score in zip(kept, scores):
                 demoted = flags.get(post) in self.cfg["demote_actions"]
                 value = float(score)
-                if demoted and not degraded:
+                if demoted and not time_based:
                     value -= self.cfg["demote_penalty"]
-                # Khi fallback điểm là thời gian tạo (đơn vị khác), nên bài bị hạ xếp sau mọi bài thường
-                items.append(((demoted and degraded), -value, post, value, demoted))
+                # Khi xếp theo thời gian (fallback hoặc newest), bài bị hạ xếp sau mọi bài thường
+                items.append(((demoted and time_based), -value, post, value, demoted))
             items.sort()
         selected = apply_diversity_caps(
             items, self.state.author_of, self.state.topic_of, max_per_author, max_per_topic, limit
         )
         reasons_list = (
-            [[] for _ in selected] if (not explain or degraded)
+            [[] for _ in selected] if (not explain or degraded or ranker == "newest")
             else self._reasons(user_id, [int(post) for _, _, post, _, _ in selected], now)
         )
         out_items = []

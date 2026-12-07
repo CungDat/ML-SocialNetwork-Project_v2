@@ -27,6 +27,7 @@ class RankIn(BaseModel):
     explain: StrictBool = False
     max_per_author: StrictInt | None = None
     max_per_topic: StrictInt | None = None
+    ranker: StrictStr = "model"
 
 
 def create_app(service: RecommendationService) -> FastAPI:
@@ -55,6 +56,7 @@ def create_app(service: RecommendationService) -> FastAPI:
             explain=body.explain,
             max_per_author=body.max_per_author,
             max_per_topic=body.max_per_topic,
+            ranker=body.ranker,
         )
 
     @app.get("/health")

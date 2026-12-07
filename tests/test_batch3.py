@@ -337,3 +337,118 @@ def test_eval_newsfeed_serving_script_writes_simulated_report_in_sandbox(tmp_pat
     assert ("scripts/eval_newsfeed_serving.py",) in tasks.NEWSFEED_STEPS
 
 
+# --- Item 4: Newsfeed demo UI & ranker="newest" --------------------------------
+
+def test_ranker_newest_vs_model_on_service_and_http():
+    cfg, obs, _ = _tiny_world(seed=31)
+    model = _train_tiny_booster(cfg, obs)
+    svc = RecommendationService(obs, cfg, load_config("recommendation"), model)
+    uid = int(obs["users"]["user_id"].iloc[0])
+
+    newest = svc.rank(uid, limit=5, explain=True, ranker="newest")
+    assert newest["degraded"] is False
+    ages = [it["facts"]["post_age_h"] for it in newest["items"]]
+    assert ages == sorted(ages)
+    assert all(it["reasons"] == [] for it in newest["items"])
+
+    # Cache must separate ranker="newest" from ranker="model"
+    m_res = svc.rank(uid, limit=5, explain=True, ranker="model")
+    assert m_res["cached"] is False
+    assert m_res["items"][0]["reasons"] != []
+
+    client = TestClient(create_app(svc))
+    ok = client.post("/rank", json={"user_id": uid, "limit": 5, "ranker": "newest"})
+    assert ok.status_code == 200
+    bad = client.post("/rank", json={"user_id": uid, "limit": 5, "ranker": "unknown"})
+    assert bad.status_code == 422
+
+
+def test_newsfeed_ui_client_no_streamlit_and_works_with_testclient():
+    import ast
+    from src.common.config import ROOT
+    from services.newsfeed_ui import client as nf_client
+
+    src_text = (ROOT / "services" / "newsfeed_ui" / "client.py").read_text(encoding="utf-8")
+    tree = ast.parse(src_text)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            assert all(not a.name.startswith("streamlit") for a in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            assert not (node.module or "").startswith("streamlit")
+
+    cfg, obs, _ = _tiny_world(seed=33)
+    model = _train_tiny_booster(cfg, obs)
+    svc = RecommendationService(obs, cfg, load_config("recommendation"), model)
+    http = TestClient(create_app(svc))
+    uid = int(obs["users"]["user_id"].iloc[0])
+
+    c = nf_client.NewsfeedClient(http, mod_http=None)
+    assert c.health()["simulated"] is True
+    r_model = c.rank(uid, limit=4, explain=True, ranker="model")
+    r_newest = c.rank(uid, limit=4, explain=True, ranker="newest")
+    assert len(r_model["items"]) > 0 and len(r_newest["items"]) > 0
+
+    # Unreachable moderation service raises UiError cleanly
+    c_dead_mod = nf_client.make_client("http://127.0.0.1:9", "http://127.0.0.1:9")
+    with pytest.raises(nf_client.UiError, match="kết nối"):
+        c_dead_mod.moderate_text("xin chào")
+
+
+def test_newsfeed_ui_apptest_banner_feeds_moderation_and_xss_safety(monkeypatch):
+    from src.common.config import ROOT
+    from services.newsfeed_ui import client as nf_client
+
+    testing = pytest.importorskip("streamlit.testing.v1", reason="cần requirements-ui.txt")
+    cfg, obs, _ = _tiny_world(seed=37)
+    model = _train_tiny_booster(cfg, obs)
+    svc = RecommendationService(obs, cfg, load_config("recommendation"), model)
+    http = TestClient(create_app(svc))
+
+    class _FakeModHttp:
+        def request(self, method, url, **kwargs):
+            import httpx
+            return httpx.Response(200, json={"action": "REMOVE", "label": "OFFENSIVE", "p_toxic": 0.98})
+
+    monkeypatch.setattr(
+        nf_client, "make_client",
+        lambda rec_url, mod_url="http://127.0.0.1:8000": nf_client.NewsfeedClient(http, _FakeModHttp()),
+    )
+
+    app_path = str(ROOT / "services" / "newsfeed_ui" / "app.py")
+    at = testing.AppTest.from_file(app_path, default_timeout=60)
+    at.run()
+    assert not at.exception, at.exception
+
+    # Persistent simulated banner
+    warnings_text = "\n".join(str(w.value) for w in at.warning)
+    assert "DỮ LIỆU MÔ PHỎNG" in warnings_text
+
+    # Toggle diversity caps
+    at.sidebar.checkbox(key="use_diversity").check().run()
+    assert not at.exception
+
+    # Moderation impact: select REMOVE on first post and re-rank
+    at.selectbox(key="mod_action").select("REMOVE").run()
+    at.button(key="btn_rerank_mod").click().run()
+    assert not at.exception
+
+    # Hostile user text in moderation box is rendered only via st.text, never markdown/HTML
+    hostile = "![x](http://evil.example/p.png) <img src=http://evil.example/a> **bold**"
+    at.text_area(key="mod_text").input(hostile).run()
+    at.button(key="btn_moderate").click().run()
+    assert not at.exception
+    assert any(hostile in str(t.value) for t in at.text)
+    md_parts = []
+    for kind in ("markdown", "caption", "title", "header", "subheader", "info", "success", "warning", "error"):
+        md_parts += [str(e.value) for e in getattr(at, kind)]
+    assert "evil.example" not in "\n".join(md_parts)
+
+    # Static check: no unsafe HTML/markdown in app.py, and tasks.py has ui-feed bound to 127.0.0.1
+    app_src = (ROOT / "services" / "newsfeed_ui" / "app.py").read_text(encoding="utf-8")
+    for forbidden in ("unsafe_allow_html", "st.markdown", "st.html"):
+        assert forbidden not in app_src
+    tasks_src = (ROOT / "tasks.py").read_text(encoding="utf-8")
+    assert '"ui-feed"' in tasks_src and "services/newsfeed_ui/app.py" in tasks_src
+
+
+
