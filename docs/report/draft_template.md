@@ -11,7 +11,7 @@ ViHOS được gộp rồi chia lại: train {{vihos_splits|per_split.train.n|d}
 | TF-IDF + LR | {{tfidf_vihos_test|accuracy}} | {{tfidf_vihos_test|macro_f1}} | {{tfidf_vihos_test|pr_auc}} | {{tfidf_vihos_test|ece}} |
 | PhoBERT (một seed) | {{phobert_vihos_test|accuracy}} | {{phobert_vihos_test|macro_f1}} | {{phobert_vihos_test|pr_auc}} | {{phobert_vihos_test|ece}} |
 
-**Nhận định nháp.** PhoBERT cao hơn mô hình nền ở cả accuracy, Macro-F1 và PR-AUC trên cùng tập test. Mới có một lần train nên chưa nói được mức hơn này có bền qua các seed hay không. Mô hình nền vẫn là mô hình mặc định của service vì nhẹ; PhoBERT đã chạy được trong service trên CPU (chọn bằng `scorer.kind`), chậm hơn đáng kể.
+**Nhận định nháp.** PhoBERT cao hơn mô hình nền ở cả accuracy, Macro-F1 và PR-AUC trên cùng tập test. Mới có một lần train nên chưa nói được mức hơn này có bền qua các seed hay không. Service mặc định chấm bằng PhoBERT trên CPU (chậm hơn đáng kể); mô hình nền dùng trong Docker và vòng phản hồi.
 
 **Hiệu chỉnh.** Temperature scaling fit trên val đưa ECE (theo lớp dương) của TF-IDF trên test từ {{calibration_tfidf_vihos|test_eval.before.ece_positive_class}} xuống {{calibration_tfidf_vihos|test_eval.after.ece_positive_class}}, không đổi thứ tự xếp hạng.
 
@@ -81,7 +81,16 @@ Cohen's kappa ba lớp {{gold_agreement|kappa_3class}} trên {{gold_agreement|n|
 | TF-IDF | {{tfidf_gold_dev|pr_auc}} | {{tfidf_gold_dev|ece}} | {{pipeline_gold_dev|any_action.recall}} | {{pipeline_gold_dev|any_action.precision}} |
 | PhoBERT | {{phobert_gold_dev|pr_auc}} | {{phobert_gold_dev|ece}} | {{pipeline_phobert_gold_dev|any_action.recall}} | {{pipeline_phobert_gold_dev|any_action.precision}} |
 
-**Nhận định nháp.** PhoBERT cao hơn trên dev, nhưng dev chỉ có {{phobert_gold_dev|per_class.toxic.support|d}} câu độc hại nên chênh lệch chỉ là vài câu, chưa đủ để kết luận. PhoBERT chưa được chạy trên gold_test.
+**Nhận định nháp.** PhoBERT cao hơn trên dev, nhưng dev chỉ có {{phobert_gold_dev|per_class.toxic.support|d}} câu độc hại nên chênh lệch chỉ là vài câu, chưa đủ để kết luận.
+
+### PhoBERT trên gold_test (chạy một lần, ngưỡng cố định trước đó)
+| gold_test | Precision | Recall | F1 |
+|---|---|---|---|
+| PhoBERT, lớp độc hại (ngưỡng 0,5) | {{phobert_gold_test|per_class.toxic.precision}} | {{phobert_gold_test|per_class.toxic.recall}} | {{phobert_gold_test|per_class.toxic.f1}} |
+| Pipeline PhoBERT, mọi hành động khác ALLOW | {{pipeline_phobert_gold_test|any_action.precision}} | {{pipeline_phobert_gold_test|any_action.recall}} | {{pipeline_phobert_gold_test|any_action.f1}} |
+| Pipeline PhoBERT, REVIEW hoặc REMOVE | {{pipeline_phobert_gold_test|hard_action.precision}} | {{pipeline_phobert_gold_test|hard_action.recall}} | {{pipeline_phobert_gold_test|hard_action.f1}} |
+
+**Nhận định nháp.** Với PhoBERT, mức tối thiểu đặt trước về recall và FPR **đạt**, nhưng sát mức: số câu độc hại ít đến mức lệch một câu là trượt. PR-AUC của PhoBERT trên test ({{phobert_gold_test|pr_auc}}) không hơn TF-IDF ({{tfidf_gold_test|pr_auc}}), precision vẫn rất thấp, và phần lớn câu bắt được chỉ bị giảm hiển thị chứ chưa tới người duyệt. Đây là cải thiện có điều kiện, chưa phải bằng chứng mô hình dùng được.
 
 ## 9. Điều chưa làm được
-Gold đủ lớn và có nhiều câu độc hại, có HATE; PhoBERT nhiều seed và đánh giá trên gold_test; tải đồng thời; dữ liệu newsfeed thật.
+Gold đủ lớn và có nhiều câu độc hại, có HATE; PhoBERT nhiều seed; gold_test mới cho các thay đổi sau này; tải đồng thời; dữ liệu newsfeed thật.

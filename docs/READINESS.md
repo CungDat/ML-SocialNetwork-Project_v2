@@ -35,7 +35,7 @@ Tự rà soát bởi AI, theo từng mốc. Không có con số đo mới gõ ta
 - Trên gold_test, recall lớp độc hại dưới mức tối thiểu đã đặt trước.
 - Newsfeed chỉ kiểm chứng trên dữ liệu mô phỏng.
 - Không xác thực người dùng cuối, không rate limit, một tiến trình + SQLite. Che dữ liệu quá hạn đã có (`python tasks.py redact`) nhưng mặc định tắt.
-- PhoBERT đã chạy trong service cục bộ nhưng chưa phải mô hình mặc định, chưa đánh giá trên gold_test; ảnh Docker chưa có torch.
+- PhoBERT là mô hình mặc định của service; ảnh Docker chưa có torch nên Docker vẫn dùng TF-IDF.
 - Repo đã có remote riêng trên GitHub; kết quả CI ở đó chưa được kiểm.
 
 ## Việc chỉ người làm được
@@ -63,3 +63,9 @@ Hai người gán 600 câu nguồn PTIT; người dùng chốt các câu bất �
 - PhoBERT train lại trên CPU, hiệu chỉnh, chạy trong service; so với TF-IDF trên gold_dev: `results/phobert_gold_dev.json`, `results/pipeline_phobert_gold_dev.json`, `results/threshold_curve_phobert_gold_dev.json`.
 - `python tasks.py test` xanh sau khi gộp; demo end-to-end xanh trên service cục bộ với cả TF-IDF và PhoBERT. Demo Docker **chưa** chạy lại (Docker Desktop không khởi động được).
 - Kết luận ở đầu tài liệu không đổi: gold quá nhỏ để nói mô hình nào đủ dùng.
+
+## Chuyển sang PhoBERT (2026-12-07)
+Người dùng chọn PhoBERT, giữ ngưỡng, rồi gold_test được chạy một lần cho nó (`results/phobert_gold_test.json`, `results/pipeline_phobert_gold_test.json`).
+- `python scripts/quality_gate.py --require`: **ĐẠT**, nhưng sát mức tối thiểu; thay đổi một câu là kết quả đảo.
+- Không được chỉnh ngưỡng hay mô hình dựa trên gold_test nữa; thay đổi tiếp theo cần test mới.
+- Các kết luận ở bảng đầu và mục "Chặn production" không đổi: gold quá nhỏ, không có HATE. Câu "không đạt cổng chất lượng" ở trên nói về TF-IDF.

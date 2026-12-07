@@ -34,7 +34,7 @@ Quy trình ra số liệu: commit mã, chạy `python tasks.py results`, rồi c
 Cần dữ liệu ViHOS trong `data/raw/vihos/` (xem `docs/data_cards/vihos.md`).
 `make` vẫn dùng được trên Linux/Git Bash (Makefile giữ lại), nhưng không có sẵn trên Windows.
 
-Trạng thái (2026-12-07): mã của kế hoạch đã có, gồm cả scorer PhoBERT tùy chọn (mặc định của service từ 2026-12-07; máy không có trọng số xem `docs/OPERATIONS.md`). Đã đánh giá trên test vàng do hai người gán: **cổng chất lượng không đạt** (xem `docs/READINESS.md`). Ngưỡng do người dùng chốt trên gold_dev (`status: chosen_on_gold`), tự gỡ đang tắt. Nháp chương thực nghiệm: `results/report/report_draft.md`.
+Trạng thái (2026-12-07): mã của kế hoạch đã có, gồm cả scorer PhoBERT tùy chọn (mặc định của service từ 2026-12-07; máy không có trọng số xem `docs/OPERATIONS.md`). Đã đánh giá trên test vàng do hai người gán: TF-IDF **không đạt** cổng chất lượng, PhoBERT **đạt sát mức** trên rất ít mẫu (xem `docs/READINESS.md`). Ngưỡng do người dùng chốt trên gold_dev (`status: chosen_on_gold`), tự gỡ đang tắt. Nháp chương thực nghiệm: `results/report/report_draft.md`.
 **Chưa có:** test vàng do người gán (và mọi thứ phụ thuộc nó), từ điển rule và tiêu chuẩn được người duyệt, đọc và sửa nháp báo cáo, video demo, remote.
 Sơ đồ: `docs/architecture.md`. Demo: `docs/demo_runbook.md`. Gold: `docs/gold_workflow.md`. Báo cáo: `docs/report/outline.md`.
 Model card: `docs/model_cards/`.
