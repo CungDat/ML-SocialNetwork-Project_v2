@@ -24,8 +24,23 @@ class PermanentClientError(GatewayError):
         self.detail = detail
 
 
+RESTRICTIVE_ACTIONS = ("REMOVE", "REVIEW", "DEMOTE")
+RESTRICTIVE_MAX_BACKOFF_S = 2.0
+
+
 def _is_permanent_4xx(status_code: int) -> bool:
-    return 400 <= status_code < 500 and status_code not in (408, 429)
+    # 401/403 là lỗi cấu hình token -> thử lại, không bỏ mất quyết định; 408/429 là lỗi tạm.
+    return 400 <= status_code < 500 and status_code not in (401, 403, 408, 429)
+
+
+def _is_restrictive_job(kind: str, payload: dict) -> bool:
+    if kind in ("delete_post", "delete_author"):
+        return True
+    if kind == "sync_action":
+        return payload.get("action") in RESTRICTIVE_ACTIONS
+    if kind == "submit_post":
+        return bool(payload.get("needs_hide")) or payload.get("moderated_action") in RESTRICTIVE_ACTIONS
+    return False
 
 
 def _error_detail(resp) -> str:
@@ -55,6 +70,7 @@ class GatewayService:
         return {
             "status": "ok",
             "pending_outbox": self.store.pending_count(),
+            "retrying_outbox": self.store.retrying_count(),
             "failed_outbox": self.store.failed_count(),
         }
 
@@ -296,7 +312,12 @@ class GatewayService:
 
             raise GatewayError(f"kind không hỗ trợ: {kind}")
         except (httpx.HTTPError, OSError, GatewayError) as e:
-            self.store.mark_retryable_failed(job["id"], f"{type(e).__name__}: {e}", int(job["attempts"]))
+            err_text = f"{type(e).__name__}: {e}"
+            if "HTTP 401" in err_text or "HTTP 403" in err_text:
+                log.warning("Lỗi xác thực/cấu hình token khi chạy job %s #%d (%s); giữ lại để thử lại",
+                            kind, job["id"], err_text)
+            max_delay = RESTRICTIVE_MAX_BACKOFF_S if _is_restrictive_job(kind, payload) else 60.0
+            self.store.mark_retryable_failed(job["id"], err_text, int(job["attempts"]), max_delay_s=max_delay)
             return False, {"case_id": payload.get("case_id")}
 
     def sync_moderation_changes(self) -> dict:

@@ -55,7 +55,7 @@ Mọi endpoint (trừ `/health` và `/metrics`) yêu cầu header `Authorization
 
 ### 3.1. Gateway Service (`http://127.0.0.1:8200`)
 
-- `GET /health`: trả `{"status": "ok", "pending_outbox": 0, "failed_outbox": 0}`.
+- `GET /health`: trả `{"status": "ok", "pending_outbox": 0, "retrying_outbox": 0, "failed_outbox": 0}`.
 - `POST /posts` *(Bearer `GATEWAY_API_TOKEN`)*: đăng bài mới hoặc sửa bài (`content_version >= 2`; tự ẩn bài bền qua outbox trước khi kiểm duyệt lại).
   - Request:
     <!-- schema:GatewayPostIn -->

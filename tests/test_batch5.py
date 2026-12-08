@@ -643,6 +643,88 @@ def test_review5_8_integration_doc_request_examples_validate_against_pydantic():
     assert "pending_sync" in doc and "409" in doc
 
 
+# --- Review 6: Short backoff for restrictive jobs & 401/403 retryable ----------
+
+def test_review6_1_restrictive_jobs_never_backoff_past_worker_tick(tmp_path):
+    import time
+    from services.gateway.outbox import GatewayStore
+    from services.gateway.service import GatewayService
+
+    class _DownHttp:
+        def request(self, *a, **k):
+            raise httpx.ConnectError("feed down")
+
+    store = GatewayStore(tmp_path / "gw.sqlite")
+    svc = GatewayService(store, mod_http=_DownHttp(), feed_http=_DownHttp(),
+                         mod_backend_token=MOD_BACKEND_TOKEN, feed_api_token=FEED_API_TOKEN)
+
+    # Seed an existing post v1, then enqueue restrictive v2 edit (needs_hide=True) and delete_post
+    store.upsert_post_and_enqueue("p1", "a1", "t1", 1_700_000_000, 1, {
+        "author_id": "a1", "text": "v1", "topic": "t1", "created_at": 1_700_000_000,
+        "needs_hide": False, "moderated_action": "ALLOW", "case_id": 1,
+    })
+    store.mark_done(1, "p1", 1, "ALLOW")
+
+    # Simulate 6 consecutive failures on restrictive jobs (edit hide, REMOVE sync, delete_post)
+    j_hide = store.upsert_post_and_enqueue("p1", "a1", "t1", 1_700_000_000, 2, {
+        "author_id": "a1", "text": "v2", "topic": "t1", "created_at": 1_700_000_000,
+        "needs_hide": True, "moderated_action": None, "case_id": None,
+    })
+    j_del = store.enqueue_delete_post("p_del")
+
+    for _ in range(6):
+        svc.flush_outbox(ignore_backoff=True)
+
+    now = time.time()
+    for jid in (j_hide, j_del):
+        job = store.get_job(jid)
+        assert job is not None and job["status"] == "pending"
+        assert job["next_attempt_at"] - now <= 2.5, f"Backoff quá dài cho việc hạn chế: {job['next_attempt_at'] - now}s"
+
+
+def test_review6_2_401_403_are_retried_not_dropped_and_reported_in_health(tmp_path):
+    from services.gateway.outbox import GatewayStore
+    from services.gateway.service import GatewayService
+    from services.moderation.app import create_app as create_mod_app
+    from services.recommendation.app import create_live_app
+    from services.recommendation.live_service import LiveRecommendationService
+    from services.recommendation.live_store import LiveFeedStore
+
+    mod_svc = make_mod_svc(tmp_path / "mod", FakeScorer(0.05))
+    mod_http = TestClient(create_mod_app(mod_svc, MOD_TOKEN, backend_token=MOD_BACKEND_TOKEN))
+    feed_svc = LiveRecommendationService(LiveFeedStore(tmp_path / "feed.sqlite"), load_config("newsfeed"), _live_rec_cfg(tmp_path))
+    feed_http = TestClient(create_live_app(feed_svc, api_token=FEED_API_TOKEN, admin_token=FEED_ADMIN_TOKEN))
+
+    now = 1_700_000_000
+    feed_svc.upsert_user("a1", now - 1000)
+
+    store = GatewayStore(tmp_path / "gw.sqlite")
+    gw = GatewayService(store, mod_http=mod_http, feed_http=feed_http,
+                        mod_backend_token=MOD_BACKEND_TOKEN, mod_moderator_token=MOD_TOKEN,
+                        feed_api_token=FEED_API_TOKEN, feed_admin_token=FEED_ADMIN_TOKEN)
+
+    assert gw.submit_post("p1", "a1", "bài sạch", now - 100)["moderation_action"] == "ALLOW"
+
+    # Simulate temporary wrong feed token (401) during REMOVE sync & delete_post
+    gw._feed_headers = {"Authorization": "Bearer wrong-token-1234567890"}
+    store.enqueue_sync_action("p1", 1, "REMOVE")
+    gw.flush_outbox(ignore_backoff=True)
+
+    # Must NOT be permanently dropped! Still pending + counted in retrying_outbox, failed_outbox == 0
+    h = gw.health()
+    assert h["pending_outbox"] == 1
+    assert h["retrying_outbox"] == 1
+    assert h["failed_outbox"] == 0
+
+    # Fix token -> next flush applies REMOVE cleanly!
+    gw._feed_headers = {"Authorization": f"Bearer {FEED_API_TOKEN}"}
+    gw.flush_outbox(ignore_backoff=True)
+    assert feed_svc.active_posts["p1"]["moderation_action"] == "REMOVE"
+    assert gw.health()["pending_outbox"] == 0
+    assert gw.health()["retrying_outbox"] == 0
+
+
+
 
 
 

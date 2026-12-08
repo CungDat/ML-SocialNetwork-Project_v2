@@ -289,16 +289,21 @@ class GatewayStore:
                 (str(error)[:200], time.time(), int(job_id)),
             )
 
-    def mark_retryable_failed(self, job_id: int, error: str, attempts: int) -> None:
-        """Lỗi tạm thời (mạng, 408, 429, 5xx): đặt backoff để không chặn việc khác."""
+    def mark_retryable_failed(self, job_id: int, error: str, attempts: int,
+                              max_delay_s: float = 60.0) -> None:
+        """Lỗi tạm thời (mạng, 401/403 cấu hình, 408, 429, 5xx): đặt backoff có trần max_delay_s."""
         now = time.time()
-        delay = min(60.0, float(2 ** min(int(attempts) + 1, 6)))
+        delay = min(float(max_delay_s), float(2 ** min(int(attempts) + 1, 6)))
         with self._transaction(write=True) as con:
             con.execute(
                 "UPDATE outbox SET attempts = attempts + 1, next_attempt_at = ?, "
                 "last_error = ?, updated_at = ? WHERE id = ?",
                 (now + delay, str(error)[:200], now, int(job_id)),
             )
+
+    def retrying_count(self) -> int:
+        with self._transaction(write=False) as con:
+            return int(con.execute("SELECT COUNT(*) FROM outbox WHERE status='pending' AND attempts > 0").fetchone()[0])
 
     def pending_count(self) -> int:
         with self._transaction(write=False) as con:
