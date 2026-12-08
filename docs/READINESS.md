@@ -13,11 +13,11 @@ Tự rà soát bởi AI, theo từng mốc. Không có con số đo mới gõ ta
 | Mốc | Trạng thái | Nhận xét |
 |---|---|---|
 | Sprint 1: dữ liệu, baseline | Xong | Train/test chính trên ViHOS; chống rò rỉ có test. Đã đo ngoài miền trên gold người gán: **không đạt cổng chất lượng** (mục cuối). |
-| Sprint 2: decision engine | Xong | Rule HATE và từ điển là **bản nháp AI, người chưa duyệt**. Chống lách luật cơ bản có, còn khoảng hở đã khai báo (`configs/adversarial.yaml: known_gaps`, bỏ dấu). |
-| Sprint 3: moderation service | Xong, đã vá khi rà soát | Hàng đợi, retry, dead-letter, idempotency, fallback rule-only, breaker. Rà soát này **thêm**: giới hạn body (413), token tùy chọn cho endpoint backend, nâng schema DB có sao lưu. |
-| Sprint 4: vòng phản hồi, strike/kháng nghị | Xong | Chỉ strike từ quyết định REMOVE của người; ứng viên không tự thành bản đang dùng. Chưa có xóa dữ liệu theo yêu cầu. |
-| Sprint 5: newsfeed | Xong trên dữ liệu **mô phỏng** | Kết quả chỉ nói được về trình mô phỏng, không về người dùng thật (`results/simulated/`). Không đủ để triển khai thực. |
-| Công cụ gold, báo cáo | Xong phần công cụ | Nhãn gold **chưa có** (việc của người). Báo cáo là bản nháp AI. |
+| Sprint 2: decision engine | Xong | 3 rule HATE trong `configs/rules.yaml` đã được người dùng duyệt (2026-12-07), whitelist còn trống. Chống lách luật cơ bản có, còn khoảng hở đã khai báo (`configs/adversarial.yaml: known_gaps`, bỏ dấu). |
+| Sprint 3: moderation service | Xong, đã vá khi rà soát | Hàng đợi tính trong SQL, retry, dead-letter, idempotency, fallback rule-only, breaker, giới hạn body (413), rate limit tùy chọn (429), token fail-closed tùy chọn, nâng schema DB có sao lưu. |
+| Sprint 4: vòng phản hồi, strike/kháng nghị | Xong | Chỉ strike từ quyết định REMOVE của người; ứng viên không tự thành bản đang dùng. Đã có `python tasks.py redact` che văn bản quá hạn (mặc định tắt) và hỗ trợ gộp nhãn phản hồi vào PhoBERT (`train_phobert --feedback`, không đè bản gốc). |
+| Sprint 5: newsfeed & ghép hệ thống | Xong cho pilot nội bộ | Đánh giá mô hình mới có trên dữ liệu **mô phỏng** (`results/simulated/`). Đã có chế độ `live` (`RECOMMENDATION_MODE=live`, mặc định heuristic/newest, không dùng mô hình mô phỏng), bộ ghép `services/gateway/` (outbox SQLite bền), `python tasks.py pilot` và `scripts/pilot_e2e.py`. |
+| Công cụ gold, báo cáo | Xong phần công cụ | Đã có đợt gán gold đầu tiên (2 người gán, xem mục cuối) nhưng ít mẫu độc hại và không có câu HATE. Báo cáo là bản nháp AI cần người đọc và sửa. |
 
 ## Khảo sát khi rà soát
 - **Tải đồng thời** (16/32/64 luồng, service thật, DB tạm, 1/3 request cùng khóa giữa các luồng): không có lỗi HTTP, DB nhất quán (mọi case có quyết định, không trùng case), thông lượng một tiến trình cỡ vài chục request/giây; đuôi độ trễ lên tới vài giây ở 32 đến 64 luồng, khoảng 1% quyết định `degraded` (`scorer_busy`) và được chấm lại bởi worker. Đủ cho pilot nhỏ; không đủ cho lưu lượng lớn mà không thêm tiến trình/DB riêng. Số đo cố định đã commit: `results/latency_service_local_repeats.json`.
@@ -32,14 +32,14 @@ Tự rà soát bởi AI, theo từng mốc. Không có con số đo mới gõ ta
 
 ## Chặn production
 - Gold quá nhỏ về số câu độc hại và không có câu HATE: chưa biết đủ về độ chính xác thật.
-- Trên gold_test, recall lớp độc hại dưới mức tối thiểu đã đặt trước.
-- Newsfeed chỉ kiểm chứng trên dữ liệu mô phỏng.
-- Không xác thực người dùng cuối, không rate limit, một tiến trình + SQLite. Che dữ liệu quá hạn đã có (`python tasks.py redact`) nhưng mặc định tắt.
-- PhoBERT là mô hình mặc định của service; ảnh Docker chưa có torch nên Docker vẫn dùng TF-IDF.
+- Trên `gold_test`, TF-IDF trượt `min_recall_toxic`; PhoBERT đạt sát mức tối thiểu nhưng trên rất ít mẫu nên chưa đủ vững để kết luận.
+- Chất lượng mô hình newsfeed mới chỉ kiểm chứng trên dữ liệu mô phỏng (chưa có dữ liệu pilot người dùng thật).
+- Không xác thực người dùng cuối; rate limit trong tiến trình đã có (`configs/service.yaml: rate_limit` mặc định tắt cho moderation, `configs/recommendation.yaml: live.rate_limit` mặc định bật cho live feed) nhưng vẫn là một tiến trình + SQLite nên cần reverse proxy nếu mở rộng. Che dữ liệu quá hạn (`python tasks.py redact`) mặc định tắt; xóa dữ liệu người dùng bên feed/gateway đã có (`DELETE /users/{user_id}`, `DELETE /authors/{author_id}`).
+- PhoBERT là mô hình mặc định của service; ảnh Docker mặc định chưa có torch nên Docker vẫn dùng TF-IDF (profile `phobert` chưa build thử).
 - Repo đã có remote riêng trên GitHub; kết quả CI ở đó chưa được kiểm.
 
 ## Việc chỉ người làm được
-Bổ sung gold có nhiều câu vi phạm hơn (kể cả HATE), đọc và sửa báo cáo nháp, quay video demo, quyết định có chuyển service sang PhoBERT (và chọn ngưỡng trên gold_dev của nó), chạy PhoBERT nhiều seed.
+Bổ sung gold có nhiều câu vi phạm hơn (kể cả HATE) và một tập test mới trước mọi thay đổi mô hình/ngưỡng tiếp theo, đọc và sửa báo cáo nháp, chạy PhoBERT nhiều seed, quay video demo, và chạy pilot thật để thu dữ liệu cho newsfeed.
 
 ## Đánh giá lại sau khi vá (2026-12-06)
 - `python tasks.py test`: toàn bộ xanh sau các sửa.
