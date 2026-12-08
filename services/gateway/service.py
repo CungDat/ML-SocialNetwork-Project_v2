@@ -71,10 +71,12 @@ class GatewayService:
             "moderated_action": None,
             "case_id": None,
         }
-        job_id = self.store.upsert_post_and_enqueue(
-            post_id, author_id, topic, created_at, content_version, payload
-        )
-        ok, info = self._process_job_by_id(job_id)
+        with self._lock:
+            job_id = self.store.upsert_post_and_enqueue(
+                post_id, author_id, topic, created_at, content_version, payload
+            )
+            job = self.store.get_job(job_id)
+            ok, info = self._execute_job(job) if (job is not None and job["status"] == "pending") else (True, {})
         if info.get("permanent_error") is not None:
             raise info["permanent_error"]
         if ok:
@@ -339,7 +341,7 @@ class GatewayService:
                     failed += 1
         return {"done": done, "failed": failed}
 
-    def flush(self, ignore_backoff: bool = False) -> dict:
+    def flush(self, ignore_backoff: bool = True) -> dict:
         out = self.flush_outbox(ignore_backoff=ignore_backoff)
         changes = self.sync_moderation_changes()
         return {"outbox": out, "changes": changes, "pending": self.store.pending_count()}
@@ -347,6 +349,6 @@ class GatewayService:
     def run_forever(self, stop: threading.Event, interval_s: float = 2.0) -> None:
         while not stop.wait(interval_s):
             try:
-                self.flush()
+                self.flush(ignore_backoff=False)
             except Exception as e:
                 log.warning("Gateway worker lỗi: %s", type(e).__name__)
