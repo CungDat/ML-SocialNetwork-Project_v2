@@ -525,5 +525,77 @@ def test_review5_4_permanent_4xx_marks_failed_wipes_text_and_returns_4xx_to_back
     assert gw_store.pending_count() == 0
 
 
+def test_review5_5_gateway_delete_post_and_author_wipes_text_and_prevents_recreation(tmp_path):
+    from services.gateway.app import create_gateway_app
+    from services.gateway.outbox import GatewayStore
+    from services.gateway.service import GatewayService
+    from services.moderation.app import create_app as create_mod_app
+    from services.recommendation.app import create_live_app
+    from services.recommendation.live_service import LiveRecommendationService
+    from services.recommendation.live_store import LiveFeedStore
+
+    mod_svc = make_mod_svc(tmp_path / "mod", FakeScorer(0.05))
+    mod_http = TestClient(create_mod_app(mod_svc, MOD_TOKEN, backend_token=MOD_BACKEND_TOKEN))
+    feed_svc = LiveRecommendationService(LiveFeedStore(tmp_path / "feed.sqlite"), load_config("newsfeed"), _live_rec_cfg(tmp_path))
+    feed_http = TestClient(create_live_app(feed_svc, api_token=FEED_API_TOKEN, admin_token=FEED_ADMIN_TOKEN))
+
+    now = 1_700_000_000
+    feed_svc.upsert_user("a1", now - 1000)
+    feed_svc.upsert_user("a2", now - 1000)
+
+    class _DownHttp:
+        def request(self, *a, **k):
+            raise httpx.ConnectError("down")
+
+    gw_store = GatewayStore(tmp_path / "gw.sqlite")
+    gw_svc = GatewayService(
+        gw_store, mod_http=_DownHttp(), feed_http=feed_http,
+        mod_backend_token=MOD_BACKEND_TOKEN, mod_moderator_token=MOD_TOKEN,
+        feed_api_token=FEED_API_TOKEN, feed_admin_token=FEED_ADMIN_TOKEN,
+    )
+    gw_http = TestClient(create_gateway_app(gw_svc, api_token=GW_TOKEN))
+    gw_auth = {"Authorization": f"Bearer {GW_TOKEN}"}
+
+    # Pending post with secret text while moderation is down
+    secret_text = "văn bản riêng tư cần xóa sạch 987654"
+    r1 = gw_http.post("/posts", json={
+        "post_id": "p_secret", "author_id": "a1", "text": secret_text, "created_at": now - 100,
+    }, headers=gw_auth)
+    assert r1.status_code == 202
+
+    # DELETE /posts/p_secret cancels pending job, wipes text, prevents recreation even after flush
+    assert gw_http.delete("/posts/p_secret", headers=gw_auth).status_code == 200
+    gw_svc._mod = mod_http
+    gw_svc.flush(ignore_backoff=True)
+    assert "p_secret" not in feed_svc.active_posts
+    # Recreating deleted post -> 409
+    assert gw_http.post("/posts", json={
+        "post_id": "p_secret", "author_id": "a1", "text": "tạo lại", "created_at": now - 90,
+    }, headers=gw_auth).status_code == 409
+
+    # DELETE /authors/a2 deletes author & their posts in feed durably even if feed was down at first
+    assert gw_http.post("/posts", json={
+        "post_id": "p_a2", "author_id": "a2", "text": "bài của a2", "created_at": now - 80,
+    }, headers=gw_auth).status_code == 200
+    assert "p_a2" in feed_svc.active_posts
+    gw_svc._feed = _DownHttp()
+    r_del_a = gw_http.delete("/authors/a2", headers=gw_auth)
+    assert r_del_a.status_code == 200 and r_del_a.json()["status"] == "pending_delete"
+    gw_svc._feed = feed_http
+    gw_svc.flush(ignore_backoff=True)
+    assert "a2" not in feed_svc.users
+    assert "p_a2" not in feed_svc.active_posts
+
+
+def test_review5_6_train_phobert_checkpoint_dir_is_relative_when_inside_repo():
+    from src.common.config import ROOT
+    from src.moderation import train_phobert
+
+    inside = ROOT / "models" / "phobert_feedback_demo"
+    assert train_phobert._display_path(inside) == "models/phobert_feedback_demo"
+
+
+
+
 
 
