@@ -43,3 +43,11 @@
 
 - Chưa chạy huấn luyện PhoBERT thật với `--feedback` trên tập ViHOS đầy đủ (theo đúng yêu cầu K1: chỉ test bằng mô hình PyTorch tí hon trong `tmp_path`).
 - Chưa chạy `python tasks.py pilot` tương tác thủ công dài hạn dưới tải đồng thời từ ứng dụng web/app thật (đã kiểm chứng tự động qua `scripts/pilot_e2e.py` với 3 tiến trình uvicorn thật và bộ test trong `tests/test_batch5.py`).
+
+## 5. Sửa tiếp sau Review 6 (`ANTIGRAVITY_REVIEW_6.md`)
+
+- **`2b173ea` — Hai lỗi an toàn fail-closed của gateway outbox:**
+  1. **Giới hạn backoff cho việc hạn chế nội dung:** các việc ẩn bài khi sửa (`needs_hide=True`), đồng bộ `REMOVE`/`REVIEW`/`DEMOTE`, `delete_post` và `delete_author` chỉ backoff tối đa `2.0s` (một nhịp worker), tránh để bản cũ hiện thêm tới 60 giây khi Feed sống lại; backoff dài (tối đa 60s) chỉ áp dụng cho việc không hạn chế.
+  2. **Thử lại `401`/`403` thay vì bỏ vĩnh viễn:** tách `401`/`403` khỏi `_is_permanent_4xx` vì đây là lỗi cấu hình token có thể khắc phục; ghi cảnh báo rõ trong log (không lộ token), giữ việc ở trạng thái `pending` và bổ sung `retrying_outbox` vào `GET /health` (cập nhật `docs/INTEGRATION.md`).
+- **Kiểm chứng sau Review 6:** `python tasks.py lint` đạt (mã 0); `python scripts/pilot_e2e.py` đạt (`PILOT E2E OK`, mã 0); `python tasks.py test` đạt **1280 passed, 4 skipped** (13 test trong `tests/test_batch5.py`).
+
