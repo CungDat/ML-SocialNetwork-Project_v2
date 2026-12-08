@@ -17,5 +17,5 @@ AI soạn câu hỏi và chỗ tìm bằng chứng. **Bạn tự viết và tậ
 | Retrain từ nhãn moderator có thiên lệch gì? | `docs/data_cards/feedback.md` |
 | Dữ liệu newsfeed tự sinh thì LTR thắng có ý nghĩa gì? | `docs/data_cards/newsfeed_sim.md` |
 | Ablation cho thấy gì, nhóm nào không đóng góp và vì sao? | `results/simulated/newsfeed_robustness.md` |
-| Bạn từng phát hiện lỗi đánh giá nào? | `docs/specs/sprint5_newsfeed_ranking.md`, `docs/REVIEW_2026-11-15.md` |
+| Bạn từng phát hiện lỗi đánh giá nào? | `docs/specs/sprint5_newsfeed_ranking.md`, `docs/READINESS.md` |
 | Phần nào do AI soạn, phần nào bạn tự làm và đã kiểm tra? | lịch sử commit, các dòng "chưa được con người duyệt" |

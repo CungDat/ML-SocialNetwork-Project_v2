@@ -41,7 +41,7 @@ Trước khi code: liệt kê kế hoạch và giả định, chờ tôi duyệt
 - Ngày 1 - XONG: khung repo (CLAUDE.md, Makefile, configs, preprocess, split chống rò rỉ, evaluate, policy).
 - Ngày 1-2 (tay): duyệt `configs/policy.yaml`, viết `docs/community_standards.md`. **Nguồn dữ liệu đã chốt (2026-11-15):** ViHOS (MIT) là nguồn train/test chính; VOZ-HSD **chỉ để phân tích** (nhãn AI, card cấm dùng để fine-tune); UIT-ViHSD chưa dùng (giấy phép mâu thuẫn). Xem `docs/specs/sprint1_data_baseline.md`.
 - Ngày 2-4 (vibecode): loader ViHOS (nhãn câu suy từ span), clean + split, data card; baseline TF-IDF + LR; `train_phobert.py` + notebook Colab T4 (tách từ tiếng Việt). VOZ-HSD: chỉ script phân tích.
-- Ngày 3-7 (tay, song song): gán nhãn test vàng (**chờ chốt 300 hay 600 câu**: spec lấy mẫu 600, xem `docs/REVIEW_2026-11-15.md` F-04; 2 người nếu có, tính kappa); AI viết tool gán nhãn.
+- Ngày 3-7 (tay, song song): gán nhãn test vàng (**chờ chốt 300 hay 600 câu**: spec lấy mẫu 600; 2 người nếu có, tính kappa); AI viết tool gán nhãn.
 - Xong khi: `results/` có TF-IDF và PhoBERT trên test ViHOS; test vàng v1.
 
 ### Tuần 2 (23-29/11): Rule + calibration + decision engine

@@ -43,4 +43,3 @@ Trạng thái (2026-12-07): mã của kế hoạch đã có, gồm cả scorer P
 Sơ đồ: `docs/architecture.md`. Tích hợp web/app: `docs/INTEGRATION.md`. Demo: `docs/demo_runbook.md`. Gold: `docs/gold_workflow.md`. Báo cáo: `docs/report/outline.md`, `docs/report/newsfeed_template.md`.
 Model card: `docs/model_cards/`.
 Nguồn dữ liệu: ViHOS train/test chính; VOZ-HSD chỉ phân tích. Chi tiết: `docs/specs/sprint1_data_baseline.md`, `docs/data_cards/`.
-Review kỹ thuật: `docs/REVIEW_2026-11-15.md`.

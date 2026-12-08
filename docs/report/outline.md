@@ -12,7 +12,7 @@
 | Đánh giá trên gold | **chưa có số: cần gán nhãn** | `docs/community_standards.md`, `docs/data_cards/gold.md` |
 | Độ trễ | điều kiện đo (bạn ghi), nhận định | `results/latency_service_local.json`, `results/latency_service_docker.json` |
 | Newsfeed (MÔ PHỎNG) | bộ sinh, chống vòng tròn, 5 seed, ablation, lỗi đã sửa | `docs/data_cards/newsfeed_sim.md`, `results/simulated/` |
-| Hạn chế | xem danh sách dưới | `docs/REVIEW_2026-11-15.md` |
+| Hạn chế | xem danh sách dưới | `docs/READINESS.md` |
 
 ## Hạn chế phải nêu
 - Chỉ đo trên ViHOS cho đến khi có gold; prevalence của tập test không phải của nền tảng thật.

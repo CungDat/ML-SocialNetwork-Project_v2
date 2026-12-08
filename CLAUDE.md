@@ -31,7 +31,7 @@ Kế hoạch tổng: `docs/PLAN_6_TUAN.md` (bản sao của project Claude `clau
 - Không `print` ký tự ngoài cp1252 nếu chưa gọi `src.common.console.setup_utf8()`; mọi `read_text`/`open` phải có `encoding="utf-8"`.
 - Mọi số liệu, kể cả thống kê dữ liệu, ghi qua `write_report`; không sửa tay `results/*.json`.
 - Không đọc `.env`/file bí mật. Hỏi trước khi tải file lớn. Chạy `git rev-parse --show-toplevel` trước khi commit và chỉ `git add` theo đường dẫn cụ thể (không `-A`).
-- Khi sửa lỗi: viết test đỏ trước, rồi sửa, rồi chạy toàn bộ test. Commit nhỏ, nêu ID trong `docs/REVIEW_2026-11-15.md` nếu có.
+- Khi sửa lỗi: viết test đỏ trước, rồi sửa, rồi chạy toàn bộ test. Commit nhỏ.
 
 ## Cấu trúc
 ```

@@ -43,7 +43,7 @@ Trạng thái (2026-12-02): **đã duyệt; slice 2.1-2.5 đã xong khung** (xem
 - Rule hit + whitelist: whitelist chặn đúng rule; rule HATE nâng nhãn lên HATE kể cả khi `p_toxic` thấp.
 - Tài khoản mới không bao giờ làm `high <= low`.
 - `trace` đủ trường và tái hiện được cùng quyết định.
-- `thresholds.yaml` thật được decision engine đọc qua `load_thresholds` (đóng R27 trong `docs/review_evidence/`).
+- `thresholds.yaml` thật được decision engine đọc qua `load_thresholds`.
 
 ## 7. Slice đề xuất (mỗi slice 2-4 giờ)
 - 2.1 Chuẩn hóa cho rule + `configs/rules.yaml` + bộ khớp có whitelist + test. **Xong (2026-11-15):** `src/moderation/rules.py`, `configs/rules.yaml` (cố ý để trống, chờ bạn duyệt từ điển), 49 test. Hai góc nhìn `plain`/`joined`; khớp theo ranh giới từ; mặc định nhạy dấu; whitelist chặn khi chồng lên chỗ khớp. Giới hạn đã biết: chưa bắt chuỗi viết liền không dấu cách (`concho` khi pattern là `con cho`), chưa có homoglyph ngoài `leet_map`; chuỗi chữ cái đơn hợp pháp (`a b`) bị nối ở góc nhìn `joined` (dùng whitelist). Kiểm tra mutation: phá ranh giới từ, strip dấu, overlap whitelist đều bị test bắt.

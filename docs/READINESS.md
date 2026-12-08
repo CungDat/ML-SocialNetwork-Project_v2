@@ -59,7 +59,7 @@ Hai người gán 600 câu nguồn PTIT; người dùng chốt các câu bất �
 - Mục "Phát hiện từ bộ nhãn thay thế AI" ở trên là bước trước đó, đã được thay bằng số gold.
 
 ## Sau đợt vá và PhoBERT (2026-12-07)
-- Đợt vá service (Antigravity viết, AI review và sửa): báo cáo cần `reporter_id` và đủ người mới mở lại case, hàng đợi tính trong SQL, tùy chọn bắt buộc token, che dữ liệu quá hạn. Chi tiết: `docs/antigravity_report.md`.
+- Đợt vá service (Antigravity viết, AI review và sửa): báo cáo cần `reporter_id` và đủ người mới mở lại case, hàng đợi tính trong SQL, tùy chọn bắt buộc token, che dữ liệu quá hạn.
 - PhoBERT train lại trên CPU, hiệu chỉnh, chạy trong service; so với TF-IDF trên gold_dev: `results/phobert_gold_dev.json`, `results/pipeline_phobert_gold_dev.json`, `results/threshold_curve_phobert_gold_dev.json`.
 - `python tasks.py test` xanh sau khi gộp; demo end-to-end xanh trên service cục bộ với cả TF-IDF và PhoBERT. Demo Docker **chưa** chạy lại (Docker Desktop không khởi động được).
 - Kết luận ở đầu tài liệu không đổi: gold quá nhỏ để nói mô hình nào đủ dùng.
