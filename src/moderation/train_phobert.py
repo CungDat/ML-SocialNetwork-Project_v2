@@ -166,6 +166,14 @@ def _loader(tokenizer, df: pd.DataFrame, cfg: dict, batch_size: int, with_labels
     return DataLoader(ds, batch_size=batch_size, shuffle=shuffle, generator=gen)
 
 
+def _display_path(path: Path) -> str:
+    """Đường dẫn tương đối với ROOT nếu nằm trong repo (tránh lộ tên máy vào results/*.json)."""
+    try:
+        return Path(path).resolve().relative_to(ROOT.resolve()).as_posix()
+    except ValueError:
+        return str(path)
+
+
 def weights_sha256(model_dir: Path) -> str | None:
     """SHA-256 của file trọng số đã lưu (model.safetensors hoặc pytorch_model.bin)."""
     for name in ("model.safetensors", "pytorch_model.bin"):
@@ -304,7 +312,7 @@ def run(smoke: bool, feedback_paths: list[Path] | None = None,
         meta = {"dataset": "vihos+feedback" if use_feedback else cfg["dataset"], "split": split_label,
                 "synthetic": bool(demo) if use_feedback else False,
                 "model": cfg["model_name"], "threshold": 0.5, "fp16": bool(t.get("fp16", False)),
-                "device": str(device), "checkpoint_dir": str(ckpt_dir)}
+                "device": str(device), "checkpoint_dir": _display_path(ckpt_dir)}
     return write_report(report, metrics, meta)
 
 
