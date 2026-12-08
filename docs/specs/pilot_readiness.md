@@ -39,6 +39,6 @@ Kiểm duyệt:
 - Dấu tích nghĩa là chức năng chạy được, **không** phải mô hình đã đủ tốt hay hệ thống sẵn sàng công khai.
 
 ## Quy trình mỗi đợt
-Antigravity viết trên nhánh riêng; Claude review, chạy test, chạy thử thật rồi mới gộp. Hết hạn mức hoặc một mục
+Antigravity viết trên nhánh riêng; review, chạy test, chạy thử thật rồi mới gộp. Hết hạn mức hoặc một mục
 không đạt sau hai lần sửa thì dừng và báo người dùng. Không đợt nào được đụng `data/gold`, ngưỡng, rule,
 `placeholder_cap.allow_auto_remove`, hay đổi mô hình đang dùng.

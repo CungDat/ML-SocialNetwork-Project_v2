@@ -1,7 +1,7 @@
 seed: 42
 # Tên dataset tổng hợp/mẫu: write_report từ chối ghi vào results/ nếu khai synthetic=False với các tên này.
 synthetic_datasets: [sample, smoke_sample, synthetic, toy, newsfeed_sim]
-# Mô phỏng được phép vào báo cáo qua thư mục riêng (CLAUDE.md quy tắc 2, ngoại lệ phương án A)
+# Mô phỏng được phép vào báo cáo qua thư mục riêng (docs/QUY_TAC_DU_AN.md quy tắc 2, ngoại lệ phương án A)
 simulation_datasets: [newsfeed_sim]
 paths:
   raw: data/raw

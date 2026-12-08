@@ -1,7 +1,5 @@
 # PLAN VIBECODING PHẦN AI - 6 TUẦN, XUẤT PHÁT TỪ CON SỐ 0 (bản 15/11/2026)
 
-(Bản sao của `claude/VIBECODING_PLAN_2026-11-15` trong Project "Đồ án tốt nghiệp" trên claude.ai.)
-
 Giả định (đã xác nhận): chỉ làm phần AI; còn ~6 tuần (16/11 -> ~27/12); chưa có dữ liệu thật, chưa có model, chưa có kết quả nào. Mọi con số cũ (PHASE_1_EXECUTION_COMPLETE, PROGRESS.md) là dữ liệu tổng hợp, **bỏ hết**.
 
 ## 1. Phạm vi chốt
@@ -27,7 +25,7 @@ Giả định (đã xác nhận): chỉ làm phần AI; còn ~6 tuần (16/11 ->
 
 Mẫu prompt:
 ```
-Đọc CLAUDE.md và docs/specs/<slice>.md.
+Đọc docs/QUY_TAC_DU_AN.md và docs/specs/<slice>.md.
 Mục tiêu: <1 câu>. Ràng buộc: config qua configs/*.yaml, có unit test, không đụng file ngoài <thư mục>.
 Xong khi: <lệnh test> xanh và <file results> được ghi ra bởi code.
 Trước khi code: liệt kê kế hoạch và giả định, chờ tôi duyệt.
@@ -38,7 +36,7 @@ Trước khi code: liệt kê kế hoạch và giả định, chờ tôi duyệt
 > **Trạng thái 2026-12-02** (đang trong tuần 3): mã của tuần 1-2 đã có (dữ liệu ViHOS, TF-IDF, PhoBERT một seed, rule nháp, hiệu chỉnh, decision engine, adversarial, bảng so sánh). **Còn nợ tuần 1-2:** test vàng và ngưỡng cuối (việc tay). **Tuần 3 (service): xong phần lõi, slice 3.1-3.3, moderation end-to-end chạy bằng docker compose, có worker, circuit breaker, `/metrics` và số đo độ trễ (3.4-3.5); còn điều kiện đo và nhận định (việc tay), xem `docs/specs/sprint3_moderation_service.md`; cổng cắt phạm vi là cuối tuần 3 (6/12):** nếu chưa có moderation end-to-end thì bỏ newsfeed sâu theo mục 1.
 
 ### Tuần 1 (16-22/11): Nền móng + dữ liệu thật + baseline
-- Ngày 1 - XONG: khung repo (CLAUDE.md, Makefile, configs, preprocess, split chống rò rỉ, evaluate, policy).
+- Ngày 1 - XONG: khung repo (docs/QUY_TAC_DU_AN.md, Makefile, configs, preprocess, split chống rò rỉ, evaluate, policy).
 - Ngày 1-2 (tay): duyệt `configs/policy.yaml`, viết `docs/community_standards.md`. **Nguồn dữ liệu đã chốt (2026-11-15):** ViHOS (MIT) là nguồn train/test chính; VOZ-HSD **chỉ để phân tích** (nhãn AI, card cấm dùng để fine-tune); UIT-ViHSD chưa dùng (giấy phép mâu thuẫn). Xem `docs/specs/sprint1_data_baseline.md`.
 - Ngày 2-4 (vibecode): loader ViHOS (nhãn câu suy từ span), clean + split, data card; baseline TF-IDF + LR; `train_phobert.py` + notebook Colab T4 (tách từ tiếng Việt). VOZ-HSD: chỉ script phân tích.
 - Ngày 3-7 (tay, song song): gán nhãn test vàng (**chờ chốt 300 hay 600 câu**: spec lấy mẫu 600; 2 người nếu có, tính kappa); AI viết tool gán nhãn.

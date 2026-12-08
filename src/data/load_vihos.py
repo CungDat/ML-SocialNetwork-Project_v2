@@ -4,7 +4,7 @@ Nhãn câu suy ra từ cột `index_spans`: có span bị xúc phạm (danh sác
 Đây là giả định của dự án (xem docs/data_cards/vihos.md), không phải nhãn gốc của ViHOS.
 
 Gộp train + dev + test gốc rồi chia lại bằng make_splits, để tuân thủ quy tắc
-"mọi split đi qua make_splits" trong CLAUDE.md.
+"mọi split đi qua make_splits" trong docs/QUY_TAC_DU_AN.md.
 """
 from __future__ import annotations
 

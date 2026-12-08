@@ -1,7 +1,7 @@
 # ML-SocialNetwork-Project
 
 Phần AI của đồ án mạng xã hội: Moderation tiếng Việt + Newsfeed ranking.
-Xem `CLAUDE.md` (quy tắc), `docs/specs/` (spec từng sprint), kế hoạch 6 tuần trong project Claude `claude/VIBECODING_PLAN_2026-11-15`.
+Xem `docs/QUY_TAC_DU_AN.md` (quy tắc), `docs/specs/` (spec từng sprint), kế hoạch 6 tuần: `docs/PLAN_6_TUAN.md`.
 
 ```
 python tasks.py install   # cài thư viện (Windows/Colab/Linux; thay cho make)

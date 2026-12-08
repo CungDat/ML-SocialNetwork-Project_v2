@@ -1,6 +1,6 @@
 # Spec Sprint 4 - Vòng phản hồi, retrain, giao diện duyệt, dữ liệu newsfeed mô phỏng
 
-Trạng thái (2026-12-02): **đã duyệt** với các đề xuất ở mục 10 (câu 2-6). **Câu 1 (mục 2) đã chốt 2026-12-02: phương án A**; CLAUDE.md quy tắc 2 đã sửa.
+Trạng thái (2026-12-02): **đã duyệt** với các đề xuất ở mục 10 (câu 2-6). **Câu 1 (mục 2) đã chốt 2026-12-02: phương án A**; docs/QUY_TAC_DU_AN.md quy tắc 2 đã sửa.
 
 ## 1. Mục tiêu và mốc cắt
 Xong khi: (a) đăng bài → ẩn hoặc vào hàng đợi → moderator duyệt → nhãn vào tập phản hồi → `retrain` một lệnh chạy được; (b) có dataset newsfeed mô phỏng và bảng feature không rò rỉ tương lai.
@@ -10,7 +10,7 @@ Theo kế hoạch tuần 4 là 7-13/12. **Cổng cắt:** hết 13/12 chưa có 
 Sprint 3 xong sớm. **Nợ vẫn còn và ảnh hưởng sprint này:** chưa có test vàng, ngưỡng và từ điển chưa duyệt. Nên dùng các ngày dư để gán gold (việc tay).
 
 ## 2. Mâu thuẫn cần quyết định: dữ liệu mô phỏng và quy tắc số 2
-CLAUDE.md quy tắc 2 cấm dữ liệu tổng hợp trong kết quả báo cáo, và `write_report` chuyển mọi kết quả `synthetic=True` vào `results/smoke/`. Kế hoạch tuần 5 lại cần bảng LTR, baseline và ablation **trên dữ liệu mô phỏng**. Hai điều này không cùng đúng được.
+docs/QUY_TAC_DU_AN.md quy tắc 2 cấm dữ liệu tổng hợp trong kết quả báo cáo, và `write_report` chuyển mọi kết quả `synthetic=True` vào `results/smoke/`. Kế hoạch tuần 5 lại cần bảng LTR, baseline và ablation **trên dữ liệu mô phỏng**. Hai điều này không cùng đúng được.
 
 | Phương án | Nội dung | Đánh đổi |
 |---|---|---|

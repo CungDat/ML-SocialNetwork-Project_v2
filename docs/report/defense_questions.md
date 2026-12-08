@@ -6,7 +6,7 @@ AI soạn câu hỏi và chỗ tìm bằng chứng. **Bạn tự viết và tậ
 |---|---|
 | Vì sao mô hình chỉ nhị phân mà lại có nhãn HATE? | `docs/specs/sprint2_decision_engine.md` |
 | Nhãn câu của ViHOS lấy từ đâu, có sai lệch gì? | `docs/data_cards/vihos.md` |
-| Vì sao không dùng VOZ-HSD và UIT-ViHSD? | `CLAUDE.md`, `docs/data_cards/voz_hsd.md` |
+| Vì sao không dùng VOZ-HSD và UIT-ViHSD? | `docs/QUY_TAC_DU_AN.md`, `docs/data_cards/voz_hsd.md` |
 | Làm sao biết không rò rỉ giữa train và test? | `src/data/split.py` |
 | Accuracy trên test cân bằng nói gì về nền tảng thật? | bảng prevalence trong `results/comparison.md` |
 | PhoBERT hơn TF-IDF bao nhiêu và có chắc không (mấy seed)? | `docs/model_cards/phobert.md` |

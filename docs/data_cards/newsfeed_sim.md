@@ -1,6 +1,6 @@
 # Data card: newsfeed MÔ PHỎNG
 
-**Toàn bộ dữ liệu này là tổng hợp.** Không mô tả người dùng thật, không ước lượng từ dữ liệu thật. Số liệu từ nó chỉ được vào báo cáo theo ngoại lệ ở CLAUDE.md quy tắc 2: thư mục kết quả mô phỏng riêng, gắn nhãn "MÔ PHỎNG".
+**Toàn bộ dữ liệu này là tổng hợp.** Không mô tả người dùng thật, không ước lượng từ dữ liệu thật. Số liệu từ nó chỉ được vào báo cáo theo ngoại lệ ở docs/QUY_TAC_DU_AN.md quy tắc 2: thư mục kết quả mô phỏng riêng, gắn nhãn "MÔ PHỎNG".
 
 ## Sinh và nơi lưu
 `python scripts/build_newsfeed_data.py` (tham số `configs/newsfeed.yaml`, seed `configs/base.yaml`).

@@ -28,7 +28,7 @@ Gần-trùng giữa các split theo khóa rộng (bỏ dấu, gõ không dấu):
 
 Số liệu ở bảng này thay thế bản trước (7.545/1.617/1.617) vì logic làm sạch đã sửa (REVIEW F-06, F-07). Hai bản không so sánh trực tiếp được.
 
-Lưu ý: split chung của ViHOS không được giữ. Dự án gộp cả ba file rồi chia lại bằng `make_splits` để tuân thủ quy tắc không rò rỉ trong CLAUDE.md. Số liệu không so trực tiếp được với paper gốc.
+Lưu ý: split chung của ViHOS không được giữ. Dự án gộp cả ba file rồi chia lại bằng `make_splits` để tuân thủ quy tắc không rò rỉ trong docs/QUY_TAC_DU_AN.md. Số liệu không so trực tiếp được với paper gốc.
 
 Cột: `content` (văn bản), `index_spans` (danh sách chỉ số ký tự/âm tiết của span bị xúc phạm; `[]` nếu không có).
 

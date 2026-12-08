@@ -129,7 +129,7 @@ def _config_sha256() -> str:
 def write_report(name: str, metrics: dict, meta: dict) -> Path:
     """meta bắt buộc: dataset (str), split (str), synthetic (bool). Ghi kèm seed, thời gian, commit, hash config.
 
-    synthetic=True vào results/smoke/. Ngoại lệ (CLAUDE.md quy tắc 2): meta["simulated_report"]=True, dataset
+    synthetic=True vào results/smoke/. Ngoại lệ (docs/QUY_TAC_DU_AN.md quy tắc 2): meta["simulated_report"]=True, dataset
     thuộc `simulation_datasets`, có sim_seed và mã đã commit -> results/simulated/, gắn nhãn MÔ PHỎNG.
 
     Bảo vệ ở phía code (không chỉ dựa vào người gọi): synthetic phải là bool; dataset thuộc

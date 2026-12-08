@@ -5,7 +5,7 @@ import pytest
 
 from src.common.config import ROOT
 
-DOCS = [ROOT / "README.md", ROOT / "CLAUDE.md", ROOT / "docs" / "PLAN_6_TUAN.md",
+DOCS = [ROOT / "README.md", ROOT / "docs" / "QUY_TAC_DU_AN.md", ROOT / "docs" / "PLAN_6_TUAN.md",
         *sorted((ROOT / "docs" / "specs").glob("*.md")), *sorted((ROOT / "docs" / "model_cards").glob("*.md")),
         *sorted((ROOT / "docs" / "data_cards").glob("*.md"))]
 PATH_RE = re.compile(r"`((?:src|scripts|configs|docs|results|notebooks|tests)/[A-Za-z0-9_./-]+\.(?:py|yaml|md|json|ipynb))`")
@@ -35,7 +35,7 @@ def test_model_card_exists_points_to_results_and_has_no_typed_metrics(name):
     text = (ROOT / "docs" / "model_cards" / f"{name}.md").read_text(encoding="utf-8")
     assert f"results/{name}_vihos_test.json" in text and f"results/calibration_{name}_vihos.json" in text
     typed = re.findall(r"\b0[.,]\d{3,}\b", text)
-    assert not typed, f"model card không gõ tay số liệu (CLAUDE.md quy tắc 1): {typed}"
+    assert not typed, f"model card không gõ tay số liệu (docs/QUY_TAC_DU_AN.md quy tắc 1): {typed}"
 
 
 @pytest.mark.parametrize("name", ["vihos", "voz_hsd", "gold"])

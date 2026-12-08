@@ -1,8 +1,8 @@
-# CLAUDE.md - ML-SocialNetwork-Project
+# Quy tắc dự án - ML-SocialNetwork-Project
 
 Phần AI của đồ án "Nền tảng mạng xã hội tích hợp kiểm duyệt và gợi ý nội dung".
 Hai module: (A) Moderation tiếng Việt kiểu integrity pipeline, (B) Newsfeed ranking.
-Kế hoạch tổng: `docs/PLAN_6_TUAN.md` (bản sao của project Claude `claude/VIBECODING_PLAN_2026-11-15`), checklist: `claude/AI_CHECKLIST_MASTER`.
+Kế hoạch tổng: `docs/PLAN_6_TUAN.md`.
 
 ## Quy tắc bất di bất dịch
 1. **Số liệu chỉ đến từ script** ghi vào `results/*.json` qua `src.moderation.evaluate.write_report`. Không tự gõ số vào báo cáo/README.

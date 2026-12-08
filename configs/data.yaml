@@ -24,7 +24,7 @@ voz:
     prob: probs
 vihos:
   root: data/raw/vihos         # đã tải về, git-ignored
-  files:                        # gộp cả 3 file, sau đó make_splits lại (CLAUDE.md quy tắc 3)
+  files:                        # gộp cả 3 file, sau đó make_splits lại (docs/QUY_TAC_DU_AN.md quy tắc 3)
     - data/Span_Extraction_based_version/train.csv
     - data/Span_Extraction_based_version/dev.csv
     - data/Test_data/test.csv

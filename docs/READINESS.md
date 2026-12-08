@@ -1,6 +1,6 @@
 # Đánh giá mức sẵn sàng chạy thực tế (rà soát 2026-12-06)
 
-Tự rà soát bởi AI, theo từng mốc. Không có con số đo mới gõ tay ở đây; số liệu nằm ở `results/` (quy tắc 1 của CLAUDE.md).
+Tự rà soát bởi AI, theo từng mốc. Không có con số đo mới gõ tay ở đây; số liệu nằm ở `results/` (quy tắc 1 của docs/QUY_TAC_DU_AN.md).
 
 ## Kết luận
 | Mục đích | Kết luận |

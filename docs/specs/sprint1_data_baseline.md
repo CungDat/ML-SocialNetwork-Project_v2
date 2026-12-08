@@ -15,7 +15,7 @@ Mục tiêu: có số liệu thật đầu tiên (TF-IDF+LR và PhoBERT) trên t
 
 ## Slice 1.2 - Nạp ViHOS + baseline TF-IDF + LR
 - Input: `data/raw/vihos/data/Span_Extraction_based_version/{train,dev}.csv`, `data/raw/vihos/data/Test_data/test.csv`. Đã kiểm tra: train 8.844 dòng (48,5% độc hại), dev 1.106 (48,6%), test 1.106 (48,0%). Cột: `content`, `index_spans`.
-- Việc: `src/data/load_vihos.py` suy nhãn câu từ `index_spans`, gộp ba file gốc, chạy `clean_dataframe` rồi chia lại bằng `make_splits` (quy tắc 3 của CLAUDE.md; bản split gốc của ViHOS có câu trùng giữa train và test).
+- Việc: `src/data/load_vihos.py` suy nhãn câu từ `index_spans`, gộp ba file gốc, chạy `clean_dataframe` rồi chia lại bằng `make_splits` (quy tắc 3 của docs/QUY_TAC_DU_AN.md; bản split gốc của ViHOS có câu trùng giữa train và test).
 - `src/moderation/train_tfidf.py`: char n-gram + word n-gram, LR; lưu mô hình + `results/tfidf_vihos_test.json` qua `write_report` (synthetic=False).
 - Ra thêm: classification report, PR-AUC, ECE.
 - Đánh giá trên VOZ như domain shift: **không làm**, vì dataset card chỉ cho dùng nhãn để phân tích dữ liệu.
