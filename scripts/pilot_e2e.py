@@ -54,6 +54,19 @@ def _must(resp: httpx.Response, expected: tuple[int, ...], step: str) -> dict:
     return resp.json()
 
 
+HIDDEN_ACTIONS = ("REVIEW", "REMOVE")
+
+
+def _check_visibility(feed: dict, post_id: str, action: str, step: str) -> None:
+    """Thang hành động phụ thuộc điểm mô hình: chờ duyệt/gỡ thì ẩn; giảm phân phối thì còn hiện nhưng bị hạ."""
+    item = next((it for it in feed["items"] if it["post_id"] == post_id), None)
+    if action in HIDDEN_ACTIONS:
+        if item is not None:
+            raise RuntimeError(f"{step}: {post_id} ({action}) phải bị ẩn khỏi feed")
+    elif item is None or (action == "DEMOTE" and not item["demoted"]):
+        raise RuntimeError(f"{step}: {post_id} ({action}) phải còn trên feed và bị đánh dấu hạ, nhận {item}")
+
+
 def main(argv: list[str] | None = None) -> int:
     setup_utf8()
     _ = argv
@@ -139,23 +152,31 @@ def main(argv: list[str] | None = None) -> int:
                     "post_id": "post_flagged", "author_id": "author_1",
                     "text": flagged_sample, "topic": "life", "created_at": now - 90,
                 }, headers=h_gw), (200,), "submit flagged post")
-                if flagged["moderation_action"] not in ("REVIEW", "REMOVE"):
-                    raise RuntimeError(f"Bài vi phạm phải bị REVIEW/REMOVE, nhận {flagged}")
+                if flagged["moderation_action"] == "ALLOW":
+                    raise RuntimeError(f"Bài chạm rule không được ALLOW, nhận {flagged}")
                 case_id = flagged["case_id"]
 
-                # Kiểm tra feed: chỉ thấy bài sạch, không thấy bài vi phạm
+                # Kiểm tra feed: bài sạch hiện; bài chạm rule bị ẩn hoặc bị hạ theo đúng hành động
                 feed1 = _must(client.post(f"{feed_url}/rank", json={
                     "user_id": "viewer_1", "now": now, "limit": 10, "explain": True,
                 }, headers=h_feed), (200,), "rank 1")
-                ids1 = [it["post_id"] for it in feed1["items"]]
-                if ids1 != ["post_clean"]:
-                    raise RuntimeError(f"Feed 1 mong đợi ['post_clean'], nhận {ids1}")
+                _check_visibility(feed1, "post_clean", "ALLOW", "feed 1")
+                _check_visibility(feed1, "post_flagged", flagged["moderation_action"], "feed 1")
 
-                # 3. Duyệt tay bài vi phạm -> REMOVE -> đồng bộ
+                # 3. Đủ báo cáo để case vào hàng đợi -> duyệt tay REMOVE -> đồng bộ -> biến mất khỏi feed
+                reopen_n = int(load_config("service")["reports"]["reopen_threshold"])
+                for r_i in range(reopen_n):
+                    _must(client.post(f"{mod_url}/cases/{case_id}/report", json={
+                        "reporter_id": f"flag_rep_{r_i}", "reason": "báo cáo kiểm thử",
+                    }, headers=h_mod_bk), (201,), f"report flagged post #{r_i}")
                 _must(client.post(f"{mod_url}/cases/{case_id}/review", json={
                     "action": "REMOVE", "label": "HATE", "reason": "vi phạm tiêu chuẩn", "moderator_id": "mod_e2e",
                 }, headers=h_mod), (200,), "manual review")
                 _must(client.post(f"{gw_url}/sync", headers=h_gw), (200,), "sync after review")
+                feed_removed = _must(client.post(f"{feed_url}/rank", json={
+                    "user_id": "viewer_1", "now": now + 5, "limit": 10,
+                }, headers=h_feed), (200,), "rank after review")
+                _check_visibility(feed_removed, "post_flagged", "REMOVE", "sau khi duyệt tay")
 
                 # 4. Kháng nghị -> đảo ngược (overturned) -> đồng bộ -> bài quay lại feed
                 ap = _must(client.post(f"{mod_url}/cases/{case_id}/appeal", json={
@@ -174,7 +195,6 @@ def main(argv: list[str] | None = None) -> int:
                     raise RuntimeError(f"Feed 2 sau khi đảo kháng nghị phải có cả 2 bài, nhận {ids2}")
 
                 # 4b. Chiều gỡ bài sạch: đủ báo cáo mở lại case -> moderator REMOVE -> bài biến mất khỏi feed
-                reopen_n = int(load_config("service")["reports"]["reopen_threshold"])
                 for r_i in range(reopen_n):
                     _must(client.post(f"{mod_url}/cases/{clean['case_id']}/report", json={
                         "reporter_id": f"rep_{r_i}", "reason": "báo cáo kiểm thử",
@@ -205,13 +225,12 @@ def main(argv: list[str] | None = None) -> int:
                     "text": flagged_sample, "topic": "life",
                     "created_at": now - 80, "content_version": 2,
                 }, headers=h_gw), (200,), "edit post to toxic v2")
-                if edit_v2["moderation_action"] not in ("REVIEW", "REMOVE"):
-                    raise RuntimeError(f"post_editable v2 phải bị REVIEW/REMOVE, nhận {edit_v2}")
+                if edit_v2["moderation_action"] == "ALLOW":
+                    raise RuntimeError(f"post_editable v2 chạm rule không được ALLOW, nhận {edit_v2}")
                 feed_v2 = _must(client.post(f"{feed_url}/rank", json={
                     "user_id": "viewer_1", "now": now + 14, "limit": 10,
                 }, headers=h_feed), (200,), "rank after editable v2")
-                if "post_editable" in [it["post_id"] for it in feed_v2["items"]]:
-                    raise RuntimeError("post_editable v2 phải bị ẩn khỏi feed sau khi sửa thành vi phạm")
+                _check_visibility(feed_v2, "post_editable", edit_v2["moderation_action"], "sau khi sửa bài")
 
                 # 5. Ghi hiển thị + bấm gắn request_id và kiểm tra thống kê
                 req_id = feed2["request_id"]
