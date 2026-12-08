@@ -30,18 +30,21 @@ def _free_port() -> int:
         return int(s.getsockname()[1])
 
 
-def _wait_health(url: str, timeout_s: float = 30.0) -> None:
+def _wait_health(url: str, proc: subprocess.Popen | None = None, timeout_s: float = 60.0) -> None:
     deadline = time.monotonic() + timeout_s
     last_err = ""
-    while time.monotonic() < deadline:
-        try:
-            r = httpx.get(f"{url}/health", timeout=2.0)
-            if r.status_code == 200:
-                return
-            last_err = f"HTTP {r.status_code}"
-        except Exception as e:
-            last_err = f"{type(e).__name__}: {e}"
-        time.sleep(0.25)
+    with httpx.Client(timeout=2.0, trust_env=False) as hc:
+        while time.monotonic() < deadline:
+            if proc is not None and proc.poll() is not None:
+                raise RuntimeError(f"Service tại {url} đã thoát sớm (mã {proc.poll()})")
+            try:
+                r = hc.get(f"{url}/health")
+                if r.status_code == 200:
+                    return
+                last_err = f"HTTP {r.status_code}"
+            except Exception as e:
+                last_err = f"{type(e).__name__}: {e}"
+            time.sleep(0.25)
     raise RuntimeError(f"Service tại {url} không sẵn sàng sau {timeout_s}s ({last_err})")
 
 
@@ -105,8 +108,8 @@ def main(argv: list[str] | None = None) -> int:
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                 ))
 
-            for url in (mod_url, feed_url, gw_url):
-                _wait_health(url)
+            for url, proc in zip((mod_url, feed_url, gw_url), procs):
+                _wait_health(url, proc=proc)
 
             now = int(time.time())
             h_feed = {"Authorization": f"Bearer {feed_api}"}
@@ -115,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
             h_mod = {"Authorization": f"Bearer {mod_tok}"}
             h_mod_bk = {"Authorization": f"Bearer {mod_bk}"}
 
-            with httpx.Client(timeout=10.0) as client:
+            with httpx.Client(timeout=10.0, trust_env=False) as client:
                 # 1. Tạo người dùng và kết bạn
                 for uid in ("author_1", "viewer_1"):
                     _must(client.put(f"{feed_url}/users/{uid}", json={"created_at": now - 1000}, headers=h_feed),
@@ -169,6 +172,46 @@ def main(argv: list[str] | None = None) -> int:
                 ids2 = [it["post_id"] for it in feed2["items"]]
                 if set(ids2) != {"post_clean", "post_flagged"}:
                     raise RuntimeError(f"Feed 2 sau khi đảo kháng nghị phải có cả 2 bài, nhận {ids2}")
+
+                # 4b. Chiều gỡ bài sạch: đủ báo cáo mở lại case -> moderator REMOVE -> bài biến mất khỏi feed
+                reopen_n = int(load_config("service")["reports"]["reopen_threshold"])
+                for r_i in range(reopen_n):
+                    _must(client.post(f"{mod_url}/cases/{clean['case_id']}/report", json={
+                        "reporter_id": f"rep_{r_i}", "reason": "báo cáo kiểm thử",
+                    }, headers=h_mod_bk), (201,), f"report clean post #{r_i}")
+                _must(client.post(f"{mod_url}/cases/{clean['case_id']}/review", json={
+                    "action": "REMOVE", "label": "OFFENSIVE", "reason": "gỡ sau báo cáo", "moderator_id": "mod_e2e",
+                }, headers=h_mod), (200,), "review clean post to REMOVE")
+                _must(client.post(f"{gw_url}/sync", headers=h_gw), (200,), "sync after removing clean post")
+                feed_after_rm = _must(client.post(f"{feed_url}/rank", json={
+                    "user_id": "viewer_1", "now": now + 12, "limit": 10,
+                }, headers=h_feed), (200,), "rank after removing clean post")
+                if "post_clean" in [it["post_id"] for it in feed_after_rm["items"]]:
+                    raise RuntimeError("post_clean phải biến mất khỏi feed sau khi moderator gỡ")
+
+                # 4c. Sửa bài sạch thành bản vi phạm (version 2) -> bài bị ẩn khỏi feed
+                _must(client.post(f"{gw_url}/posts", json={
+                    "post_id": "post_editable", "author_id": "author_1",
+                    "text": "Bài viết ban đầu hoàn toàn sạch sẽ", "topic": "life",
+                    "created_at": now - 80, "content_version": 1,
+                }, headers=h_gw), (200,), "submit editable v1")
+                feed_v1 = _must(client.post(f"{feed_url}/rank", json={
+                    "user_id": "viewer_1", "now": now + 13, "limit": 10,
+                }, headers=h_feed), (200,), "rank after editable v1")
+                if "post_editable" not in [it["post_id"] for it in feed_v1["items"]]:
+                    raise RuntimeError("post_editable v1 phải hiện trên feed")
+                edit_v2 = _must(client.post(f"{gw_url}/posts", json={
+                    "post_id": "post_editable", "author_id": "author_1",
+                    "text": flagged_sample, "topic": "life",
+                    "created_at": now - 80, "content_version": 2,
+                }, headers=h_gw), (200,), "edit post to toxic v2")
+                if edit_v2["moderation_action"] not in ("REVIEW", "REMOVE"):
+                    raise RuntimeError(f"post_editable v2 phải bị REVIEW/REMOVE, nhận {edit_v2}")
+                feed_v2 = _must(client.post(f"{feed_url}/rank", json={
+                    "user_id": "viewer_1", "now": now + 14, "limit": 10,
+                }, headers=h_feed), (200,), "rank after editable v2")
+                if "post_editable" in [it["post_id"] for it in feed_v2["items"]]:
+                    raise RuntimeError("post_editable v2 phải bị ẩn khỏi feed sau khi sửa thành vi phạm")
 
                 # 5. Ghi hiển thị + bấm gắn request_id và kiểm tra thống kê
                 req_id = feed2["request_id"]

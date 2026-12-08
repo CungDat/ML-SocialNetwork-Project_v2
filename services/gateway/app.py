@@ -117,8 +117,8 @@ def create_default_app() -> FastAPI:
     store = GatewayStore(db_path)
     svc = GatewayService(
         store,
-        mod_http=httpx.Client(base_url=mod_url, timeout=10.0),
-        feed_http=httpx.Client(base_url=feed_url, timeout=10.0),
+        mod_http=httpx.Client(base_url=mod_url, timeout=10.0, trust_env=False),
+        feed_http=httpx.Client(base_url=feed_url, timeout=10.0, trust_env=False),
         mod_backend_token=mod_bk,
         mod_moderator_token=mod_adm,
         feed_api_token=feed_api,
