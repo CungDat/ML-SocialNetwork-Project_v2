@@ -595,6 +595,55 @@ def test_review5_6_train_phobert_checkpoint_dir_is_relative_when_inside_repo():
     assert train_phobert._display_path(inside) == "models/phobert_feedback_demo"
 
 
+def test_review5_8_integration_doc_request_examples_validate_against_pydantic():
+    import json
+    import re
+    from src.common.config import ROOT
+    from services.gateway.app import GatewayPostIn
+    from services.moderation.app import AppealIn, ModerateIn, ReportIn, ResolveIn, ReviewIn
+    from services.recommendation.app import (
+        EventIn,
+        FriendshipIn,
+        ImpressionBatchIn,
+        LiveRankIn,
+        PostCreateIn,
+        PostModerationIn,
+        UserUpsertIn,
+    )
+
+    doc = (ROOT / "docs" / "INTEGRATION.md").read_text(encoding="utf-8")
+    # Every tagged example block `<!-- schema:ModelName -->\n```json\n{...}\n```` must validate cleanly
+    models = {
+        "GatewayPostIn": GatewayPostIn,
+        "ModerateIn": ModerateIn,
+        "ReportIn": ReportIn,
+        "AppealIn": AppealIn,
+        "ReviewIn": ReviewIn,
+        "ResolveIn": ResolveIn,
+        "UserUpsertIn": UserUpsertIn,
+        "FriendshipIn": FriendshipIn,
+        "PostCreateIn": PostCreateIn,
+        "PostModerationIn": PostModerationIn,
+        "ImpressionBatchIn": ImpressionBatchIn,
+        "EventIn": EventIn,
+        "LiveRankIn": LiveRankIn,
+    }
+    pattern = re.compile(r"<!--\s*schema:(\w+)\s*-->\s*```json\s*(\{.*?\})\s*```", re.DOTALL)
+    found = pattern.findall(doc)
+    assert len(found) >= len(models), f"Thiếu ví dụ gắn schema trong INTEGRATION.md: {len(found)} < {len(models)}"
+    seen_models = set()
+    for name, raw_json in found:
+        assert name in models, f"Schema không tồn tại: {name}"
+        models[name].model_validate(json.loads(raw_json))
+        seen_models.add(name)
+    assert seen_models == set(models)
+    # Also verify 202, 409, and gateway DELETE endpoints are documented
+    assert "DELETE /posts/{post_id}" in doc
+    assert "DELETE /authors/{author_id}" in doc
+    assert "pending_sync" in doc and "409" in doc
+
+
+
 
 
 
