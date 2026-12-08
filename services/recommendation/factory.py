@@ -62,10 +62,12 @@ def build_live_service(rec_cfg: dict | None = None, newsfeed_cfg: dict | None = 
 
     rec_cfg = rec_cfg or load_config("recommendation")
     newsfeed_cfg = newsfeed_cfg or load_config("newsfeed")
-    db_path = Path(rec_cfg["live"]["db_path"])
+    env_db = os.environ.get("RECOMMENDATION_LIVE_DB_PATH", "").strip()
+    env_reg = os.environ.get("RECOMMENDATION_LIVE_REGISTRY_DIR", "").strip()
+    db_path = Path(env_db) if env_db else Path(rec_cfg["live"]["db_path"])
     if not db_path.is_absolute():
         db_path = ROOT / db_path
-    reg_dir = Path(rec_cfg["live"]["registry_dir"])
+    reg_dir = Path(env_reg) if env_reg else Path(rec_cfg["live"]["registry_dir"])
     if not reg_dir.is_absolute():
         reg_dir = ROOT / reg_dir
     store = LiveFeedStore(db_path)

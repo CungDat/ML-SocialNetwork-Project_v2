@@ -7,9 +7,11 @@ from __future__ import annotations
 
 import argparse
 import os
+import secrets
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -84,6 +86,87 @@ def cmd_ui_feed(a: argparse.Namespace) -> int:
 def cmd_serve_rec(a: argparse.Namespace) -> int:
     return run("-m", "uvicorn", "services.recommendation.app:create_default_app", "--factory",
                "--host", a.host, "--port", a.port)
+
+
+PILOT_TOKEN_NAMES = (
+    "MODERATOR_TOKEN",
+    "BACKEND_TOKEN",
+    "RECOMMENDATION_API_TOKEN",
+    "RECOMMENDATION_ADMIN_TOKEN",
+    "GATEWAY_API_TOKEN",
+)
+
+
+def resolve_pilot_tokens(env: dict[str, str]) -> tuple[dict[str, str], list[str]]:
+    """Lấy token từ env; thiếu hoặc < 16 ký tự thì sinh ngẫu nhiên riêng cho lần chạy này (không ghi file)."""
+    tokens: dict[str, str] = {}
+    generated: list[str] = []
+    used: set[str] = set()
+    for name in PILOT_TOKEN_NAMES:
+        val = (env.get(name) or "").strip()
+        if len(val) < 16 or val in used:
+            val = secrets.token_hex(16)
+            generated.append(name)
+        tokens[name] = val
+        used.add(val)
+    return tokens, generated
+
+
+def cmd_pilot(a: argparse.Namespace) -> int:
+    """Chạy đồng thời moderation + live feed + gateway chỉ trên 127.0.0.1."""
+    tokens, generated = resolve_pilot_tokens(dict(os.environ))
+    mod_url = f"http://127.0.0.1:{a.mod_port}"
+    feed_url = f"http://127.0.0.1:{a.feed_port}"
+    gw_url = f"http://127.0.0.1:{a.gateway_port}"
+
+    child_env = {
+        **ENV,
+        **tokens,
+        "MODERATION_REQUIRE_TOKENS": "true",
+        "RECOMMENDATION_MODE": "live",
+        "MODERATION_URL": mod_url,
+        "RECOMMENDATION_URL": feed_url,
+    }
+    print("=== Pilot stack (127.0.0.1 only) ===")
+    print(f"  Moderation : {mod_url}")
+    print(f"  Live Feed  : {feed_url}")
+    print(f"  Gateway    : {gw_url}")
+    if generated:
+        print("Token tạm sinh cho lần chạy này (chỉ in ra màn hình, không ghi file):")
+        for name in generated:
+            print(f"  {name}={tokens[name]}")
+    print("Nhấn Ctrl+C để dừng cả 3 tiến trình.", flush=True)
+
+    specs = [
+        ("moderation", ["-m", "uvicorn", "services.moderation.app:create_default_app", "--factory",
+                        "--host", "127.0.0.1", "--port", str(a.mod_port)]),
+        ("live-feed", ["-m", "uvicorn", "services.recommendation.app:create_default_app", "--factory",
+                       "--host", "127.0.0.1", "--port", str(a.feed_port)]),
+        ("gateway", ["-m", "uvicorn", "services.gateway.app:create_default_app", "--factory",
+                     "--host", "127.0.0.1", "--port", str(a.gateway_port)]),
+    ]
+    procs: list[tuple[str, subprocess.Popen]] = []
+    try:
+        for label, cmd in specs:
+            procs.append((label, subprocess.Popen([sys.executable, *cmd], cwd=ROOT, env=child_env)))
+        while True:
+            for label, proc in procs:
+                code = proc.poll()
+                if code is not None:
+                    print(f"Tiến trình {label} dừng bất ngờ (mã {code}).", file=sys.stderr)
+                    return code or 1
+            time.sleep(0.5)
+    except KeyboardInterrupt:
+        return 0
+    finally:
+        for _, proc in procs:
+            if proc.poll() is None:
+                proc.terminate()
+        for _, proc in procs:
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
 
 
 def cmd_report(_: argparse.Namespace) -> int:
@@ -243,6 +326,11 @@ def main() -> int:
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", default="8100")
     p.set_defaults(fn=cmd_serve_rec)
+    p = sub.add_parser("pilot", help="chạy moderation + live feed + gateway trên 127.0.0.1")
+    p.add_argument("--mod-port", default="8000")
+    p.add_argument("--feed-port", default="8100")
+    p.add_argument("--gateway-port", default="8200")
+    p.set_defaults(fn=cmd_pilot)
     sub.add_parser("report", help="bảng và biểu đồ báo cáo từ results/").set_defaults(fn=cmd_report)
     p = sub.add_parser("label", help="giao diện gán nhãn vàng (chỉ máy cục bộ)")
     p.add_argument("--annotator", required=True, choices=["a", "b", "final"])

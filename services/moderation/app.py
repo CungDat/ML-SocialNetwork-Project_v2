@@ -230,6 +230,11 @@ def create_app(service: ModerationService, moderator_token: str | None, run_work
                                          le=export_cfg["max_page_size"])) -> dict:
         return service.export_labels(after, limit)
 
+    @app.get("/changes", dependencies=[Depends(moderator)])
+    def changes(since: float = Query(default=0.0, ge=0.0),
+                limit: int = Query(default=200, ge=1, le=1000)) -> dict:
+        return service.decision_changes(since, limit)
+
     @app.get("/cases/{case_id}", dependencies=[Depends(moderator)])
     def case(case_id: int = Path(ge=1, le=MAX_ID)) -> dict:
         return service.get_case(case_id)

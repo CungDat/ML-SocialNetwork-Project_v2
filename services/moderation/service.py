@@ -406,3 +406,8 @@ class ModerationService:
         self._same_text(case, sha)
         final = self._result(case, replayed=True)["final_action"] if case["decisions"] else None
         return {"case_id": case["id"], "status": case["status"], "replayed": not created, "final_action": final}
+
+    def decision_changes(self, since: float = 0.0, limit: int = 200) -> dict:
+        items = self.store.decision_changes(since=since, limit=limit)
+        next_since = items[-1]["updated_at"] if items else since
+        return {"items": items, "next_since": next_since}
